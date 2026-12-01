@@ -67,7 +67,7 @@ describe('pricingRequestEmails', () => {
     vp({ supplier_id: 's2', unit_cost_cents: 19000, updated_at: '2026-07-02T18:00:00Z', vendor_part_number: 'P3265' }),
     vp({ item_id: 'i3', supplier_id: 's3' }),
   ]
-  const out = pricingRequestEmails(items, prices, suppliers, { company_name: 'Smart Guy Solutions' })
+  const out = pricingRequestEmails(items, prices, suppliers, { company_name: 'Acme Low Voltage' })
   const decode = (m: string) => {
     const [to, q] = m.slice('mailto:'.length).split('?')
     const params = new URLSearchParams(q.replace(/\+/g, '%2B'))
@@ -80,10 +80,10 @@ describe('pricingRequestEmails', () => {
   it('lists manufacturer, part (vendor part), description and the price with its date', () => {
     const adi = decode(out[0].mailto)
     expect(adi.to).toBe('orders@adi.test')
-    expect(adi.subject).toBe('Pricing request from Smart Guy Solutions')
+    expect(adi.subject).toBe('Pricing request from Acme Low Voltage')
     expect(adi.body).toContain('Axis · P3265 (AX-P3265) · 4MP dome · $189.50 as of 2026-07-01')
     expect(adi.body).toContain('Avigilon · NVR5 · NVR · $1,200.01 as of 2026-06-01')
-    expect(adi.body?.endsWith('Smart Guy Solutions')).toBe(true)
+    expect(adi.body?.endsWith('Acme Low Voltage')).toBe(true)
   })
   it('a vendor part number equal to ours is not repeated; a vendor with no email gets no address', () => {
     const anixter = decode(out[1].mailto)
@@ -94,12 +94,12 @@ describe('pricingRequestEmails', () => {
   it('splits a long list into emails under the link limit, with CRLF breaks and one-line items (finding 5)', () => {
     const many = Array.from({ length: 60 }, (_, n) => ({
       id: `m${n}`, name: 'Cam', description: `4MP\n  dome   camera ${n}`, manufacturer: 'Axis', part_number: `P${String(n).padStart(3, '0')}` }))
-    const out = pricingRequestEmails(many, many.map((i) => vp({ item_id: i.id })), suppliers.slice(0, 1), { company_name: 'SGS' })
+    const out = pricingRequestEmails(many, many.map((i) => vp({ item_id: i.id })), suppliers.slice(0, 1), { company_name: 'ALV' })
     expect(out.length).toBeGreaterThan(1)
     for (const e of out) expect(e.mailto.length).toBeLessThanOrEqual(1800)
     expect(out.flatMap((e) => e.itemIds)).toEqual(many.map((i) => i.id))
     expect(out.map((e) => [e.part, e.parts])).toEqual(out.map((_, k) => [k + 1, out.length]))
-    expect(decode(out[1].mailto).subject).toBe(`Pricing request from SGS (2 of ${out.length})`)
+    expect(decode(out[1].mailto).subject).toBe(`Pricing request from ALV (2 of ${out.length})`)
     expect(out[0].mailto).toContain('%0D%0A')
     expect(decode(out[0].mailto).body).toContain('Axis · P000 · 4MP dome camera 0 ·')
   })
