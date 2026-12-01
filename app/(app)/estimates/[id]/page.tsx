@@ -1,0 +1,238 @@
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { use, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { customersQuery } from '@/components/customer-picker'
+import type { AddRequest } from '@/components/estimate/add-line-box'
+import { CustomerDialog, ReviseDialog, TemplateNameDialog } from '@/components/estimate/estimate-dialogs'
+import { EstimateHeader } from '@/components/estimate/estimate-header'
+import { LinesView } from '@/components/estimate/lines-view'
+import { ProposalForm } from '@/components/estimate/proposal-form'
+import { SummaryTable } from '@/components/estimate/summary-table'
+import { TotalsBar } from '@/components/estimate/totals-bar'
+import { useCheckActions, useChecks } from '@/components/estimate/use-checks'
+import { useEstimateEditor, type EstimateView } from '@/components/estimate/use-estimate-editor'
+import { useRevise } from '@/components/estimate/use-revise'
+import { useValueCache } from '@/components/estimate/use-value-cache'
+import { LoadError } from '@/components/load-error'
+import { ProjectView } from '@/components/project/project-view'
+import { TakeoffView } from '@/components/takeoff/takeoff-view'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { CheckResult } from '@/lib/checks'
+import { extraLabourEdits } from '@/lib/estimate-data'
+import { estimateFlow } from '@/lib/flow'
+import { jobLabel } from '@/lib/job-common'
+import { estimateJobKey, fetchEstimateJob } from '@/lib/jobs'
+import { assembliesQuery, itemsQuery, labourClassesQuery } from '@/lib/library'
+import { formatHours } from '@/lib/money'
+import { createClient } from '@/lib/supabase/client'
+
+const officeUsersQuery = {
+  queryKey: ['office-users'],
+  queryFn: async () => {
+    const { data, error } = await createClient().from('profiles').select('id, full_name').eq('role', 'office').order('full_name')
+    if (error) throw error
+    return data
+  },
+}
+
+export default function EstimatePage({ params, searchParams }: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ version?: string; tab?: string }>
+}) {
+  const { id } = use(params)
+  const { version: versionId, tab } = use(searchParams)
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const [view, setView] = useState<EstimateView>('lines')
+  const { mutationKey, load, data, edit, totals, readOnly } = useEstimateEditor(id, versionId, view)
+
+  const { data: classes, ...classesLoad } = useQuery(labourClassesQuery)
+  const { data: users } = useQuery(officeUsersQuery)
+  const [pickingCustomer, setPickingCustomer] = useState(false)
+  const { data: customers } = useQuery({ ...customersQuery, enabled: pickingCustomer })
+  const { data: items } = useQuery(itemsQuery)
+  const { data: assemblies } = useQuery(assembliesQuery)
+  // The estimate's live job: undefined while loading, null when there is none.
+  const { data: job } = useQuery({ queryKey: estimateJobKey(id), queryFn: () => fetchEstimateJob(createClient(), id) })
+  const { data: walk } = useQuery({
+    queryKey: ['estimate-walk', id],
+    queryFn: async () => {
+      const { data, error } = await createClient().from('job_walks').select('id, title').eq('converted_estimate_id', id).maybeSingle()
+      if (error) throw error
+      return data
+    },
+  })
+  // A phase names its project above the header: read by id, not embedded (the self foreign key).
+  const parentId = load.data?.estimate.parent_estimate_id
+  const { data: parent } = useQuery({
+    queryKey: ['estimate-parent', parentId],
+    enabled: !!parentId,
+    queryFn: async () => {
+      const { data, error } = await createClient().from('estimates').select('id, estimate_number, title').eq('id', parentId!).single()
+      if (error) throw error
+      return data
+    },
+  })
+  // A change order's job: its flow bar's job step and the banner above the header.
+  const coJobId = load.data?.estimate.change_order_job_id
+  const { data: coJob } = useQuery({
+    queryKey: ['estimate-co-job', coJobId],
+    enabled: !!coJobId,
+    queryFn: async () => {
+      const { data, error } = await createClient().from('jobs').select('id, job_number, phase_no, title').eq('id', coJobId!).single()
+      if (error) throw error
+      return data
+    },
+  })
+  const library = useMemo(() => ({ items: items ?? [], assemblies: assemblies ?? [] }), [items, assemblies])
+  const checks = useChecks(data, totals)
+  const checkActions = useCheckActions(id)
+  useValueCache({ id, versionId, data, totals, readOnly, mutationKey })
+
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [checksOpen, setChecksOpen] = useState(false)
+  // A check's Fix: open a section's add-line box, or focus a grid cell. n makes a repeat of the same Fix count.
+  const [addRequest, setAddRequest] = useState<(AddRequest & { sectionId: string }) | null>(null)
+  const [gridFocus, setGridFocus] = useState<{ lineId: string; col: string; n: number } | null>(null)
+  const [activeLineId, setActiveLineId] = useState<string | null>(null)   // the takeoff item; kept here so the Lines tab can open Takeoff on a line
+  const [templateName, setTemplateName] = useState<string | null>(null)
+  const [acceptOpen, setAcceptOpen] = useState(false)
+  const revise = useRevise(id)
+
+  const saveTemplate = useMutation({
+    mutationFn: async (name: string) => {
+      const { error } = await createClient().rpc('create_estimate', { p_title: name, p_source_estimate_id: id, p_is_template: true })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      setTemplateName(null)
+      toast.success('Template saved')
+      queryClient.invalidateQueries({ queryKey: ['estimates'] })
+    },
+    onError: () => toast.error('Couldn’t save the template'),
+  })
+  const deleteTemplate = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await createClient().from('estimates').delete().eq('id', id).select('id')
+      if (error) throw error
+      if (!data.length) throw new Error('Not deleted')
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['estimates'] })
+      router.push('/estimates')
+    },
+    onError: () => toast.error('Couldn’t delete the template'),
+  })
+
+  if (!data || !totals) {
+    return load.isError ? <LoadError what="the estimate" onRetry={() => load.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+  }
+
+  const { estimate: est } = data
+  if (est.is_project) return <ProjectView id={id} tab={tab} />
+
+  function openTakeoff(lineId: string) {
+    setActiveLineId(lineId)
+    setView('takeoff')
+  }
+
+  function fix(r: CheckResult) {
+    const f = r.fix
+    if (!f) return
+    if (f.kind === 'takeoff') return openTakeoff(f.lineId)
+    setView('lines')
+    if (f.kind === 'add') setAddRequest({ sectionId: f.sectionId, filterType: f.deviceType, quantity: f.quantity, n: Date.now() })
+    else setGridFocus({ lineId: f.lineId, col: f.col, n: Date.now() })
+  }
+
+  function addExtraLabour(hoursOverride?: number, labelOverride?: string, classIdOverride?: string) {
+    const hrs = hoursOverride ?? Number.NaN
+    const edits = extraLabourEdits(data!, {
+      hours: hrs,
+      label: labelOverride ?? 'Additional Labour',
+      classId: classIdOverride ?? null,
+      classes: classes ?? [],
+    })
+    if (edits.length === 0) {
+      toast.error('Enter a positive number of hours')
+      return
+    }
+    for (const e of edits) edit(e)
+    toast.success(`Added ${formatHours(hrs)} hr${hrs === 1 ? '' : 's'} to Additional Labour`)
+  }
+
+  const flow = estimateFlow(
+    {
+      id: est.id,
+      status: est.status,
+      is_template: est.is_template,
+      parent_estimate_id: est.parent_estimate_id,
+      estimate_number: est.estimate_number,
+      jobber_quote_url: est.jobber_quote_url,
+      change_order_job_id: est.change_order_job_id,
+      change_order_no: est.change_order_no,
+    },
+    walk ? { id: walk.id } : null,
+    est.change_order_job_id
+      ? coJob ? { id: coJob.id, job_number: coJob.job_number, phase_no: coJob.phase_no } : null
+      : job ? { id: job.id, job_number: job.job_number, phase_no: job.phase_no } : null,
+  )
+
+  return (
+    <div className="flex flex-col gap-3">
+      {coJob && (
+        <Link className="text-sm underline" href={`/jobs/${coJob.id}?tab=change-orders`}>
+          Change order {est.change_order_no} for {jobLabel(coJob.job_number, coJob.phase_no)} · {coJob.title}
+        </Link>
+      )}
+      <EstimateHeader
+        id={id} data={data} readOnly={readOnly} edit={edit} flow={flow} walk={walk} parent={parent} job={job}
+        users={users} customers={customers} revising={revise.revising} startRevise={revise.startRevise}
+        acceptOpen={acceptOpen} onAcceptOpenChange={setAcceptOpen} onSend={() => setView('proposal')}
+        onPickCustomer={() => setPickingCustomer(true)} onSaveTemplate={() => setTemplateName(est.title)}
+        onDeleteTemplate={() => deleteTemplate.mutate()}
+      />
+
+      <TotalsBar
+        id={id} data={data} totals={totals} checks={checks} checksOpen={checksOpen}
+        onChecks={() => { setChecksOpen((o) => !o); setView('lines') }}
+        settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)}
+      />
+
+      <Tabs value={view} onValueChange={(v) => setView(v as EstimateView)}>
+        <TabsList>
+          <TabsTrigger value="lines">Lines</TabsTrigger>
+          {!est.is_template && <TabsTrigger value="takeoff">Takeoff</TabsTrigger>}
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+          {!est.is_template && <TabsTrigger value="proposal">Proposal</TabsTrigger>}
+        </TabsList>
+      </Tabs>
+
+      {classesLoad.isError && !classes && <LoadError what="labour classes" onRetry={() => classesLoad.refetch()} />}
+      {view === 'takeoff' && !est.is_template && (
+        <TakeoffView data={data} totals={totals} library={library} readOnly={readOnly} edit={edit}
+          activeLineId={activeLineId} onActiveLine={setActiveLineId} />
+      )}
+      {view === 'summary' && classes && <SummaryTable data={data} totals={totals} classes={classes} />}
+      {view === 'proposal' && !est.is_template && <ProposalForm data={data} totals={totals} classes={classes} onAddExtraLabour={addExtraLabour} />}
+      {/* The settings panel sits beside the lines on a wide screen and above them on a narrow one. */}
+      {view === 'lines' && (
+        <LinesView
+          data={data} totals={totals} classes={classes} library={library} readOnly={readOnly} edit={edit}
+          checks={checks} checkActions={checkActions} checksOpen={checksOpen} settingsOpen={settingsOpen}
+          addRequest={addRequest} gridFocus={gridFocus} onFix={fix} onOpenTakeoff={openTakeoff}
+          onAddExtraLabour={addExtraLabour}
+        />
+      )}
+
+      <ReviseDialog confirmRevise={revise.confirmRevise} pending={revise.pending} onCancel={revise.cancel} onConfirm={revise.confirm} />
+      <TemplateNameDialog templateName={templateName} pending={saveTemplate.isPending} onChange={setTemplateName} onClose={() => setTemplateName(null)} onSave={(n) => saveTemplate.mutate(n)} />
+      <CustomerDialog open={pickingCustomer} customerId={est.customer_id} propertyId={est.property_id} onOpenChange={setPickingCustomer}
+        onChange={(v) => edit({ type: 'estimate.update', patch: { customer_id: v.customerId, property_id: v.propertyId } })} />
+    </div>
+  )
+}

@@ -1,0 +1,139 @@
+// Crew-safe persistent localStorage cache for tech & field queries so field techs can view
+// their assigned jobs, tasks, scope, materials, site notes, and pickup status with poor/no signal.
+// NEVER persists office pricing, estimates, or BOM cost queries.
+import type { QueryClient } from '@tanstack/react-query'
+
+const STORAGE_KEY = 'lve-offline-cache-v1'
+const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 hours
+const MAX_BYTES = 2_500_000 // ~2.5 MB soft cap so localStorage never overflows
+
+// Only crew-safe query key prefixes are persisted to localStorage.
+const PERSIST_PREFIXES = new Set([
+  'me',
+  'profiles',
+  'my',
+  'my-jobs',
+  'my-job',
+  'my-time',
+  'my-open-entry',
+  'my-requests',
+  'my-roadblocks',
+  'field-jobs',
+  'field-job',
+  'job-pos',
+  'job-roadblocks',
+  'field-log',
+  'tasks',
+  'site-notes',
+  'site-files',
+  'inventory',
+  'job-walks',
+  'job-walk',
+])
+
+interface StoredEntry {
+  queryKey: readonly unknown[]
+  data: unknown
+  updatedAt: number
+}
+
+interface StoredPayload {
+  savedAt: number
+  entries: StoredEntry[]
+}
+
+export function shouldPersistKey(queryKey: readonly unknown[]): boolean {
+  const head = queryKey[0]
+  return typeof head === 'string' && PERSIST_PREFIXES.has(head)
+}
+
+export function clearOfflineCache(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore storage errors in private mode
+  }
+}
+
+export function getOfflineCacheSavedAt(): number | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredPayload
+    return typeof parsed.savedAt === 'number' ? parsed.savedAt : null
+  } catch {
+    return null
+  }
+}
+
+export function hydrateOfflineCache(queryClient: QueryClient): void {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as StoredPayload
+    if (!parsed || !Array.isArray(parsed.entries)) return
+    const now = Date.now()
+    for (const entry of parsed.entries) {
+      if (!entry || !Array.isArray(entry.queryKey) || !shouldPersistKey(entry.queryKey)) continue
+      if (now - entry.updatedAt > MAX_AGE_MS) continue
+      // Only hydrate if not already populated in memory.
+      if (queryClient.getQueryData(entry.queryKey) === undefined) {
+        queryClient.setQueryData(entry.queryKey, entry.data, { updatedAt: entry.updatedAt })
+        // Shown at once (offline too), but always out of date: the screen that uses it reloads it as soon as there is
+        // signal. Without this a saved list counted as fresh and hid changes made since (a task blocked elsewhere).
+        void queryClient.invalidateQueries({ queryKey: entry.queryKey, exact: true, refetchType: 'none' })
+      }
+    }
+  } catch {
+    // corrupted cache: clear silently
+    clearOfflineCache()
+  }
+}
+
+export function attachOfflineCache(queryClient: QueryClient): () => void {
+  if (typeof window === 'undefined') return () => {}
+  hydrateOfflineCache(queryClient)
+
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const persist = () => {
+    timer = null
+    try {
+      const now = Date.now()
+      const entries: StoredEntry[] = []
+      for (const q of queryClient.getQueryCache().getAll()) {
+        if (q.state.status !== 'success' || q.state.data === undefined) continue
+        if (!shouldPersistKey(q.queryKey)) continue
+        if (now - q.state.dataUpdatedAt > MAX_AGE_MS) continue
+        entries.push({ queryKey: q.queryKey, data: q.state.data, updatedAt: q.state.dataUpdatedAt })
+      }
+      if (entries.length === 0) return
+      // Keep newest entries if payload exceeds soft cap.
+      entries.sort((a, b) => b.updatedAt - a.updatedAt)
+      let json = JSON.stringify({ savedAt: now, entries } satisfies StoredPayload)
+      while (json.length > MAX_BYTES && entries.length > 1) {
+        entries.pop()
+        json = JSON.stringify({ savedAt: now, entries } satisfies StoredPayload)
+      }
+      if (json.length <= MAX_BYTES) {
+        window.localStorage.setItem(STORAGE_KEY, json)
+      }
+    } catch {
+      // ignore quota / private browsing errors
+    }
+  }
+
+  const unsub = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return
+    if (!shouldPersistKey(event.query.queryKey)) return
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(persist, 600)
+  })
+
+  return () => {
+    unsub()
+    if (timer) clearTimeout(timer)
+  }
+}

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import type { ScheduleVisit } from '@/lib/schedule'
+import type { MyJobCard } from '@/lib/tech'
+import { phoneFrom, todayCards } from '@/lib/today'
+
+const NOW = new Date(2026, 10, 28, 10, 0, 0) // 2026-11-28 10:00 local
+
+function makeJob(id: string, num: number, extra: Partial<MyJobCard> = {}): MyJobCard {
+  return {
+    id,
+    job_number: num,
+    phase_no: null,
+    title: `Job ${num}`,
+    customer_name: 'Acme',
+    site_address: `${num} Main St`,
+    site_contact: '',
+    tasks: [],
+    ...extra,
+  }
+}
+
+function makeVisit(
+  id: string,
+  job: MyJobCard,
+  startHour: number,
+  endHour: number,
+  dayOffset = 0,
+  allDay = false,
+): ScheduleVisit {
+  const s = new Date(2026, 10, 28 + dayOffset, startHour, 0, 0).toISOString()
+  const e = new Date(2026, 10, 28 + dayOffset, endHour, 0, 0).toISOString()
+  return {
+    id,
+    created_at: s,
+    job_id: job.id,
+    title: job.title,
+    notes: '',
+    starts_at: s,
+    ends_at: e,
+    all_day: allDay,
+    status: 'scheduled',
+    created_by: null,
+    assigneeIds: ['u1'],
+    job: {
+      id: job.id,
+      job_number: job.job_number,
+      phase_no: job.phase_no,
+      title: job.title,
+      customer_name: job.customer_name,
+      site_address: job.site_address,
+      site_contact: job.site_contact,
+      status: 'active',
+    },
+  }
+}
+
+describe('phoneFrom', () => {
+  it('extracts a 10-digit phone number with any separators', () => {
+    expect(phoneFrom('Front desk (602) 555-0101')).toBe('6025550101')
+    expect(phoneFrom('Call 602.555.0199 at gate')).toBe('6025550199')
+  })
+
+  it('extracts an 11-digit phone number', () => {
+    expect(phoneFrom('Dispatch +1 (602) 555-0101')).toBe('16025550101')
+  })
+
+  it('returns null when no 10- or 11-digit phone number is present', () => {
+    expect(phoneFrom('ask for Sam')).toBeNull()
+    expect(phoneFrom('Gate code 1234')).toBeNull()
+    expect(phoneFrom('')).toBeNull()
+  })
+})
+
+describe('todayCards', () => {
+  it('collapses two visits on one job today into one card at the earliest visit', () => {
+    const j1 = makeJob('j1', 1001, { site_contact: 'Front desk (602) 555-0101' })
+    const vLater = makeVisit('v2', j1, 14, 16)
+    const vEarly = makeVisit('v1', j1, 9, 12)
+    const out = todayCards([vLater, vEarly], [j1], null, NOW)
+    expect(out.now?.jobId).toBe('j1')
+    expect(out.now?.startsAt).toBe(vEarly.starts_at)
+    expect(out.now?.phone).toBe('6025550101')
+    expect(out.later).toHaveLength(0)
+    expect(out.otherJobs).toHaveLength(0)
+  })
+
+  it('counts an all-day visit as today', () => {
+    const j1 = makeJob('j1', 1001)
+    const v = makeVisit('v1', j1, 0, 23, 0, true)
+    const out = todayCards([v], [j1], null, NOW)
+    expect(out.now?.jobId).toBe('j1')
+    expect(out.now?.allDay).toBe(true)
+  })
+
+  it('lets the checked-in job win now even when another visit is earlier', () => {
+    const j1 = makeJob('j1', 1001)
+    const j2 = makeJob('j2', 1002)
+    const v1 = makeVisit('v1', j1, 9, 12)
+    const v2 = makeVisit('v2', j2, 13, 15)
+    const out = todayCards([v1, v2], [j1, j2], 'j2', NOW)
+    expect(out.now?.jobId).toBe('j2')
+    expect(out.now?.current).toBe(true)
+    expect(out.later.map((c) => c.jobId)).toEqual(['j1'])
+  })
+
+  it('does not pick a past visit as now', () => {
+    const j1 = makeJob('j1', 1001)
+    const j2 = makeJob('j2', 1002)
+    const vPast = makeVisit('v1', j1, 7, 9) // ended at 9:00, NOW is 10:00
+    const vNext = makeVisit('v2', j2, 11, 13)
+    const out = todayCards([vPast, vNext], [j1, j2], null, NOW)
+    expect(out.now?.jobId).toBe('j2')
+    expect(out.later.map((c) => c.jobId)).toEqual(['j1'])
+  })
+
+  it('puts tomorrow visits in tomorrow and unscheduled jobs in otherJobs', () => {
+    const j1 = makeJob('j1', 1001)
+    const j2 = makeJob('j2', 1002)
+    const j3 = makeJob('j3', 1003)
+    const vTomorrow = makeVisit('v2', j2, 8, 12, 1)
+    const out = todayCards([vTomorrow], [j1, j2, j3], null, NOW)
+    expect(out.now).toBeNull()
+    expect(out.tomorrow.map((c) => c.jobId)).toEqual(['j2'])
+    expect(out.otherJobs.map((j) => j.id)).toEqual(['j1', 'j3'])
+  })
+})

@@ -1,0 +1,14 @@
+import { Button } from '@/components/ui/button'
+
+// Shown instead of an empty screen, so a failed load never reads as "no data".
+// `phone` is for the tech's screens: 16px text and a Retry a thumb can hit.
+export function LoadError({ what, onRetry, phone }: { what: string; onRetry: () => void; phone?: boolean }) {
+  return (
+    <div role="alert" className={`flex items-center gap-3 ${phone ? 'text-base' : 'text-sm'}`}>
+      Could not load {what}.
+      <Button size="sm" variant="outline" className={phone ? 'h-11 px-4 text-base' : undefined} onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  )
+}

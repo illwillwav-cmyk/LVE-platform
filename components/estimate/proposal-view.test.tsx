@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { toPricingInput } from '@/lib/estimate-data'
+import { example } from '@/lib/estimate-fixture'
+import { priceEstimate } from '@/lib/pricing'
+import { buildProposalSnapshot, type PriceDisplay, type ProposalShow } from '@/lib/proposal'
+import { proposalPdfDocument } from '@/lib/proposal-pdf'
+import { ProposalView } from './proposal-view'
+
+const snap = (priceDisplay: PriceDisplay, options: Partial<ProposalShow> = {}) => {
+  const { sections, settings } = toPricingInput(example)
+  return buildProposalSnapshot(example, priceEstimate(sections, settings),
+    { priceDisplay, options, scope: 'Scope text', inclusions: 'Included text', exclusions: 'Excluded text', terms: 'Terms text' },
+    { name: 'Co', address: '1 Main St', phone: '555', email: 'office@example.test' }, '2026-11-13')
+}
+const page = (s: Parameters<typeof ProposalView>[0]['snapshot']) =>
+  renderToStaticMarkup(<ProposalView snapshot={s} />).replace(/<[^>]+>/g, '\n').replace(/&amp;/g, '&')
+const pdfTexts = (n: ReactNode): string[] => {
+  if (typeof n === 'string' || typeof n === 'number') return [String(n)]
+  if (Array.isArray(n)) return n.flatMap(pdfTexts)
+  const props = (n as { props?: { children?: ReactNode } } | null)?.props
+  return props ? pdfTexts(props.children) : []
+}
+const headings = ['Scope of work', 'Description', 'Qty', 'Unit price', 'Material', 'Price', 'Subtotal', 'Tax', 'Total', 'Total (before tax)',
+  'Alternates (priced separately, not included in the total)', 'Alternates (not included in the total)',
+  'Inclusions', 'Exclusions', 'Terms', 'Acceptance', 'Signature']
+
+describe('proposal page', () => {
+  it('shows the same headings and the same money as the PDF, whatever is switched', () => {
+    const cases: [PriceDisplay, Partial<ProposalShow>][] = [
+      ['lump_sum', {}], ['by_section', {}], ['itemised', {}],
+      ['itemised', { unitPrices: true, split: true, labourHours: true, signature: true }],
+      ['itemised', { separateLabour: true, materialColumn: true, sectionTotalsPosition: 'bottom', unitPrices: true }],
+      ['by_section', { separateLabour: true, sectionTotalsPosition: 'bottom' }],
+      ['by_section', { lines: false, tax: false, alternates: 'listed', company: false, terms: false }],
+      ['lump_sum', { quantities: false, alternates: 'hidden', inclusions: false, exclusions: false }],
+    ]
+    for (const [level, options] of cases) {
+      const s = snap(level, options)
+      const web = page(s).split('\n').map((t) => t.trim()), pdf = pdfTexts(proposalPdfDocument(s))
+      for (const h of headings) expect([level, options, h, web.includes(h)]).toEqual([level, options, h, pdf.includes(h)])
+      const money = (all: string[]) => [...new Set(all.join('\n').match(/\$[\d,]+\.\d+/g))].sort()
+      expect(money(web)).toEqual(money(pdf))
+    }
+  })
+  it('puts the scope of work before any pricing', () => {
+    const web = page(snap('itemised'))
+    expect(web.indexOf('Scope of work')).toBeGreaterThan(web.indexOf('Prepared for'))
+    expect(web.indexOf('Scope of work')).toBeLessThan(web.indexOf('Description'))
+  })
+  it('keeps the old heading and layout for a proposal sent before the switches', () => {
+    const { show: _show, ...old } = snap('by_section'); void _show
+    expect(page(old)).toBe(page(snap('by_section')).replace('Scope of work', 'Scope'))
+  })
+})

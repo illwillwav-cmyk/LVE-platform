@@ -1,0 +1,171 @@
+'use client'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import type { JobberStatus } from '@/app/api/jobber/status/route'
+import { runJobsImport, type ImportPage, type ImportPhase, type ImportProgress } from '@/lib/jobber/import-loop'
+import { LoadError } from '@/components/load-error'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never')
+
+async function post<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
+  const json = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`)
+  return json
+}
+
+export function JobberTab() {
+  const load = useQuery({
+    queryKey: ['jobber-status'],
+    queryFn: async (): Promise<JobberStatus> => {
+      const res = await fetch('/api/jobber/status')
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return res.json()
+    },
+  })
+  const s = load.data
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const importItems = useMutation({
+    mutationFn: () => post<{ imported: number; skippedExisting: number; missingCost: number }>('/api/jobber/import-items'),
+    onSuccess: () => setConfirming(false),
+    onError: (e) => toast.error(`Import failed, nothing was changed: ${e.message}`),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobber-status'] })
+      queryClient.invalidateQueries({ queryKey: ['items'] })
+    },
+  })
+  const sync = useMutation({
+    mutationFn: () => post('/api/jobber/sync', { force: true }),
+    // The error itself shows in red under "Last sync error".
+    onError: () => toast.error('Customer sync failed, nothing was changed'),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobber-status'] })
+      queryClient.invalidateQueries({ queryKey: ['customers'] })
+    },
+  })
+  const result = importItems.data
+  const [progress, setProgress] = useState<ImportProgress | null>(null)
+  const [running, setRunning] = useState(false)
+  const [jobsError, setJobsError] = useState<string | null>(null)
+  const stop = useRef(false)
+  useEffect(() => () => { stop.current = true }, [])
+  const importJobs = async (restart: boolean, startPhase: ImportPhase = 'jobs') => {
+    stop.current = false
+    setRunning(true)
+    setJobsError(null)
+    try {
+      await runJobsImport(
+        (body) => post<ImportPage>('/api/jobber/import-jobs', body),
+        setProgress,
+        () => stop.current,
+        restart,
+        // Not forced: customers synced in the last 15 minutes are skipped, so a second try goes straight to the jobs.
+        () => post<{ skipped?: boolean }>('/api/jobber/sync', { force: false }),
+        undefined,
+        (body) => post<ImportPage>('/api/jobber/import-details', body),
+        startPhase,
+      )
+    } catch (e) {
+      setJobsError(e instanceof Error ? e.message : 'Import failed')
+    } finally {
+      setRunning(false)
+      queryClient.invalidateQueries({ queryKey: ['jobber-status'] })
+    }
+  }
+  if (load.isError && !s) return <LoadError what="the Jobber connection" onRetry={() => load.refetch()} />
+  if (!s) return null
+
+  return (
+    <div className="flex max-w-xl flex-col gap-4 py-4 text-sm">
+      {s.fake && <Badge variant="secondary">Using sample data</Badge>}
+      <p>
+        {s.connected ? <>Connected to <strong>{s.accountName}</strong></> : 'Not connected'}
+        {s.needsReauth && <span className="text-destructive"> — Jobber needs to be reconnected</span>}
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dt className="text-muted-foreground">Items imported</dt>
+        <dd>{when(s.itemsImportedAt)}</dd>
+        <dt className="text-muted-foreground">Customers synced</dt>
+        <dd>{when(s.customersSyncedAt)}</dd>
+        <dt className="text-muted-foreground">Jobs imported</dt>
+        <dd>{when(s.jobsSyncedAt)}</dd>
+        <dt className="text-muted-foreground">Job details imported</dt>
+        <dd>{when(s.detailsSyncedAt)}</dd>
+        {s.lastSyncError && (
+          <>
+            <dt className="text-muted-foreground">Last sync error</dt>
+            <dd className="text-destructive">{s.lastSyncError}</dd>
+          </>
+        )}
+      </dl>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => setConfirming(true)}>
+          Import items from Jobber
+        </Button>
+        <Button variant="outline" disabled={sync.isPending} onClick={() => sync.mutate()}>
+          {sync.isPending ? 'Syncing…' : 'Sync customers now'}
+        </Button>
+        {(s.jobsCursorSaved || s.detailsCursorSaved) && (
+          <Button variant="outline" disabled={running} onClick={() => importJobs(false, s.jobsCursorSaved ? 'jobs' : 'details')}>
+            Continue import
+          </Button>
+        )}
+        <Button variant="outline" disabled={running} onClick={() => importJobs(true, 'jobs')}>
+          Import all Jobber jobs
+        </Button>
+        {running && (
+          <Button variant="outline" onClick={() => (stop.current = true)}>
+            Stop
+          </Button>
+        )}
+      </div>
+      {progress && (
+        <p>
+          {progress.phase === 'details'
+            ? `Importing job details ${progress.n} of ${progress.m}`
+            : `Imported ${progress.n} of ${progress.m}`}
+          {progress.missing ? ` · ${progress.missing} ${progress.missing === 1 ? 'job' : 'jobs'} Jobber did not return (deleted or hidden there), left as they were` : ''}
+        </p>
+      )}
+      {jobsError && <p className="text-destructive">{jobsError}</p>}
+      {result && (
+        <p>
+          Imported {result.imported}, already had {result.skippedExisting},{' '}
+          <Link className="underline" href="/library/items?filter=missingCost">
+            {result.missingCost} have no cost in Jobber
+          </Link>
+        </p>
+      )}
+      {/* A full navigation on purpose: OAuth leaves the app for Jobber and comes back. */}
+      <a href="/api/jobber/connect" className={buttonVariants({ className: 'w-fit' })}>
+        {s.connected ? 'Reconnect Jobber' : 'Connect Jobber'}
+      </a>
+      <Dialog open={confirming} onOpenChange={(o) => !importItems.isPending && setConfirming(o)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import items from Jobber</DialogTitle>
+            <DialogDescription>
+              Adds every Jobber product and service that is not already in your item list, at Jobber&apos;s cost (not its
+              price). Safe to repeat: items already imported are never overwritten, so your edits are kept.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={importItems.isPending} onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button disabled={importItems.isPending} onClick={() => importItems.mutate()}>
+              Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

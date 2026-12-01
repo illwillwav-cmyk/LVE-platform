@@ -1,0 +1,169 @@
+[
+  {
+    "id": "fake-client-1",
+    "name": "Alex Sample",
+    "companyName": "Sample Dental",
+    "email": "office@sample-dental.example",
+    "phone": "555-0101",
+    "isArchived": false,
+    "properties": [
+      {
+        "id": "fake-property-1",
+        "street1": "100 Example Street",
+        "street2": "Suite 2",
+        "city": "Springfield",
+        "province": "ON",
+        "postalCode": "A1A 1A1",
+        "country": "Canada",
+        "details": {
+          "name": "Main office",
+          "isBilling": false,
+          "customFields": [
+            {
+              "label": "Panel location",
+              "value": "Back closet"
+            }
+          ],
+          "url": "https://secure.getjobber.com/properties/fake-1"
+        }
+      }
+    ],
+    "details": {
+      "firstName": "Alex",
+      "lastName": "Sample",
+      "isCompany": true,
+      "isLead": false,
+      "leadSource": "Website",
+      "emails": [
+        {
+          "address": "office@sample-dental.example",
+          "label": "Main",
+          "primary": true
+        },
+        {
+          "address": "billing@sample-dental.example",
+          "label": "Accounts",
+          "primary": false
+        }
+      ],
+      "phones": [
+        {
+          "number": "555-0101",
+          "label": "Main",
+          "primary": true,
+          "smsAllowed": false
+        },
+        {
+          "number": "555-0109",
+          "label": "Mobile",
+          "primary": false,
+          "smsAllowed": true
+        }
+      ],
+      "billing": {
+        "street1": "PO Box 12",
+        "street2": "",
+        "city": "Springfield",
+        "province": "ON",
+        "postalCode": "A1A 1A1",
+        "country": "Canada"
+      },
+      "tags": [
+        "Dental",
+        "Net 30"
+      ],
+      "customFields": [
+        {
+          "label": "Gate code",
+          "value": "#1234"
+        }
+      ],
+      "url": "https://secure.getjobber.com/clients/fake-1",
+      "updatedAt": "2026-10-01T15:00:00Z"
+    }
+  },
+  {
+    "id": "fake-client-2",
+    "name": "Jordan Placeholder",
+    "companyName": "",
+    "email": "",
+    "phone": "555-0102",
+    "isArchived": false,
+    "properties": []
+  },
+  {
+    "id": "fake-client-3",
+    "name": "Taylor Demo",
+    "companyName": "Demo Property Group",
+    "email": "pm@demo-property.example",
+    "phone": "",
+    "isArchived": false,
+    "properties": [
+      {
+        "id": "fake-property-2",
+        "street1": "1 Fixture Way",
+        "street2": "",
+        "city": "Springfield",
+        "province": "ON",
+        "postalCode": "A1A 2B2",
+        "country": "Canada"
+      },
+      {
+        "id": "fake-property-3",
+        "street1": "2 Fixture Way",
+        "street2": "",
+        "city": "Springfield",
+        "province": "ON",
+        "postalCode": "A1A 2B3",
+        "country": "Canada"
+      },
+      {
+        "id": "fake-property-4",
+        "street1": "3 Fixture Way",
+        "street2": "Unit B",
+        "city": "Shelbyville",
+        "province": "ON",
+        "postalCode": "A1A 2B4",
+        "country": "Canada"
+      }
+    ]
+  },
+  {
+    "id": "fake-client-4",
+    "name": "Casey Archived",
+    "companyName": "Closed Cafe",
+    "email": "casey@closed-cafe.example",
+    "phone": "555-0104",
+    "isArchived": true,
+    "properties": [
+      {
+        "id": "fake-property-5",
+        "street1": "9 Old Road",
+        "street2": "",
+        "city": "Shelbyville",
+        "province": "ON",
+        "postalCode": "A1A 3C3",
+        "country": "Canada"
+      }
+    ]
+  },
+  {
+    "id": "fake-client-5",
+    "name": "Morgan Test",
+    "companyName": "Test Warehouse Ltd",
+    "email": "morgan@test-warehouse.example",
+    "phone": "555-0105",
+    "isArchived": false,
+    "properties": [
+      {
+        "id": "fake-property-6",
+        "street1": "50 Industrial Park",
+        "street2": "",
+        "city": "Capital City",
+        "province": "ON",
+        "postalCode": "A1A 4D4",
+        "country": "Canada"
+      }
+    ]
+  }
+]

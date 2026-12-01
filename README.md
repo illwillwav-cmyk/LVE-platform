@@ -1,0 +1,66 @@
+# LVE
+
+LVE is a web app for low-voltage contractors: security cameras, access control, network cabling and AV. It covers the whole job, from walking the site to handing it over:
+
+- **Estimating:** a parts and labour catalogue, assemblies, and takeoff on PDF drawings (count devices, measure cable runs). Pricing with markups, proposals as PDFs, and Excel bills of materials.
+- **Jobs:** an accepted estimate becomes a job with tasks, a material list and a frozen budget. Change orders, milestones, scheduling and visits, and job costing (bid against actual hours and material).
+- **Purchasing:** vendors, price lists and purchase orders.
+- **Field app** (phone first) for techs and supervisors: today's jobs, check in and check out, task progress with photos, problems, material requests and daily reports.
+- **Closeout:** a punch list, as-builts, a test-and-aim sign-off, the customer's signature on screen, and the warranty.
+- **Device registry:** each installed camera, reader or switch with its serial, MAC, IP and switch port. Scan barcodes with the phone camera, and download a device schedule as Excel or PDF.
+- **Jobber link (optional):** import customers and jobs, and push quotes. Without Jobber it runs on made-up sample data.
+
+Techs never see prices or costs. The database enforces this with row-level security, and tests check it.
+
+## Stack
+
+Next.js 16 and React 19, TanStack Query, Tailwind with shadcn/Base UI, and Supabase (Postgres, auth, storage, row-level security). Tests use Vitest, pgTAP and Playwright.
+
+## Run it on your computer
+
+You need Node 22 or newer and Docker Desktop running.
+
+```bash
+npm install
+npx supabase start          # first run downloads the local database images; it takes a while
+cp .env.example .env.local  # then paste the URL and keys that `npx supabase status` prints
+npm run db:dev              # sample data plus three dev logins
+npm run dev                 # open http://localhost:3000
+```
+
+The dev logins (office, tech and supervisor) are the `SEED_*` lines in `.env.local`. They exist only on your machine. Log in as the tech on a phone-sized window to see the field app.
+
+`JOBBER_FAKE=1` in `.env.example` uses sample customers instead of a real Jobber account. Leave it on unless you have your own Jobber developer app.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the app with live reload |
+| `npm test` | Unit tests |
+| `npm run lint` / `npx tsc --noEmit` | Code style and type checks. On a fresh clone, run `npx next typegen` once before `tsc` |
+| `npm run db:test` | Database tests (who can read and write what). **Wipes the local database** |
+| `npx playwright test` | Browser tests. The first time, run `npx playwright install chromium`, and free up port 3000. **Wipes the local database** |
+| `npm run db:dev` | Restores the sample data and logins. Run it after `db:test` or the browser tests |
+| `npm run db:types` | Regenerates `lib/database.types.ts` after a database change |
+
+## Where things are
+
+- `app/`: pages. `(app)` is the office, `(field)` the supervisor, `(tech)` the tech app, and `api/` the server routes.
+- `components/`: screens and UI pieces. `components/tech` is crew-safe: no money.
+- `lib/`: the rules (pricing, costing, closeout, devices…), each with a `*.test.ts` beside it.
+- `supabase/migrations/`: the database, in order. `supabase/tests/` holds the pgTAP tests, including the "tech wall" tests that keep money away from crew.
+- `e2e/`: Playwright browser tests.
+
+## Make it yours
+
+- Company name, address and default markups are under **Settings** in the app.
+- The logo is `public/logo.png`, and the app icons are in `public/icons/`. Replace them with your own; they are plain placeholders.
+
+## Deploying
+
+It runs on any Next.js host with a Supabase project. Push the migrations with `npx supabase db push` to your own project, and set the same environment variables as `.env.local`, with real keys and no `JOBBER_FAKE`. `scripts/deploy-netlify.sh` is one way to deploy to Netlify.
+
+## License
+
+Shared with friends to look at and learn from. Ask before using it commercially.

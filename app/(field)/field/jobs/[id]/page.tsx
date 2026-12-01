@@ -1,0 +1,177 @@
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import Link from 'next/link'
+import { Suspense, use } from 'react'
+import { CrewCloseout } from '@/components/closeout/crew-closeout'
+import { BudgetSection } from '@/components/field/budget-section'
+import { FieldLog } from '@/components/job/field-log'
+import { JobRequests } from '@/components/job/material-requests'
+import { PlanTab } from '@/components/job/plan-tab'
+import { ProgressStrip } from '@/components/job/progress-strip'
+import { TimeOnSite } from '@/components/job/time-on-site'
+import { LoadError } from '@/components/load-error'
+import { Roadblocks } from '@/components/roadblock/roadblock-list'
+import { TaskViews } from '@/components/task/task-views'
+import { CheckInCard, meQuery, useMyOpenEntry } from '@/components/tech/check-in-card'
+import { MaterialPickupCard } from '@/components/tech/material-pickup-card'
+import { MaterialRequestForm } from '@/components/tech/material-request-form'
+import { NoteForm } from '@/components/tech/note-form'
+import { ScopeOfWork } from '@/components/tech/scope-of-work'
+import { fieldLogQuery } from '@/lib/field-log'
+import { jobLabel, profilesQuery } from '@/lib/job-common'
+import { fetchJobFiles, jobFilesKey } from '@/lib/job-files'
+import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
+import { fetchFieldJob, fieldJobKey, JOB_GONE } from '@/lib/jobs'
+import { createClient } from '@/lib/supabase/client'
+import { fetchTasks, tasksKey } from '@/lib/tasks'
+
+const fieldJobHref = (jobId: string) => `/field/jobs/${jobId}`
+
+// Each part of the page is a <section> directly under the layout's <main>, opening with its <h2>.
+function Section({ title, id, children }: { title: string; id?: string; children?: React.ReactNode }) {
+  return (
+    <section id={id} className="mt-6 flex flex-col gap-2 text-base">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+// One active job for a supervisor: everything the crew has, plus everyone's work, the hours and material budget and the BOM.
+export default function FieldJobPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
+  const load = useQuery({
+    queryKey: fieldJobKey(id), queryFn: () => fetchFieldJob(createClient(), id), refetchInterval: 15_000,
+    retry: (count, error) => error.message !== JOB_GONE && count < 3,
+  })
+  // The same queries TaskViews and the field log run, so nothing is read twice.
+  const tasks = useQuery({ queryKey: tasksKey(id), queryFn: () => fetchTasks(createClient(), id), refetchInterval: 15_000, enabled: !!load.data })
+  const log = useQuery({ ...fieldLogQuery(id), enabled: !!load.data })
+  // A link to a print works for 10 minutes; re-reading every 5 keeps the ones on screen good.
+  const prints = useQuery({ queryKey: [...jobFilesKey(id), 'print'], queryFn: () => fetchJobFiles(createClient(), id, ['print']),
+    refetchInterval: 5 * 60_000, enabled: !!load.data })
+  const { data: me } = useQuery(meQuery)
+  const { data: profiles } = useQuery(profilesQuery)
+  const open = useMyOpenEntry(me || undefined)
+
+  if (!load.data) {
+    // Row-level security returns no complete or cancelled job to a supervisor.
+    if (load.error?.message === JOB_GONE) {
+      return (
+        <div className="flex flex-col gap-2 text-base">
+          <p>This job is closed.</p>
+          <Link href="/field" className="flex h-11 items-center self-start underline">Back to Home</Link>
+        </div>
+      )
+    }
+    return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+  }
+  const { job } = load.data
+  // A supervisor put on a task here works it like a tech: checks in and asks for material (the database allows both).
+  const mine = me ? (tasks.data ?? []).filter((t) => t.assigneeIds.includes(me)) : []
+  // Checked in here and since taken off every task: the card stays so they can still check out.
+  const onSiteHere = open.data?.job_id === id
+  // Who fixes a punch item: anyone on a task here.
+  const crew = [...new Set((tasks.data ?? []).flatMap((t) => t.assigneeIds))]
+    .flatMap((uid) => profiles?.filter((p) => p.id === uid) ?? [])
+
+  return (
+    <>
+      <header className="flex flex-col gap-1 text-base">
+        <span className="font-mono text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
+        <h1 className="text-xl font-semibold break-words">{job.title}</h1>
+        <p className="break-words">{job.customer_name}</p>
+        {job.site_address && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.site_address)}`} target="_blank" rel="noreferrer"
+            className="flex min-h-11 items-center break-words underline">{job.site_address}</a>
+        )}
+        {job.site_contact && <p className="break-words">Site contact: {job.site_contact}</p>}
+      </header>
+
+      <div className="mt-4"><ProgressStrip jobId={id} unscheduledHref="#unscheduled" /></div>
+
+      <Section title="Scope of work">
+        <ScopeOfWork text={job.scope_of_work} />
+      </Section>
+
+      {me && (mine.length > 0 || onSiteHere) && (
+        <Section title="Check in">
+          {open.data !== undefined ? <CheckInCard job={job} userId={me} tasks={mine} openEntry={open.data} />
+            : open.isError ? <LoadError phone what="your check-in" onRetry={() => open.refetch()} /> : <p className="text-muted-foreground">Loading…</p>}
+        </Section>
+      )}
+
+      <Section title="Roadblocks" id="roadblocks">
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <Roadblocks jobId={id} office={false} jobHref={fieldJobHref} phone />
+        </Suspense>
+      </Section>
+
+      <Section title="Tasks">
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <TaskViews jobId={id} jobHref={fieldJobHref} canDelete={false} />
+        </Suspense>
+      </Section>
+
+      <Section title="Plan" id="plan">
+        <PlanTab jobId={id} readOnly={false} jobHrefPrefix="/field/jobs" />
+      </Section>
+
+      <Section title="Closeout" id="closeout">
+        {me && <CrewCloseout jobId={id} userId={me} crew={crew} />}
+      </Section>
+
+      <Section title="Notes and reports">
+        {me && <NoteForm jobId={id} userId={me} />}
+        <FieldLog jobId={id} readOnly time={false} />
+      </Section>
+
+      <Section title="Material pickup &amp; site inventory">
+        <MaterialPickupCard jobId={id} />
+      </Section>
+
+      <Section title="Material requests">
+        {me && mine.length > 0 && <MaterialRequestForm jobId={id} userId={me} materials={load.data.materials} />}
+        <JobRequests jobId={id} readOnly />
+      </Section>
+
+      <div className="mt-6">
+        {log.data ? <TimeOnSite jobId={id} reports={log.data.reports} readOnly correct={false} />
+          : log.isError ? <LoadError phone what="the time on site" onRetry={() => log.refetch()} /> : null}
+      </div>
+
+      <Section title="Budget">
+        <BudgetSection data={load.data} />
+      </Section>
+
+      <Section title="Prints">
+        {!prints.data ? (
+          prints.isError ? <LoadError phone what="the prints" onRetry={() => prints.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+        ) : prints.data.length === 0 ? <p className="text-muted-foreground">No prints on this job.</p> : (
+          <ul className="flex flex-col">
+            {prints.data.map((f) => (
+              <li key={f.id}>
+                {f.url
+                  ? <a href={f.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center break-all underline">{f.file_name}</a>
+                  : <span className="flex min-h-11 items-center break-all text-muted-foreground">{f.file_name} (not available)</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {job.property_id && (
+          <p className="flex flex-wrap items-center gap-x-2">
+            Device schedule:
+            <a href={`/sites/${job.property_id}/device-schedule?format=xlsx&job=${id}`} className="flex min-h-11 items-center underline">Excel</a>
+            ·
+            <a href={`/sites/${job.property_id}/device-schedule?format=pdf&job=${id}`} className="flex min-h-11 items-center underline">PDF</a>
+          </p>
+        )}
+      </Section>
+
+      <Section title="Other jobs at this site">
+        <SiteOtherJobs jobId={id} />
+      </Section>
+    </>
+  )
+}

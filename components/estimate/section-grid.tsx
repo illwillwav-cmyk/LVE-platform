@@ -1,0 +1,356 @@
+'use client'
+
+import type { CustomCellRendererProps } from 'ag-grid-react'
+import type { AgGridReact } from 'ag-grid-react'
+import { ArrowDown, ArrowUp, BookOpen, BookPlus, Ruler, TriangleAlert, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { DataGrid, type GridColumn } from '@/components/data-grid'
+import { AddLineBox, type AddRequest } from '@/components/estimate/add-line-box'
+import { AssemblyContentsDialog } from '@/components/estimate/assembly-contents-dialog'
+import { CatalogItemDialog } from '@/components/estimate/catalog-item-dialog'
+import type { Checks } from '@/components/estimate/use-checks'
+import { Button } from '@/components/ui/button'
+import type { ComponentRow, EstimateData, EstimateEdit, LineRow } from '@/lib/estimate-data'
+import type { AssemblyRow, ItemRow, LabourClassRow } from '@/lib/library'
+import { difficultyRange, formatBp, formatCents, formatHours, parseDifficulty, parseWasteBp, wasteRange } from '@/lib/money'
+import { assemblyUnit, type LineTotals } from '@/lib/pricing'
+import { takeoffSummary } from '@/lib/takeoff/palette'
+
+type GridRow = LineRow & {
+  t: LineTotals
+  isAssembly: boolean
+  takeoff: { marks: number; sheets: number } | null // marks on the drawings feed the quantity; only the database writes it
+  checks: string[] // messages of open bid checks naming this line
+  hint: { text: string; feet: number } | null // the house-standard cable quantity, offered under the Qty
+  // What a blank override cell falls back to, shown in grey.
+  fallback: { className: string; rate: string; materialMarkup: string; labourMarkup: string; waste: string; difficulty: string }
+}
+
+type Actions = { move: (id: string, dir: -1 | 1) => void; remove: (id: string) => void; contents: (id: string) => void; catalog: (id: string) => void; openTakeoff: (id: string) => void; setQuantity: (id: string, quantity: number) => void; readOnly: boolean }
+const ActionsContext = createContext<Actions | null>(null)
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// A takeoff-fed quantity: the number, and a button that says where it comes from and opens the takeoff on this line.
+// A typed cable line: the number, and under it the house standard's quantity, written only when clicked.
+function QuantityCell(p: CustomCellRendererProps<GridRow>) {
+  const a = useContext(ActionsContext)
+  const t = p.data?.takeoff
+  const hint = p.data?.hint
+  const shown = p.valueFormatted ?? String(p.value ?? '')
+  if (!t && hint && a && !a.readOnly) return (
+    <span className="flex flex-col items-end py-2 leading-tight">
+      {shown}
+      <button type="button" title="Use this quantity" className="text-right text-xs whitespace-normal text-muted-foreground underline-offset-2 hover:underline"
+        onClick={() => a.setQuantity(p.data!.id, hint.feet)}>
+        {hint.text}
+      </button>
+    </span>
+  )
+  if (!t || !a) return <>{shown}</>
+  const label = `From takeoff: ${plural(t.marks, 'mark')} on ${plural(t.sheets, 'sheet')}. Open takeoff.`
+  return (
+    <span className="flex h-full items-center justify-end gap-1">
+      <Button size="icon-xs" variant="ghost" aria-label={label} title={label} onClick={() => a.openTakeoff(p.data!.id)}>
+        <Ruler />
+      </Button>
+      {p.valueFormatted}
+    </span>
+  )
+}
+
+// An item line's description, with the small catalog button beside it. Shown on a locked version too: it changes the catalog, not the estimate.
+function DescriptionCell(p: CustomCellRendererProps<GridRow>) {
+  const a = useContext(ActionsContext)
+  const d = p.data
+  if (!a || !d || d.isAssembly) return <>{p.value}</>
+  const label = d.item_id ? 'Catalog item' : 'Add to catalog'
+  return (
+    <span className="flex h-full items-center justify-between gap-2">
+      <span className="truncate">{p.value}</span>
+      {/* A small icon so the description keeps the room; the name shows on hover and to screen readers. */}
+      <Button size="icon-xs" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={label} title={label} onClick={() => a.catalog(d.id)}>
+        {d.item_id ? <BookOpen /> : <BookPlus />}
+      </Button>
+    </span>
+  )
+}
+
+function RowActions({ data }: CustomCellRendererProps<GridRow>) {
+  const a = useContext(ActionsContext)
+  if (!a || !data) return null
+  return (
+    <div className="flex h-full items-center gap-0.5">
+      {data.isAssembly && (
+        <Button size="xs" variant="outline" onClick={() => a.contents(data.id)}>
+          Contents
+        </Button>
+      )}
+      {!a.readOnly && (
+        <>
+          <Button size="icon-xs" variant="ghost" aria-label="Move up" title="Move up (Alt+↑)" onClick={() => a.move(data.id, -1)}>
+            <ArrowUp />
+          </Button>
+          <Button size="icon-xs" variant="ghost" aria-label="Move down" title="Move down (Alt+↓)" onClick={() => a.move(data.id, 1)}>
+            <ArrowDown />
+          </Button>
+          <Button size="icon-xs" variant="ghost" aria-label="Delete line" onClick={() => a.remove(data.id)}>
+            <Trash2 />
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
+// One triangle per line: the pricing warning and every open check naming the line.
+const warning = (r: GridRow | undefined) => {
+  const t = r?.t
+  const priced = t?.missingRate
+    ? 'Labour class has no rate on this estimate'
+    : t?.zeroCost
+      ? 'This line costs nothing: check the unit cost and hours'
+      : null
+  return [priced, ...(r?.checks ?? [])].filter(Boolean).join(' · ') || null
+}
+
+function Warning({ value: reason }: CustomCellRendererProps<GridRow, string | null>) {
+  return reason ? (
+    <span title={reason} aria-label={reason} className="flex h-full items-center text-amber-600">
+      <TriangleAlert className="size-4" />
+    </span>
+  ) : null
+}
+
+// A blank override shows what the line falls back to, in grey; length-only cells stay empty on count lines.
+// equals: never "unchanged", because the fallback moves with the settings while the cell value stays null.
+const overrideCell = (fallback: (r: GridRow) => string, lengthOnly = false) => ({
+  equals: () => false,
+  cellRenderer: function OverrideCell(p: CustomCellRendererProps<GridRow>) {
+    if (!p.data || (lengthOnly && p.data.measure !== 'length')) return null
+    if (p.value == null) return <span className="text-muted-foreground">{fallback(p.data)}</span>
+    return <>{p.valueFormatted ?? String(p.value)}</>
+  },
+})
+
+const itemOnly = (p: { data?: GridRow }) => !p.data?.isAssembly
+const lengthLine = (p: { data?: GridRow }) => !p.data?.isAssembly && p.data?.measure === 'length'
+// The shared number parser takes any number; the database takes only a range of difficulty and of waste, so the cell says so instead of a failed save.
+// Blank (or the '–' an empty cell opens with) clears the override; undefined drops the edit.
+const rangedCell = (parse: (text: string) => number | null, range: string) => (p: { newValue: unknown }) => {
+  const text = String(p.newValue ?? '').trim()
+  if (text === '' || text === '–') return null
+  const v = parse(text)
+  if (v === null) toast.error(range)
+  return v ?? undefined
+}
+const difficultyCell = rangedCell(parseDifficulty, difficultyRange)
+const wasteCell = rangedCell(parseWasteBp, wasteRange)
+const hours = (p: { value: number | null }) => (p.value == null ? '' : formatHours(p.value))
+
+function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
+  const classNames = Object.fromEntries([['', 'Default'], ...classes.map((c) => [c.id, c.name])])
+  const columns: GridColumn<GridRow>[] = [
+    { colId: 'warning', headerName: '', width: 44, editable: false, valueGetter: (p) => warning(p.data), cellRenderer: Warning },
+    { field: 'description', headerName: 'Description', minWidth: 220, flex: 1, pinOnPhone: true, cellRenderer: DescriptionCell, equals: () => false },
+    // The line's totals sit beside the description so they are in view without scrolling to the far right.
+    { colId: 'line_cost', headerName: 'Line cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.costCents },
+    { colId: 'line_sell', headerName: 'Line sell', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.sellCents },
+    { field: 'quantity', headerName: 'Qty', kind: 'number', scale: 2, width: 110, editable: (p) => !p.data?.takeoff, cellRenderer: QuantityCell, equals: () => false, autoHeight: true },
+    { field: 'unit', headerName: 'Unit', width: 70 },
+    { field: 'unit_cost_cents', headerName: 'Unit cost', kind: 'unitCost', scale: 4, width: 110, editable: itemOnly },
+    { field: 'labour_hours_per_unit', headerName: 'Labor/unit', kind: 'labour', scale: 4, width: 100, editable: itemOnly },
+    {
+      field: 'labour_class_id',
+      headerName: 'Labour class',
+      width: 130,
+      editable: itemOnly,
+      cellEditor: 'agSelectCellEditor',
+      cellEditorParams: { values: Object.keys(classNames) },
+      refData: classNames,
+      ...overrideCell((r) => (r.isAssembly ? '' : r.fallback.className)),
+    },
+    { field: 'labour_rate_cents', headerName: 'Lab. rate', kind: 'money', nullable: true, width: 100, ...overrideCell((r) => r.fallback.rate) },
+    { field: 'labour_difficulty', headerName: 'Difficulty', kind: 'number', scale: 2, nullable: true, width: 100, valueParser: difficultyCell, ...overrideCell((r) => r.fallback.difficulty) },
+    { field: 'material_markup_bp', headerName: 'Mat. markup', kind: 'percent', nullable: true, width: 110, ...overrideCell((r) => r.fallback.materialMarkup) },
+    { field: 'labour_markup_bp', headerName: 'Lab. markup', kind: 'percent', nullable: true, width: 110, ...overrideCell((r) => r.fallback.labourMarkup) },
+    { field: 'run_count', headerName: 'Runs', kind: 'number', scale: 0, nullable: true, width: 80, editable: lengthLine, ...overrideCell(() => '', true) },
+    { field: 'drop_per_run', headerName: 'Drop/run', kind: 'number', scale: 2, nullable: true, width: 90, editable: lengthLine, ...overrideCell(() => '', true) },
+    { field: 'waste_bp', headerName: 'Waste %', kind: 'percent', nullable: true, width: 90, valueParser: wasteCell, ...overrideCell((r) => r.fallback.waste) },
+    { headerName: 'Material cost', kind: 'money', width: 120, editable: false, valueGetter: (p) => p.data?.t.materialCostCents },
+    { colId: 'line_hours', headerName: 'Labour hrs', kind: 'number', width: 100, editable: false, valueGetter: (p) => p.data?.t.labourHours, valueFormatter: hours },
+    { headerName: 'Labour cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.labourCostCents },
+    { headerName: 'Margin', kind: 'percent', width: 90, editable: false, valueGetter: (p) => p.data?.t.marginBp },
+    // 232: an assembly's Contents button and three 40px touch-sized icon buttons, inside the cell's padding.
+    { headerName: '', width: 232, editable: false, cellRenderer: RowActions },
+  ]
+  return columns.map((c) => ({ ...c, sortable: false })) // lines keep their own order (sort_order)
+}
+
+const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order
+const nullable = new Set(['labour_class_id'])
+
+export function SectionGrid({ sectionId, data, totals, classes, library, readOnly, edit, onOpenTakeoff, checks, addRequest, focus: focusRequest }: {
+  sectionId: string
+  library: { items: ItemRow[]; assemblies: AssemblyRow[] } // for AddLineBox
+  data: EstimateData
+  totals: LineTotals[]
+  classes: LabourClassRow[] // must be loaded before the grid renders (AG Grid does not redraw on refData change)
+  readOnly: boolean
+  edit: (e: EstimateEdit) => void
+  onOpenTakeoff: (lineId: string) => void
+  checks?: Pick<Checks, 'byLine' | 'hint'>
+  addRequest?: AddRequest | null // a check's Fix for this section
+  focus?: { lineId: string; col: string; n: number } | null // a change of n focuses that cell, when the line is in this section
+}) {
+  const columns = useMemo(() => buildColumns(classes), [classes])
+  const lines = useMemo(() => data.lines.filter((l) => l.section_id === sectionId).sort(bySort), [data.lines, sectionId])
+  const componentsOf = (lineId: string, all: ComponentRow[]) => all.filter((c) => c.line_id === lineId).sort(bySort)
+
+  const rows = useMemo<GridRow[]>(() => {
+    const v = data.version
+    const names = Object.fromEntries(classes.map((c) => [c.id, c.name]))
+    const takeoff = takeoffSummary(data.marks)
+    return lines.map((l) => {
+      const parts = componentsOf(l.id, data.components)
+      const isAssembly = parts.length > 0
+      const unit = isAssembly
+        ? assemblyUnit(parts.map((c) => ({ quantityPer: c.quantity_per, unitCostCents: c.unit_cost_cents, labourHoursPerUnit: c.labour_hours_per_unit, labourClassId: c.labour_class_id })))
+        : null
+      const classId = l.labour_class_id ?? v.default_labour_class_id ?? ''
+      const rate = data.rates[classId]
+      return {
+        ...l,
+        unit_cost_cents: unit?.unitCostCents ?? l.unit_cost_cents,
+        labour_hours_per_unit: unit?.labourHoursPerUnit ?? l.labour_hours_per_unit,
+        t: totals.find((t) => t.id === l.id)!,
+        isAssembly,
+        takeoff: takeoff[l.id] ?? null,
+        checks: checks?.byLine.get(l.id) ?? [],
+        hint: takeoff[l.id] ? null : (() => {
+          const h = checks?.hint(l.id) ?? null
+          return h && h.feet !== l.quantity ? h : null // already that quantity: nothing to offer
+        })(),
+        fallback: {
+          className: names[classId] ?? '',
+          rate: isAssembly ? '' : rate === undefined ? 'No rate' : formatCents(rate),
+          materialMarkup: formatBp(v.material_markup_bp),
+          labourMarkup: formatBp(v.labour_markup_bp),
+          waste: formatBp(l.measure === 'length' ? v.cable_waste_bp : v.material_waste_bp),
+          difficulty: String(v.labour_difficulty),
+        },
+      }
+    })
+  }, [lines, data.components, data.marks, data.rates, data.version, totals, classes, checks])
+
+  const grid = useRef<AgGridReact<GridRow>>(null)
+  const [focus, setFocus] = useState<{ id: string; col: string } | null>(null)
+  const [contentsId, setContentsId] = useState<string | null>(null)
+  const [seenFocus, setSeenFocus] = useState(focusRequest?.n)
+  if (focusRequest && focusRequest.n !== seenFocus) {
+    setSeenFocus(focusRequest.n)
+    const { lineId, col } = focusRequest
+    // An assembly's cost and hours are its components', edited in its contents, not in its own read-only cells.
+    if (lines.some((l) => l.id === lineId)) {
+      if ((col === 'unit_cost_cents' || col === 'labour_hours_per_unit') && data.components.some((c) => c.line_id === lineId)) setContentsId(lineId)
+      else setFocus({ id: lineId, col })
+    }
+  }
+  useEffect(() => {
+    const api = grid.current?.api
+    const node = focus ? api?.getRowNode(focus.id) : undefined
+    if (!api || !focus || node?.rowIndex == null) return
+    api.ensureIndexVisible(node.rowIndex)
+    api.setFocusedCell(node.rowIndex, focus.col)
+    setFocus(null)
+  }, [focus, rows])
+
+  // shortcut: float midpoints for ordering; renumber the section if two neighbours ever get closer than 1e-6.
+  function move(id: string, dir: -1 | 1): boolean {
+    const i = lines.findIndex((l) => l.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= lines.length) return false
+    const near = lines[j], far = lines[j + dir]
+    const sort_order = far ? (near.sort_order + far.sort_order) / 2 : near.sort_order + dir
+    edit({ type: 'line.update', id, patch: { sort_order } })
+    return true
+  }
+
+  const [catalogId, setCatalogId] = useState<string | null>(null)
+  const actions = useMemo<Actions>(
+    () => ({
+      move,
+      remove: (id) => {
+        const t = rows.find((r) => r.id === id)?.takeoff
+        if (t && !confirm(`This line has ${plural(t.marks, 'mark')} on the drawings. Deleting it removes them.`)) return
+        edit({ type: 'line.delete', id })
+      },
+      contents: setContentsId,
+      catalog: setCatalogId,
+      openTakeoff: onOpenTakeoff,
+      setQuantity: (id, quantity) => edit({ type: 'line.update', id, patch: { quantity } }),
+      readOnly,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lines, rows, edit, onOpenTakeoff, readOnly],
+  )
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (readOnly || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+    const api = grid.current?.api
+    const cell = api?.getFocusedCell()
+    const id = cell ? api?.getDisplayedRowAtIndex(cell.rowIndex)?.data?.id : undefined
+    if (!api || !cell || !id || api.getEditingCells().length) return
+    e.preventDefault()
+    e.stopPropagation()
+    const dir = e.key === 'ArrowUp' ? -1 : 1
+    // Focus is held by row index, so it lands on the moved line once the grid takes the new order.
+    if (move(id, dir)) api.setFocusedCell(cell.rowIndex + dir, cell.column)
+  }
+
+  const contentsLine = lines.find((l) => l.id === contentsId)
+  return (
+    <ActionsContext value={actions}>
+      <div onKeyDownCapture={onKeyDown}>
+        <DataGrid
+          grid={grid}
+          rows={rows}
+          columns={columns}
+          readOnly={readOnly}
+          onCellEdit={(row, field, value) =>
+            edit({ type: 'line.update', id: row.id, patch: { [field]: nullable.has(field) ? value || null : value } })
+          }
+        />
+      </div>
+      {!readOnly && (
+        <AddLineBox
+          library={library}
+          versionId={data.version.id}
+          sectionId={sectionId}
+          nextSort={(lines.at(-1)?.sort_order ?? 0) + 1}
+          request={addRequest}
+          onAdd={(line, components) => {
+            edit({ type: 'line.add', line, components })
+            setFocus({ id: line.id, col: line.description ? 'quantity' : 'description' }) // a blank line starts at its name
+          }}
+        />
+      )}
+      <AssemblyContentsDialog
+        line={contentsLine}
+        components={contentsLine ? componentsOf(contentsLine.id, data.components) : []}
+        readOnly={readOnly}
+        onClose={() => setContentsId(null)}
+        edit={edit}
+      />
+      <CatalogItemDialog
+        line={lines.find((l) => l.id === catalogId)}
+        items={library.items}
+        classes={classes}
+        readOnly={readOnly}
+        onClose={() => setCatalogId(null)}
+        edit={edit}
+      />
+    </ActionsContext>
+  )
+}

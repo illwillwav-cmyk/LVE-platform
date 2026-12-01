@@ -1,0 +1,51 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/lib/database.types'
+import { createClient } from '@/lib/supabase/server'
+
+export class ForbiddenError extends Error {
+  constructor(message = 'Forbidden') {
+    super(message)
+    this.name = 'ForbiddenError'
+  }
+}
+
+/** Current user's id and role, or null when there is no session. */
+export async function getSessionRole() {
+  const supabase = await createClient()
+  // getUser, not getClaims: only the auth server knows a person's access was removed (banned) while their
+  // token is still unexpired, and it then answers with an error, which is treated as signed out.
+  const { data } = await supabase.auth.getUser()
+  const userId = data?.user?.id
+  // Someone still on the starting password the office gave them may only choose their own (the proxy sends their
+  // pages to /auth/set-password); every helper here treats them as signed out, so actions and routes refuse them.
+  if (!userId || data.user?.app_metadata?.must_change_password) return null
+  // A failed lookup must surface, not demote an office user to "no access"; a missing row is just no role.
+  const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+  if (error) throw new Error(`Profile lookup failed: ${error.message}`)
+  return { supabase, userId, role: profile?.role ?? null }
+}
+
+export type Role = 'office' | 'supervisor' | 'tech'
+
+/** Where a signed-in user belongs: the office app, the supervisor's field app, the tech's own screens, or nowhere yet. */
+export function homeFor(role: Role | null): '/' | '/field' | '/my' | '/no-access' {
+  return role === 'office' ? '/' : role === 'supervisor' ? '/field' : role === 'tech' ? '/my' : '/no-access'
+}
+
+export async function requireOffice(): Promise<{ supabase: SupabaseClient<Database>; userId: string }> {
+  const session = await getSessionRole()
+  if (!session || session.role !== 'office') throw new ForbiddenError()
+  return { supabase: session.supabase, userId: session.userId }
+}
+
+/** Office or supervisor: the two roles that may read prices. requireOffice still guards every office-only write. */
+export async function requirePrices(): Promise<{ supabase: SupabaseClient<Database>; userId: string; role: 'office' | 'supervisor' }> {
+  const session = await getSessionRole()
+  if (!session || (session.role !== 'office' && session.role !== 'supervisor')) throw new ForbiddenError()
+  return { supabase: session.supabase, userId: session.userId, role: session.role }
+}
+
+/** Whether a person's access was removed in Settings: their login is banned until a time still ahead. */
+export function accessRemoved(bannedUntil: string | null | undefined, now = new Date()): boolean {
+  return !!bannedUntil && Date.parse(bannedUntil) > now.getTime()
+}

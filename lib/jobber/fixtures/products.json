@@ -1,0 +1,7 @@
+[
+  { "id": "fake-product-1", "name": "Dome camera 4MP", "description": "Indoor IR dome", "category": "PRODUCT", "internalUnitCost": 189.5, "defaultUnitCost": 329 },
+  { "id": "fake-product-2", "name": "Cat6 plenum cable", "description": "Per foot", "category": "PRODUCT", "internalUnitCost": 0.185, "defaultUnitCost": 0.45 },
+  { "id": "fake-product-3", "name": "Keystone jack Cat6", "description": null, "category": "PRODUCT", "internalUnitCost": null, "defaultUnitCost": 12 },
+  { "id": "fake-product-4", "name": "24-port patch panel", "description": "1U, Cat6", "category": "PRODUCT", "internalUnitCost": 64, "defaultUnitCost": 119 },
+  { "id": "fake-product-5", "name": "Site survey", "description": "Walkthrough and report", "category": "SERVICE", "internalUnitCost": 0, "defaultUnitCost": 250 }
+]

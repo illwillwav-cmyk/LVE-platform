@@ -1,0 +1,285 @@
+// Crew-safe scheduling helpers and queries for Office (/schedule), Supervisors (/field/schedule), and Techs (/my).
+// Zero money, pricing, or cost imports — 100% Tech-Wall safe.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/lib/database.types'
+
+export type ScheduleRow = Database['public']['Tables']['job_schedules']['Row']
+export type ScheduleStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
+
+export interface ScheduleJobInfo {
+  id: string
+  job_number: number
+  phase_no: number | null
+  title: string
+  customer_name: string
+  site_address: string
+  site_contact?: string
+  status: string
+}
+
+export interface ScheduleVisit extends ScheduleRow {
+  job: ScheduleJobInfo | null
+  assigneeIds: string[]
+  taskCount?: number
+}
+
+export const SCHEDULE_STATUSES: { value: ScheduleStatus; label: string; tone: string }[] = [
+  { value: 'scheduled', label: 'Scheduled', tone: 'border-sky-300 bg-sky-50 text-sky-900' },
+  { value: 'in_progress', label: 'In progress', tone: 'border-amber-300 bg-amber-50 text-amber-900' },
+  { value: 'completed', label: 'Completed', tone: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
+  { value: 'cancelled', label: 'Cancelled', tone: 'border-neutral-300 bg-neutral-100 text-neutral-600 line-through' },
+]
+
+export function scheduleStatusTone(status: string): string {
+  return SCHEDULE_STATUSES.find((s) => s.value === status)?.tone ?? 'border-sky-300 bg-sky-50 text-sky-900'
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export function toLocalDateKey(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function fromLocalDateKey(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d, 0, 0, 0, 0)
+}
+
+export function addDaysKey(key: string, days: number): string {
+  const d = fromLocalDateKey(key)
+  d.setDate(d.getDate() + days)
+  return toLocalDateKey(d)
+}
+
+// Monday-first week start
+export function startOfWeekKey(key: string): string {
+  const d = fromLocalDateKey(key)
+  const dow = (d.getDay() + 6) % 7 // Mon=0 .. Sun=6
+  d.setDate(d.getDate() - dow)
+  return toLocalDateKey(d)
+}
+
+export function weekDayKeys(anchorKey: string): string[] {
+  const start = startOfWeekKey(anchorKey)
+  return Array.from({ length: 7 }, (_, i) => addDaysKey(start, i))
+}
+
+export function monthGridKeys(anchorKey: string): string[] {
+  const d = fromLocalDateKey(anchorKey)
+  const first = new Date(d.getFullYear(), d.getMonth(), 1)
+  const start = startOfWeekKey(toLocalDateKey(first))
+  return Array.from({ length: 42 }, (_, i) => addDaysKey(start, i))
+}
+
+export function formatShortTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s+/g, '')
+}
+
+export function formatTimeRange(startAt: string, endAt: string): string {
+  return `${formatShortTime(startAt)}–${formatShortTime(endAt)}`
+}
+
+export function localTimeInput(iso: string): string {
+  const d = new Date(iso)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export function combineLocalDateTime(dateKey: string, hhmm: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  const [hh, mm] = hhmm.split(':').map(Number)
+  return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0).toISOString()
+}
+
+export const schedulesKey = (fromKey: string, toKey: string) => ['schedules', fromKey, toKey] as const
+export const mySchedulesKey = ['my', 'schedules'] as const
+export const scheduleActiveJobsKey = ['schedules', 'active-jobs'] as const
+
+export async function fetchSchedules(
+  db: SupabaseClient<Database>,
+  fromKey: string,
+  toKey: string,
+): Promise<ScheduleVisit[]> {
+  const fromIso = fromLocalDateKey(fromKey).toISOString()
+  const toIso = fromLocalDateKey(addDaysKey(toKey, 1)).toISOString()
+  const { data: rows, error } = await db
+    .from('job_schedules')
+    .select('*, job:jobs(id, job_number, phase_no, title, customer_name, site_address, status), job_schedule_tasks(task_id)')
+    .lt('starts_at', toIso)
+    .gt('ends_at', fromIso)
+    .order('starts_at')
+  if (error) throw error
+  if (!rows.length) return []
+
+  const ids = rows.map((r) => r.id)
+  const { data: assignees, error: aErr } = await db
+    .from('job_schedule_assignees')
+    .select('schedule_id, user_id')
+    .in('schedule_id', ids)
+  if (aErr) throw aErr
+
+  const bySched = new Map<string, string[]>()
+  for (const a of assignees) {
+    const list = bySched.get(a.schedule_id)
+    if (list) list.push(a.user_id)
+    else bySched.set(a.schedule_id, [a.user_id])
+  }
+
+  return rows.map(({ job_schedule_tasks: links, ...r }) => ({
+    ...r,
+    job: r.job as unknown as ScheduleJobInfo | null,
+    assigneeIds: bySched.get(r.id) ?? [],
+    taskCount: links.length,
+  }))
+}
+
+export async function fetchMySchedules(db: SupabaseClient<Database>, userId: string): Promise<ScheduleVisit[]> {
+  const startOfToday = fromLocalDateKey(toLocalDateKey(new Date())).toISOString()
+  const { data: links, error: lErr } = await db
+    .from('job_schedule_assignees')
+    .select('schedule_id')
+    .eq('user_id', userId)
+  if (lErr) throw lErr
+  const ids = links.map((l) => l.schedule_id)
+  if (!ids.length) return []
+
+  const { data: rows, error } = await db
+    .from('job_schedules')
+    .select('*, job:jobs(id, job_number, phase_no, title, customer_name, site_address, site_contact, status)')
+    .in('id', ids)
+    .gte('ends_at', startOfToday)
+    .order('starts_at')
+  if (error) throw error
+  return rows.map((r) => ({
+    ...r,
+    job: r.job as unknown as ScheduleJobInfo | null,
+    assigneeIds: [userId],
+  }))
+}
+
+export async function fetchActiveJobsForSchedule(db: SupabaseClient<Database>): Promise<ScheduleJobInfo[]> {
+  const { data, error } = await db
+    .from('jobs')
+    .select('id, job_number, phase_no, title, customer_name, site_address, status')
+    .eq('status', 'active')
+    .order('job_number', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export interface VisitInput {
+  jobId: string
+  title: string
+  notes: string
+  startAt: string
+  endAt: string
+  allDay?: boolean
+  status?: ScheduleStatus
+  assigneeIds: string[]
+  taskIds?: string[]
+}
+
+// The visit's task links, replaced whole like its assignees. Unlinking never changes a task's status.
+async function writeVisitTasks(db: SupabaseClient<Database>, scheduleId: string, jobId: string, taskIds: string[]) {
+  if (!taskIds.length) return
+  const { error } = await db.from('job_schedule_tasks').insert(taskIds.map((task_id) => ({ schedule_id: scheduleId, job_id: jobId, task_id })))
+  if (error) throw error
+}
+
+export async function createScheduleVisit(db: SupabaseClient<Database>, input: VisitInput): Promise<ScheduleRow> {
+  const { data, error } = await db
+    .from('job_schedules')
+    .insert({
+      job_id: input.jobId,
+      title: input.title.trim(),
+      notes: input.notes.trim(),
+      starts_at: input.startAt,
+      ends_at: input.endAt,
+      all_day: !!input.allDay,
+      ...(input.status ? { status: input.status } : {}),
+    })
+    .select('*')
+    .single()
+  if (error) throw error
+
+  if (input.assigneeIds.length > 0) {
+    const { error: aErr } = await db
+      .from('job_schedule_assignees')
+      .insert(input.assigneeIds.map((user_id) => ({ schedule_id: data.id, job_id: input.jobId, user_id })))
+    if (aErr) throw aErr
+  }
+  await writeVisitTasks(db, data.id, input.jobId, input.taskIds ?? [])
+  return data
+}
+
+export async function updateScheduleVisit(db: SupabaseClient<Database>, id: string, input: VisitInput): Promise<ScheduleRow> {
+  // Links carry the visit's job id, so clear the ones that won't survive before the visit's job can change.
+  const { error: delErr } = await db.from('job_schedule_assignees').delete().eq('schedule_id', id)
+  if (delErr) throw delErr
+  const staleTasks = db.from('job_schedule_tasks').delete().eq('schedule_id', id)
+  const { error: tDelErr } = await (input.taskIds ? staleTasks : staleTasks.neq('job_id', input.jobId))
+  if (tDelErr) throw tDelErr
+  const { data, error } = await db
+    .from('job_schedules')
+    .update({
+      job_id: input.jobId,
+      title: input.title.trim(),
+      notes: input.notes.trim(),
+      starts_at: input.startAt,
+      ends_at: input.endAt,
+      all_day: !!input.allDay,
+      ...(input.status ? { status: input.status } : {}),
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+  if (error) throw error
+
+  if (input.assigneeIds.length > 0) {
+    const { error: insErr } = await db
+      .from('job_schedule_assignees')
+      .insert(input.assigneeIds.map((user_id) => ({ schedule_id: id, job_id: input.jobId, user_id })))
+    if (insErr) throw insErr
+  }
+  if (input.taskIds) await writeVisitTasks(db, id, input.jobId, input.taskIds)
+  return data
+}
+
+export async function moveScheduleVisit(
+  db: SupabaseClient<Database>,
+  visit: ScheduleVisit,
+  targetDayKey: string,
+  fromUserId: string | null,
+  toUserId: string | null,
+): Promise<void> {
+  const oldStart = new Date(visit.starts_at)
+  const durationMs = Math.max(30 * 60_000, new Date(visit.ends_at).getTime() - oldStart.getTime())
+  const base = fromLocalDateKey(targetDayKey)
+  const newStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(), oldStart.getHours(), oldStart.getMinutes(), 0, 0)
+  const newEnd = new Date(newStart.getTime() + durationMs)
+
+  const { error } = await db
+    .from('job_schedules')
+    .update({ starts_at: newStart.toISOString(), ends_at: newEnd.toISOString() })
+    .eq('id', visit.id)
+  if (error) throw error
+
+  if (toUserId !== fromUserId) {
+    const next = new Set(visit.assigneeIds)
+    if (fromUserId) next.delete(fromUserId)
+    if (toUserId) next.add(toUserId)
+    const { error: delErr } = await db.from('job_schedule_assignees').delete().eq('schedule_id', visit.id)
+    if (delErr) throw delErr
+    const list = [...next]
+    if (list.length > 0) {
+      const { error: insErr } = await db
+        .from('job_schedule_assignees')
+        .insert(list.map((user_id) => ({ schedule_id: visit.id, job_id: visit.job_id, user_id })))
+      if (insErr) throw insErr
+    }
+  }
+}
+
+export async function deleteScheduleVisit(db: SupabaseClient<Database>, id: string): Promise<void> {
+  const { error } = await db.from('job_schedules').delete().eq('id', id)
+  if (error) throw error
+}
