@@ -341,12 +341,12 @@ export function extraLabourEdits(
   const defaultClass = activeClasses.find((c) => /tech/i.test(c.name)) ?? activeClasses[0] ?? null
   const chosenClassId = a.classId || defaultClass?.id || null
   const sections = [...data.sections].sort((x, y) => x.sort_order - y.sort_order)
-  const existing = sections.find((s) => !s.is_alternate && s.name.trim().toLowerCase() === 'additional labour')
+  const existing = sections.find((s) => !s.is_alternate && /^additional labou?r$/.test(s.name.trim().toLowerCase()))   // labour: sections named before the US spelling
   const sectionId = existing?.id ?? crypto.randomUUID()
   const edits: EstimateEdit[] = []
   if (!existing) {
     const section: SectionRow = {
-      id: sectionId, created_at: new Date().toISOString(), version_id: data.version.id, name: 'Additional Labour',
+      id: sectionId, created_at: new Date().toISOString(), version_id: data.version.id, name: 'Additional Labor',
       sort_order: (sections.at(-1)?.sort_order ?? 0) + 1, is_alternate: false, kind: 'other', uses_existing_cabling: false,
       door_hardware_by_others: false,
     }
@@ -357,7 +357,7 @@ export function extraLabourEdits(
   const line: LineRow = {
     id: crypto.randomUUID(), created_at: new Date().toISOString(), version_id: data.version.id, section_id: sectionId,
     sort_order: nextSort, item_id: null, assembly_id: null, takeoff_item_id: null, takeoff_style: null,
-    description: a.label.trim() || 'Additional Labour', unit: 'ea', measure: 'count',
+    description: a.label.trim() || 'Additional Labor', unit: 'ea', measure: 'count',
     quantity: 1, run_count: null, drop_per_run: null, waste_bp: null, unit_cost_cents: 0,
     labour_hours_per_unit: a.hours, labour_class_id: chosenClassId, labour_rate_cents: null,
     material_markup_bp: null, labour_markup_bp: null, labour_difficulty: null, device_type: 'other', cable_kind: null,

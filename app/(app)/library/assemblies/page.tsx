@@ -27,7 +27,7 @@ type Edit =
   | { kind: 'line'; assemblyId: string; id: string; patch?: Partial<AssemblyLine>; insert?: AssemblyLine; createItem?: boolean; remove?: boolean }
   | { kind: 'item'; id: string; patch: ItemPatch }
 
-const itemLabels = { unit: 'unit', unit_cost_cents: 'unit cost', labour_hours_per_unit: 'labour hours' }
+const itemLabels = { unit: 'unit', unit_cost_cents: 'unit cost', labour_hours_per_unit: 'labor hours' }
 const touchesCatalogue = (e: Edit) => e.kind === 'item' || (e.kind === 'line' && !!e.createItem)
 
 // The "Create" row of the item search: always offered and, with the lowest score there is, always last.
@@ -321,7 +321,7 @@ export default function AssembliesPage() {
                 }}
               />
               <p className="text-sm text-muted-foreground">
-                Unit, unit cost and labour hours belong to the catalogue item: changing them here changes the item everywhere it
+                Unit, unit cost and labor hours belong to the catalogue item: changing them here changes the item everywhere it
                 is used from now on. Estimates already written keep their own copies.
               </p>
             </>

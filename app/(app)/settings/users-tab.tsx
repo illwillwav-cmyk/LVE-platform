@@ -129,7 +129,7 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
         </tbody>
       </table>
       <p className="-mt-4 text-sm text-muted-foreground">
-        Supervisors see every active job’s hours and material costs in the field app, never labour rates, labour dollars or sell totals.
+        Supervisors see every active job’s hours and material costs in the field app, never labor rates, labor dollars or sell totals.
       </p>
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && !accessPending && setRemoving(null)}>

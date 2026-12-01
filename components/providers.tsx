@@ -6,7 +6,8 @@ import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { attachOfflineCache } from '@/lib/offline-cache'
 
-export function Providers({ children }: { children: React.ReactNode }) {
+// userId: the signed-in user (from the layout's session); the offline cache keeps only that user's data.
+export function Providers({ userId, children }: { userId: string; children: React.ReactNode }) {
   // Every failed load says so, on every screen (not while offline); a screen may also show its own retry state.
   // Loaded data is kept 24 h so a tech's job stays readable in a dead zone (lib/offline-cache.ts). The other defaults
   // stay TanStack's on purpose: data reloads when the tab comes back, and saves wait for signal instead of failing
@@ -24,7 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   )
 
-  useEffect(() => attachOfflineCache(queryClient), [queryClient])
+  useEffect(() => attachOfflineCache(queryClient, userId), [queryClient, userId])
 
   return (
     <QueryClientProvider client={queryClient}>

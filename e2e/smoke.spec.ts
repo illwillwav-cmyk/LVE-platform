@@ -105,7 +105,7 @@ test("office prices an estimate, sends it, and the customer's view is tracked", 
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('25')
   await page.keyboard.press('Enter')
-  await expect(page.getByText(/Labour difficulty must be a number above 0, up to 5/)).toBeVisible()
+  await expect(page.getByText(/Labor difficulty must be a number above 0, up to 5/)).toBeVisible()
   await expect(difficulty).toHaveText('1')
   await expect(page.getByText(/Couldn't save/)).toHaveCount(0)
   // The same for a waste outside 0 to 100%.

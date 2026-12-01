@@ -175,7 +175,7 @@ describe('proposal snapshot', () => {
   })
   it('writes the small print the same way for the page and the PDF', () => {
     expect(details({ manufacturer: 'Axis', partNumber: 'P3265', labourHours: 18, materialCents: 100, labourCents: 250 }))
-      .toBe('Axis P3265 · Labour hours: 18 · Material $1.00 · Labour $2.50')
+      .toBe('Axis P3265 · Labor hours: 18 · Material $1.00 · Labor $2.50')
     expect(details({})).toBe('')
   })
   it('shows the quantity as entered, never the wasted material quantity or the difficulty', () => {

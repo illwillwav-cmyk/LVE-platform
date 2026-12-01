@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!session) redirect('/login')
   if (session.role !== 'office') redirect(homeFor(session.role))
   return (
-    <Providers>
+    <Providers userId={session.userId}>
       <div className="flex min-h-screen flex-col lg:flex-row">
         <Nav />
         <main className="min-w-0 flex-1 p-3 pb-6 sm:p-4 lg:p-6">{children}</main>

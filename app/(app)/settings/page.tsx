@@ -27,7 +27,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <TabsTrigger value="company">Company</TabsTrigger>
         <TabsTrigger value="standards">House standards</TabsTrigger>
         <TabsTrigger value="checks">Checks</TabsTrigger>
-        <TabsTrigger value="labour-classes">Labour classes</TabsTrigger>
+        <TabsTrigger value="labour-classes">Labor classes</TabsTrigger>
         <TabsTrigger value="vendors">Vendors</TabsTrigger>
         <TabsTrigger value="jobber">Jobber</TabsTrigger>
       </TabsList>

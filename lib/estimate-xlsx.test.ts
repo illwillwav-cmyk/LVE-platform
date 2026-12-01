@@ -62,7 +62,7 @@ describe('estimate workbook', () => {
     expect(findRow(s, 'Estimate')[2]).toBe('E-1001 (v1)')
     expect(findRow(s, 'Estimate')[6]).toBe('J-1001')
     const sumHead = findRowNum(s, 'Section')
-    expect(s.getRow(sumHead).values).toEqual([, 'Section', 'Material cost', 'Labour cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
+    expect(s.getRow(sumHead).values).toEqual([, 'Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
     expect(s.getRow(sumHead + 1).values).toEqual([, 'CCTV', 2538.55, 1395, 31, 393.36, 5931.88, 0.2706])
     expect(s.getRow(sumHead + 1).getCell(6).numFmt).toBe('$#,##0.00')
     expect(s.getRow(sumHead + 1).getCell(7).numFmt).toBe('0.00%')
@@ -73,7 +73,7 @@ describe('estimate workbook', () => {
 
     const l = wb.getWorksheet('Lines')!
     const lineHead = findRowNum(l, 'Section')
-    expect(l.getRow(lineHead).values).toEqual([, 'Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labour hrs', 'Labour cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
+    expect(l.getRow(lineHead).values).toEqual([, 'Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
     expect(l.rowCount - lineHead).toBe(3)
     expect(l.getRow(lineHead + 1).getCell(10).value).toBe(4588.32)
   })

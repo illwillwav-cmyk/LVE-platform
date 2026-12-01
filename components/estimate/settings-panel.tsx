@@ -10,7 +10,7 @@ import { marginBp, markupForMarginBp } from '@/lib/pricing'
 
 const percentFields = [
   ['material_markup_bp', 'Material markup'],
-  ['labour_markup_bp', 'Labour markup'],
+  ['labour_markup_bp', 'Labor markup'],
   ['overhead_bp', 'Overhead'],
   ['tax_bp', 'Tax'],
   ['cable_waste_bp', 'Cable waste'],
@@ -18,7 +18,7 @@ const percentFields = [
 ] as const
 const marginLabels: Partial<Record<(typeof percentFields)[number][0], string>> = {
   material_markup_bp: 'Material margin',
-  labour_markup_bp: 'Labour margin',
+  labour_markup_bp: 'Labor margin',
 }
 const MARGIN_INVALID = 'Margin must be 0% or more and under 100%'
 
@@ -94,17 +94,17 @@ export function SettingsPanel({ data, classes, readOnly, edit }: {
         )
       })}
       <div className="grid grid-cols-[1fr_auto] items-center gap-x-2">
-        <Label htmlFor="labour_difficulty">Labour difficulty</Label>
+        <Label htmlFor="labour_difficulty">Labor difficulty</Label>
         <SavedInput id="labour_difficulty" value={v.labour_difficulty} format={String} parse={parseDifficulty} readOnly={readOnly}
           invalid={difficultyRange} onSave={(d) => save({ labour_difficulty: d })} />
         <span className="col-span-2 text-right text-xs text-muted-foreground">1 = normal, 1.25 = 25% more hours</span>
       </div>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={v.tax_labour} disabled={readOnly} onChange={(e) => save({ tax_labour: e.target.checked })} />
-        Tax labour
+        Tax labor
       </label>
       <div className="flex flex-col gap-1">
-        <Label htmlFor="default_labour_class_id">Default labour class</Label>
+        <Label htmlFor="default_labour_class_id">Default labor class</Label>
         <select
           id="default_labour_class_id"
           className="h-8 rounded-md border bg-background px-2"
@@ -120,7 +120,7 @@ export function SettingsPanel({ data, classes, readOnly, edit }: {
           ))}
         </select>
       </div>
-      <h3 className="mt-2 font-medium">Labour rates on this estimate</h3>
+      <h3 className="mt-2 font-medium">Labor rates on this estimate</h3>
       {rateClasses.map((c) => (
         <div key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
           <Label htmlFor={`rate-${c.id}`}>{c.name}</Label>

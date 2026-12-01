@@ -11,7 +11,7 @@ export default async function GuideLayout({ children }: { children: React.ReactN
   if (!session) redirect('/login')
   if (!session.role) redirect('/no-access')
   return (
-    <Providers>
+    <Providers userId={session.userId}>
       {session.role === 'office' ? (
         <div className="flex min-h-screen flex-col lg:flex-row">
           <Nav />

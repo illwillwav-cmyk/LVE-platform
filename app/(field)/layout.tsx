@@ -10,7 +10,7 @@ export default async function FieldLayout({ children }: { children: React.ReactN
   if (!session) redirect('/login')
   if (homeFor(session.role) !== '/field') redirect(homeFor(session.role))
   return (
-    <Providers>
+    <Providers userId={session.userId}>
       <FieldHeader />
       <main data-phone className="mx-auto w-full max-w-3xl p-3 pb-24 text-base sm:p-4 lg:pb-6">
         <OfflineBanner />

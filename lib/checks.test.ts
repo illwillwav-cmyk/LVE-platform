@@ -308,11 +308,11 @@ describe('rules 1-19', () => {
   })
 
   it('rule 16', () => {
-    expect(msgs(run(est({ lines: [dev('camera', 1)] })), 16)).toEqual(['No programming or commissioning labour'])
+    expect(msgs(run(est({ lines: [dev('camera', 1)] })), 16)).toEqual(['No programming or commissioning labor'])
     const prog = dev('programming_labour', 1, { id: 'prog', unit_cost_cents: 50000 })
     const rs = only(run(est({ lines: [dev('camera', 1), prog] })), 16)
     expect(rs.map((r) => [r.message, r.sectionId, r.fix])).toEqual([
-      ['Labour priced as material: use hours', 's1', { kind: 'cell', lineId: 'prog', col: 'unit_cost_cents' }],
+      ['Labor priced as material: use hours', 's1', { kind: 'cell', lineId: 'prog', col: 'unit_cost_cents' }],
     ])
   })
 
@@ -355,7 +355,7 @@ describe('rules 20-27', () => {
   it('rule 21', () => {
     const [r] = one(21, [dev('camera', 1, { id: 'bad', labour_hours_per_unit: 1, labour_class_id: 'nope' }),
       dev('camera', 1, { labour_hours_per_unit: 1, labour_class_id: 'tech' })])
-    expect([r.message, r.lineIds, r.fix]).toEqual(['Hours but no labour class or rate', ['bad'], { kind: 'cell', lineId: 'bad', col: 'labour_class_id' }])
+    expect([r.message, r.lineIds, r.fix]).toEqual(['Hours but no labor class or rate', ['bad'], { kind: 'cell', lineId: 'bad', col: 'labour_class_id' }])
   })
 
   it('rule 22', () => {

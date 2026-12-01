@@ -55,7 +55,7 @@ export function LabourClassesTab() {
     mutate({ id: insert.id, patch: {}, insert })
   }
 
-  if (load.isError && !rows) return <LoadError what="labour classes" onRetry={() => load.refetch()} />
+  if (load.isError && !rows) return <LoadError what="labor classes" onRetry={() => load.refetch()} />
   return (
     <div className="flex max-w-xl flex-col gap-3">
       {rows && (

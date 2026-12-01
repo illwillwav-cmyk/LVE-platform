@@ -60,7 +60,7 @@ test('a supervisor runs the jobs from a phone', async ({ page, browser }) => {
   await expect(budget.locator('tfoot')).toContainText('Total (material only)')
   await expect(budget.locator('tfoot')).toContainText(/\$[\d,]+\.\d\d/)
   await expect(budget.locator('thead')).toHaveText(/Section\s*Hours\s*Hours used\s*Material cost/)
-  await expect(budget.locator('thead')).not.toContainText(/Labour|Sell|Margin/)
+  await expect(budget.locator('thead')).not.toContainText(/Labor|Sell|Margin/)
   const bomHref = (await budget.getByRole('link', { name: 'BOM (Excel)' }).getAttribute('href'))!
   const bom = await sup.request.get(bomHref)
   expect(bom.status()).toBe(200)

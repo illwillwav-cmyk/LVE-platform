@@ -72,7 +72,7 @@ export function ProfitTable({ jobs, costs, finished, now, days, onDays }: {
         {total.leftOut.length > 0 && <> Totals leave out {total.leftOut.map((id) => {
           const j = listed.find((l) => l.job.id === id)!.job
           return jobLabel(j.job_number, j.phase_no)
-        }).join(', ')}: no estimate or no labour rate, so no value or cost to add.</>}
+        }).join(', ')}: no estimate or no labor rate, so no value or cost to add.</>}
       </p>
     </div>
   )

@@ -173,7 +173,7 @@ describe('extraLabourEdits', () => {
     expect(edits[0].type).toBe('section.add')
     expect(edits[1].type).toBe('line.add')
     if (edits[0].type === 'section.add' && edits[1].type === 'line.add') {
-      expect(edits[0].section.name).toBe('Additional Labour')
+      expect(edits[0].section.name).toBe('Additional Labor')
       expect(edits[1].line.section_id).toBe(edits[0].section.id)
       expect(edits[1].line.labour_hours_per_unit).toBe(2)
       expect(edits[1].line.description).toBe('After-hours cutover')
@@ -192,9 +192,16 @@ describe('extraLabourEdits', () => {
     if (edits[0].type === 'line.add') {
       expect(edits[0].line.section_id).toBe('s-add')
       expect(edits[0].line.sort_order).toBe(5)
-      expect(edits[0].line.description).toBe('Additional Labour')
+      expect(edits[0].line.description).toBe('Additional Labor')
       expect(edits[0].line.labour_class_id).toBe('c-tech')
     }
+  })
+
+  it('reuses an "Additional Labor" section too (the US spelling new sections get)', () => {
+    const existingSection = { ...d.sections[0], id: 's-add', name: 'Additional Labor', is_alternate: false, sort_order: 5 }
+    const withAdd = { ...d, sections: [...d.sections, existingSection] }
+    const edits = extraLabourEdits(withAdd, { hours: 3, label: '', classId: null, classes })
+    expect(edits.map((e) => e.type)).toEqual(['line.add'])
   })
 
   it('returns [] for 0, negative, or NaN hours', () => {

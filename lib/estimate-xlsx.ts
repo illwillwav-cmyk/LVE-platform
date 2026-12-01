@@ -216,7 +216,7 @@ export async function buildEstimateWorkbook(d: EstimateData, totals: EstimateTot
   summary.columns = [36, 15, 15, 10, 14, 15, 12].map((width) => ({ width }))
   addBrandHeader(wb, summary, 'ESTIMATE SUMMARY', d, meta, 7)
 
-  const sumHead = summary.addRow(['Section', 'Material cost', 'Labour cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
+  const sumHead = summary.addRow(['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
   styleTableHeader(sumHead, 7, [2, 3, 4, 5, 6, 7])
   summary.views = [{ state: 'frozen', ySplit: sumHead.number, showGridLines: true }]
 
@@ -238,7 +238,7 @@ export async function buildEstimateWorkbook(d: EstimateData, totals: EstimateTot
   lines.columns = [28, 48, 8, 8, 12, 10, 14, 11, 13, 13, 10, 10, 10].map((width) => ({ width }))
   addBrandHeader(wb, lines, 'ESTIMATE LINE ITEMS', d, meta, 13)
 
-  const lineHead = lines.addRow(['Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labour hrs', 'Labour cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
+  const lineHead = lines.addRow(['Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
   styleTableHeader(lineHead, 13, [3, 5, 6, 7, 8, 9, 10, 11, 12, 13])
   lines.views = [{ state: 'frozen', ySplit: lineHead.number, showGridLines: true }]
 

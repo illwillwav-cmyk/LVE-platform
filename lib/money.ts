@@ -84,7 +84,7 @@ export function formatLabourPerUnit(hours: number): string {
 }
 
 // Labour difficulty as typed, on the bid or on a line: numeric(4,2), above 0 and at most 5 (the database check). null = refused.
-export const difficultyRange = 'Labour difficulty must be a number above 0, up to 5 (1 = normal, 1.25 = 25% more hours)'
+export const difficultyRange = 'Labor difficulty must be a number above 0, up to 5 (1 = normal, 1.25 = 25% more hours)'
 export function parseDifficulty(text: string): number | null {
   const v = roundToScale(Number(text), 2)
   return text.trim() !== '' && v > 0 && v <= 5 ? v : null

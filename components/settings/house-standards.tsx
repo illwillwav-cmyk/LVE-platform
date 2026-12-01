@@ -38,7 +38,7 @@ const labels: Record<string, string> = {
   default_material_waste_bp: 'Material waste',
   default_material_markup_bp: 'Material markup',
   margin_floor_bp: 'Margin floor',
-  default_labour_markup_bp: 'Labour markup',
+  default_labour_markup_bp: 'Labor markup',
   default_overhead_bp: 'Overhead',
 }
 
@@ -205,9 +205,9 @@ function LabourRates({ onSaved }: { onSaved: () => void }) {
   })
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-medium">Labour rates (office only)</h2>
+      <h2 className="font-medium">Labor rates (office only)</h2>
       {!settings ? (
-        load.isError && <LoadError what="labour rates" onRetry={() => load.refetch()} />
+        load.isError && <LoadError what="labor rates" onRetry={() => load.refetch()} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {labourFields.map((f: LabourField) => (
@@ -215,7 +215,7 @@ function LabourRates({ onSaved }: { onSaved: () => void }) {
           ))}
         </div>
       )}
-      <p className="text-sm text-muted-foreground">Class cost rates: Labour classes tab.</p>
+      <p className="text-sm text-muted-foreground">Class cost rates: Labor classes tab.</p>
     </section>
   )
 }

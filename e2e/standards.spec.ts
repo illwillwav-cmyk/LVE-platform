@@ -20,7 +20,7 @@ test('a supervisor edits house standards in the field app', async ({ page }) => 
   await expect(page.getByText(/Could not/)).toHaveCount(0)
   await page.reload()
   await expect(page.getByLabel('Cable per camera (ft)')).toHaveValue('175')
-  await expect(page.getByText('Labour markup')).toHaveCount(0)
+  await expect(page.getByText('Labor markup')).toHaveCount(0)
 
   // out of the database's range: refused here with the reason, not saved and rolled back
   const loop = page.getByLabel('Takeoff service loop (ft)')
@@ -40,7 +40,7 @@ test('the office sees the history and labour rates', async ({ page }) => {
   await signIn(page)
   await page.goto('/settings')
   await page.getByRole('tab', { name: 'House standards' }).click()
-  await expect(page.getByRole('heading', { name: 'Labour rates (office only)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Labor rates (office only)' })).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: 'Dev Supervisor' })
   await expect(row).toContainText('Cable per camera (ft)')
   await expect(row).toContainText('150 → 175')

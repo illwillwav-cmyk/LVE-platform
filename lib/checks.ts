@@ -287,14 +287,14 @@ export function runChecks(i: CheckInput): CheckResult[] {
     }]],
     16: [
       ['estimate', (s) => when(n(s.units, 'card_reader', 'access_controller', 'electric_strike', 'maglock', 'camera', 'nvr') > 0
-        && n(s.units, 'programming_labour') <= 0, 'No programming or commissioning labour', add(s, 'programming_labour', 1))],
+        && n(s.units, 'programming_labour') <= 0, 'No programming or commissioning labor', add(s, 'programming_labour', 1))],
       ['section', (s) => {
         const priced = s.lines.filter((l) => {
           const cs = comps.get(l.id) ?? []
           return cs.length > 0 ? cs.some((c) => c.device_type === 'programming_labour' && c.unit_cost_cents !== 0)
             : l.device_type === 'programming_labour' && l.unit_cost_cents !== 0
         })
-        return priced.length === 0 ? [] : [{ message: 'Labour priced as material: use hours', shortfall: priced.length,
+        return priced.length === 0 ? [] : [{ message: 'Labor priced as material: use hours', shortfall: priced.length,
           lineIds: priced.map((l) => l.id), fix: cell(priced[0].id, 'unit_cost_cents') }]
       }],
     ],
@@ -330,7 +330,7 @@ export function runChecks(i: CheckInput): CheckResult[] {
       return [{ message: `No hours on ${device.length} device ${device.length === 1 ? 'line' : 'lines'}`, shortfall: device.length,
         lineIds: device.map((l) => l.id), fix: cell(device[0].id, 'labour_hours_per_unit') }]
     }]],
-    21: [['section', (s) => flagged(s, (_, t) => !!t?.missingRate, 'Hours but no labour class or rate', 'labour_class_id')]],
+    21: [['section', (s) => flagged(s, (_, t) => !!t?.missingRate, 'Hours but no labor class or rate', 'labour_class_id')]],
     22: [['section', (s) => flagged(s, (_, t) => !!t?.zeroCost, 'Costs nothing', 'unit_cost_cents')]],
     23: [
       ['section', (s) => flagged(s, (_, t) => !!t && (t.costCents >= 0 ? t.sellCents < t.costCents : t.sellCents > t.costCents), 'Sell below cost', 'material_markup_bp')],

@@ -6,11 +6,11 @@ import type { EstimateTotals } from '@/lib/pricing'
 export function SummaryTable({ data, totals, classes }: { data: EstimateData; totals: EstimateTotals; classes: LabourClassRow[] }) {
   const v = data.version
   const settings: [string, string][] = [
-    ['Material markup', formatBp(v.material_markup_bp)], ['Labour markup', formatBp(v.labour_markup_bp)],
-    ['Overhead', formatBp(v.overhead_bp)], ['Tax', formatBp(v.tax_bp)], ['Tax applies to labour', v.tax_labour ? 'Yes' : 'No'],
+    ['Material markup', formatBp(v.material_markup_bp)], ['Labor markup', formatBp(v.labour_markup_bp)],
+    ['Overhead', formatBp(v.overhead_bp)], ['Tax', formatBp(v.tax_bp)], ['Tax applies to labor', v.tax_labour ? 'Yes' : 'No'],
     ['Cable waste', formatBp(v.cable_waste_bp)], ['Material waste', formatBp(v.material_waste_bp)],
-    ['Labour difficulty', `× ${v.labour_difficulty}`],
-    ...classes.filter((c) => c.id in data.rates).map((c): [string, string] => [`Labour rate: ${c.name}`, `${formatCents(data.rates[c.id])}/h`]),
+    ['Labor difficulty', `× ${v.labour_difficulty}`],
+    ...classes.filter((c) => c.id in data.rates).map((c): [string, string] => [`Labor rate: ${c.name}`, `${formatCents(data.rates[c.id])}/h`]),
   ]
   return (
     <div className="flex flex-col gap-6">
@@ -19,7 +19,7 @@ export function SummaryTable({ data, totals, classes }: { data: EstimateData; to
         <table className="w-full max-w-4xl min-w-[40rem] text-sm">
           <thead>
             <tr className="border-b text-left">
-              {['Section', 'Material cost', 'Labour cost', 'Hours', 'Overhead', 'Sell', 'Margin'].map((h, i) => (
+              {['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'].map((h, i) => (
                 <th key={h} className={`py-1.5 font-medium ${i ? 'text-right' : ''}`}>{h}</th>
               ))}
             </tr>

@@ -40,7 +40,7 @@ const labels: Partial<Record<keyof ItemRow, string>> = {
   device_type_confirmed: 'Confirmed',
   unit_cost_cents: 'Unit cost',
   labour_hours_per_unit: 'Labor/unit',
-  labour_class_id: 'Labour class',
+  labour_class_id: 'Labor class',
   is_active: 'Active',
   ports: 'Ports',
   poe_watts: 'PoE watts',
@@ -59,7 +59,7 @@ type BulkField = (typeof bulkFields)[number]
 
 const filters = {
   missingCost: { label: 'Missing cost', test: (r: ItemRow) => r.unit_cost_cents === 0 },
-  missingHours: { label: 'Missing labour hours', test: (r: ItemRow) => r.labour_hours_per_unit === 0 },
+  missingHours: { label: 'Missing labor hours', test: (r: ItemRow) => r.labour_hours_per_unit === 0 },
   inactive: { label: 'Inactive', test: (r: ItemRow) => !r.is_active },
   unconfirmed: { label: 'Unconfirmed', test: (r: ItemRow) => !r.device_type_confirmed },
 }

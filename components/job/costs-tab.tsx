@@ -17,7 +17,7 @@ function Notes({ cost }: { cost: JobCost }) {
       {cost.uncostedLines > 0 && (
         <p>{cost.uncostedLines} material {cost.uncostedLines === 1 ? 'line has' : 'lines have'} no cost. {cost.uncostedLines === 1 ? 'It counts' : 'They count'} as $0.</p>
       )}
-      {cost.hasEstimate && cost.missingRate && <p>No labour rate on this bid: labour cost isn&rsquo;t shown.</p>}
+      {cost.hasEstimate && cost.missingRate && <p>No labor rate on this bid: labor cost isn&rsquo;t shown.</p>}
       <p>Material is at PO cost where the job&rsquo;s PO has one, else catalogue cost.</p>
     </div>
   )
@@ -28,10 +28,10 @@ function NoEstimate({ cost }: { cost: JobCost }) {
     <div className="flex flex-col gap-2 text-sm">
       <p role="status" className="rounded-md border bg-muted px-3 py-2">No estimate — no budget to compare against.</p>
       <p className="tabular-nums">
-        Hours used {formatHoursShort(cost.actual.hours)} · Labour cost {money(cost.actual.labourCents)} · Material {formatCents(cost.actual.materialCents)}
+        Hours used {formatHoursShort(cost.actual.hours)} · Labor cost {money(cost.actual.labourCents)} · Material {formatCents(cost.actual.materialCents)}
         {' · '}Cost to date {money(cost.actual.costCents)}
       </p>
-      {cost.actual.labourCents === null && <p className="text-muted-foreground">No bid labour rate on this job: labour cost isn&rsquo;t shown.</p>}
+      {cost.actual.labourCents === null && <p className="text-muted-foreground">No bid labor rate on this job: labor cost isn&rsquo;t shown.</p>}
       <BilledToDate jobId={cost.jobId} />
       <Notes cost={cost} />
     </div>
@@ -65,7 +65,7 @@ export function CostsTab({ jobId }: { jobId: string }) {
           <thead>
             <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
               <th className="py-1">Section</th><th className="text-right">Hours bid</th><th className="text-right">Used</th>
-              <th className="text-right">Left</th><th className="text-right">Labour bid</th><th className="text-right">Actual</th>
+              <th className="text-right">Left</th><th className="text-right">Labor bid</th><th className="text-right">Actual</th>
               <th><span className="sr-only">State</span></th>
             </tr>
           </thead>

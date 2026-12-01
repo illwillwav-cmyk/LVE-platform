@@ -31,7 +31,7 @@ export function RunningJobs({ jobs, costs, finished, now }: {
           </div>
         ))}
       </div>
-      {t.costUnknown > 0 && <p className="text-sm text-muted-foreground">Cost to date leaves out labour on jobs with no labour rate or no estimate.</p>}
+      {t.costUnknown > 0 && <p className="text-sm text-muted-foreground">Cost to date leaves out labor on jobs with no labor rate or no estimate.</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
           <thead>

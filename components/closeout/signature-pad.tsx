@@ -5,20 +5,29 @@ import { Button } from '@/components/ui/button'
 
 const HEIGHT = 180
 
+// Where a pointer lands in the drawing's units. The backing canvas keeps its mount size (so a rotation never erases
+// the signature) while its shown size changes, so the point is scaled by backing size over shown size, then by the
+// device pixel ratio the drawing was scaled by.
+export function canvasPoint(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number },
+                            canvasWidth: number, canvasHeight: number, dpr: number): readonly [number, number] {
+  return [((clientX - rect.left) * canvasWidth) / rect.width / dpr, ((clientY - rect.top) * canvasHeight) / rect.height / dpr]
+}
+
 // A box to sign in with a finger, a pen or a mouse. Gives a PNG after each stroke, null once cleared.
-// ponytail: the canvas is sized once on mount; a rotation keeps the old size (the drawing stays) instead of redrawing.
+// The canvas is sized once on mount; after a rotation it is shown stretched, and canvasPoint keeps strokes under the finger.
 export function SignaturePad({ onChange }: { onChange(blob: Blob | null): void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
+  const dpr = useRef(1)
   const [empty, setEmpty] = useState(true)
 
   useEffect(() => {
     const c = canvas.current!
-    const dpr = window.devicePixelRatio || 1
-    c.width = Math.round(c.clientWidth * dpr)
-    c.height = Math.round(HEIGHT * dpr)
+    dpr.current = window.devicePixelRatio || 1
+    c.width = Math.round(c.clientWidth * dpr.current)
+    c.height = Math.round(HEIGHT * dpr.current)
     const ctx = c.getContext('2d')!
-    ctx.scale(dpr, dpr)
+    ctx.scale(dpr.current, dpr.current)
     ctx.lineWidth = 2.5
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
@@ -26,8 +35,11 @@ export function SignaturePad({ onChange }: { onChange(blob: Blob | null): void }
   }, [])
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return [e.clientX - r.left, e.clientY - r.top] as const
+    const c = e.currentTarget
+    const r = c.getBoundingClientRect()
+    // the drawing area is inside the 1px border: offset by it and use the content size, as the backing size was taken from
+    const box = { left: r.left + c.clientLeft, top: r.top + c.clientTop, width: c.clientWidth, height: c.clientHeight }
+    return canvasPoint(e.clientX, e.clientY, box, c.width, c.height, dpr.current)
   }
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)

@@ -108,7 +108,7 @@ function RowActions({ data }: CustomCellRendererProps<GridRow>) {
 const warning = (r: GridRow | undefined) => {
   const t = r?.t
   const priced = t?.missingRate
-    ? 'Labour class has no rate on this estimate'
+    ? 'Labor class has no rate on this estimate'
     : t?.zeroCost
       ? 'This line costs nothing: check the unit cost and hours'
       : null
@@ -163,7 +163,7 @@ function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
     { field: 'labour_hours_per_unit', headerName: 'Labor/unit', kind: 'labour', scale: 4, width: 100, editable: itemOnly },
     {
       field: 'labour_class_id',
-      headerName: 'Labour class',
+      headerName: 'Labor class',
       width: 130,
       editable: itemOnly,
       cellEditor: 'agSelectCellEditor',
@@ -179,8 +179,8 @@ function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
     { field: 'drop_per_run', headerName: 'Drop/run', kind: 'number', scale: 2, nullable: true, width: 90, editable: lengthLine, ...overrideCell(() => '', true) },
     { field: 'waste_bp', headerName: 'Waste %', kind: 'percent', nullable: true, width: 90, valueParser: wasteCell, ...overrideCell((r) => r.fallback.waste) },
     { headerName: 'Material cost', kind: 'money', width: 120, editable: false, valueGetter: (p) => p.data?.t.materialCostCents },
-    { colId: 'line_hours', headerName: 'Labour hrs', kind: 'number', width: 100, editable: false, valueGetter: (p) => p.data?.t.labourHours, valueFormatter: hours },
-    { headerName: 'Labour cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.labourCostCents },
+    { colId: 'line_hours', headerName: 'Labor hrs', kind: 'number', width: 100, editable: false, valueGetter: (p) => p.data?.t.labourHours, valueFormatter: hours },
+    { headerName: 'Labor cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.labourCostCents },
     { headerName: 'Margin', kind: 'percent', width: 90, editable: false, valueGetter: (p) => p.data?.t.marginBp },
     // 232: an assembly's Contents button and three 40px touch-sized icon buttons, inside the cell's padding.
     { headerName: '', width: 232, editable: false, cellRenderer: RowActions },

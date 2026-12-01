@@ -39,6 +39,7 @@ interface StoredEntry {
 
 interface StoredPayload {
   savedAt: number
+  userId: string   // whose data this is: another user's payload is never shown
   entries: StoredEntry[]
 }
 
@@ -47,7 +48,15 @@ export function shouldPersistKey(queryKey: readonly unknown[]): boolean {
   return typeof head === 'string' && PERSIST_PREFIXES.has(head)
 }
 
+// The one pending save (only one cache is attached at a time) and whether saving is off: signing out clears the
+// cache, and a save already scheduled must not write the old user's data back before the page leaves.
+let pendingPersist: ReturnType<typeof setTimeout> | null = null
+let suspended = false
+
 export function clearOfflineCache(): void {
+  if (pendingPersist) clearTimeout(pendingPersist)
+  pendingPersist = null
+  suspended = true
   if (typeof window === 'undefined') return
   try {
     window.localStorage.removeItem(STORAGE_KEY)
@@ -68,13 +77,17 @@ export function getOfflineCacheSavedAt(): number | null {
   }
 }
 
-export function hydrateOfflineCache(queryClient: QueryClient): void {
+export function hydrateOfflineCache(queryClient: QueryClient, userId: string): void {
   if (typeof window === 'undefined') return
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return
     const parsed = JSON.parse(raw) as StoredPayload
     if (!parsed || !Array.isArray(parsed.entries)) return
+    if (parsed.userId !== userId) {
+      clearOfflineCache()
+      return
+    }
     const now = Date.now()
     for (const entry of parsed.entries) {
       if (!entry || !Array.isArray(entry.queryKey) || !shouldPersistKey(entry.queryKey)) continue
@@ -93,13 +106,14 @@ export function hydrateOfflineCache(queryClient: QueryClient): void {
   }
 }
 
-export function attachOfflineCache(queryClient: QueryClient): () => void {
+export function attachOfflineCache(queryClient: QueryClient, userId: string): () => void {
   if (typeof window === 'undefined') return () => {}
-  hydrateOfflineCache(queryClient)
+  hydrateOfflineCache(queryClient, userId)
+  suspended = false   // after hydrating: dropping a bad or foreign payload clears (and suspends) on the way
 
-  let timer: ReturnType<typeof setTimeout> | null = null
   const persist = () => {
-    timer = null
+    pendingPersist = null
+    if (suspended) return
     try {
       const now = Date.now()
       const entries: StoredEntry[] = []
@@ -112,10 +126,10 @@ export function attachOfflineCache(queryClient: QueryClient): () => void {
       if (entries.length === 0) return
       // Keep newest entries if payload exceeds soft cap.
       entries.sort((a, b) => b.updatedAt - a.updatedAt)
-      let json = JSON.stringify({ savedAt: now, entries } satisfies StoredPayload)
+      let json = JSON.stringify({ savedAt: now, userId, entries } satisfies StoredPayload)
       while (json.length > MAX_BYTES && entries.length > 1) {
         entries.pop()
-        json = JSON.stringify({ savedAt: now, entries } satisfies StoredPayload)
+        json = JSON.stringify({ savedAt: now, userId, entries } satisfies StoredPayload)
       }
       if (json.length <= MAX_BYTES) {
         window.localStorage.setItem(STORAGE_KEY, json)
@@ -127,13 +141,14 @@ export function attachOfflineCache(queryClient: QueryClient): () => void {
 
   const unsub = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.action.type !== 'success') return
-    if (!shouldPersistKey(event.query.queryKey)) return
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(persist, 600)
+    if (suspended || !shouldPersistKey(event.query.queryKey)) return
+    if (pendingPersist) clearTimeout(pendingPersist)
+    pendingPersist = setTimeout(persist, 600)
   })
 
   return () => {
     unsub()
-    if (timer) clearTimeout(timer)
+    if (pendingPersist) clearTimeout(pendingPersist)
+    pendingPersist = null
   }
 }

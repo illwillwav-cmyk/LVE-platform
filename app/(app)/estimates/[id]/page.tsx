@@ -153,7 +153,7 @@ export default function EstimatePage({ params, searchParams }: {
     const hrs = hoursOverride ?? Number.NaN
     const edits = extraLabourEdits(data!, {
       hours: hrs,
-      label: labelOverride ?? 'Additional Labour',
+      label: labelOverride ?? 'Additional Labor',
       classId: classIdOverride ?? null,
       classes: classes ?? [],
     })
@@ -162,7 +162,7 @@ export default function EstimatePage({ params, searchParams }: {
       return
     }
     for (const e of edits) edit(e)
-    toast.success(`Added ${formatHours(hrs)} hr${hrs === 1 ? '' : 's'} to Additional Labour`)
+    toast.success(`Added ${formatHours(hrs)} hr${hrs === 1 ? '' : 's'} to Additional Labor`)
   }
 
   const flow = estimateFlow(
@@ -212,7 +212,7 @@ export default function EstimatePage({ params, searchParams }: {
         </TabsList>
       </Tabs>
 
-      {classesLoad.isError && !classes && <LoadError what="labour classes" onRetry={() => classesLoad.refetch()} />}
+      {classesLoad.isError && !classes && <LoadError what="labor classes" onRetry={() => classesLoad.refetch()} />}
       {view === 'takeoff' && !est.is_template && (
         <TakeoffView data={data} totals={totals} library={library} readOnly={readOnly} edit={edit}
           activeLineId={activeLineId} onActiveLine={setActiveLineId} />

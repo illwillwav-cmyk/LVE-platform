@@ -45,7 +45,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole('tab', { name: 'Proposal' }).click()
   await page.getByText('Itemised').click()
   // the widest proposal there is: every figure a switch can add
-  for (const name of ['Unit prices', 'Labour and material as two amounts', 'Labour hours', 'Manufacturer and part number', 'Signature block']) {
+  for (const name of ['Unit prices', 'Labor and material as two amounts', 'Labor hours', 'Manufacturer and part number', 'Signature block']) {
     await page.getByRole('switch', { name }).check()
   }
   await expect(page.getByRole('article', { name: 'Proposal' })).toContainText('Acceptance')
@@ -193,7 +193,7 @@ for (const { viewport, hasTouch } of sizes) {
     await noSidewaysScroll(page, 'set password')
     await page.goto(proposalPath)
     await expect(page.getByRole('article', { name: 'Proposal' })).toContainText('Dome camera')
-    await expect(page.getByRole('article', { name: 'Proposal' })).toContainText(/Labour hours: .* · Material \$/)
+    await expect(page.getByRole('article', { name: 'Proposal' })).toContainText(/Labor hours: .* · Material \$/)
     await expect(page.getByRole('article', { name: 'Proposal' })).toContainText('Acceptance')
     await noSidewaysScroll(page, 'public proposal')
     await visitor.close()

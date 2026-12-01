@@ -41,11 +41,11 @@ const toggles: { key: Toggle; label: string; ofLines?: boolean }[] = [
   { key: 'unitPrices', label: 'Unit prices', ofLines: true },
   { key: 'linePrices', label: 'Line prices', ofLines: true },
   { key: 'materialColumn', label: 'Material column' },
-  { key: 'separateLabour', label: 'Separate labour into its own line' },
+  { key: 'separateLabour', label: 'Separate labor into its own line' },
   { key: 'partNumbers', label: 'Manufacturer and part number', ofLines: true },
   { key: 'hardwareKit', label: 'Hardware as one kit line', ofLines: true },
-  { key: 'split', label: 'Labour and material as two amounts' },
-  { key: 'labourHours', label: 'Labour hours' },
+  { key: 'split', label: 'Labor and material as two amounts' },
+  { key: 'labourHours', label: 'Labor hours' },
   { key: 'tax', label: 'Tax line' },
   { key: 'inclusions', label: 'Inclusions' },
   { key: 'exclusions', label: 'Exclusions' },
@@ -97,7 +97,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   onSent?: () => void
 }) {
   const [extraHours, setExtraHours] = useState('2')
-  const [extraLabel, setExtraLabel] = useState('Additional Labour')
+  const [extraLabel, setExtraLabel] = useState('Additional Labor')
   const [extraClassId, setExtraClassId] = useState('')
   const [pushedQuote, setPushedQuote] = useState<{ quoteNumber: string; webUri: string } | null>(null)
   const queryClient = useQueryClient()
@@ -272,9 +272,9 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
         {proposal && (
           <>
             {!readOnly && onAddExtraLabour && (
-              <section className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3 text-sm" aria-label="Add extra labour">
-                <div className="font-medium">Add extra labour to Labour line</div>
-                <p className="text-xs text-muted-foreground">Adds hours directly into the combined Labour line (hidden as its own line item on the PDF).</p>
+              <section className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3 text-sm" aria-label="Add extra labor">
+                <div className="font-medium">Add extra labor to Labor line</div>
+                <p className="text-xs text-muted-foreground">Adds hours directly into the combined Labor line (hidden as its own line item on the PDF).</p>
                 <div className="flex flex-wrap gap-1.5">
                   {[1, 2, 4].map((h) => (
                     <Button
@@ -293,14 +293,14 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Input
-                    aria-label="Proposal extra labour description"
+                    aria-label="Proposal extra labor description"
                     className="h-8 min-w-0 flex-1 bg-background text-sm"
                     value={extraLabel}
                     onChange={(e) => setExtraLabel(e.target.value)}
-                    placeholder="Additional Labour"
+                    placeholder="Additional Labor"
                   />
                   <Input
-                    aria-label="Proposal extra labour hours"
+                    aria-label="Proposal extra labor hours"
                     type="number"
                     step="0.25"
                     min="0.25"
@@ -317,7 +317,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                 <div className="flex items-center gap-2">
                   {classes && classes.length > 0 && (
                     <select
-                      aria-label="Proposal extra labour class"
+                      aria-label="Proposal extra labor class"
                       className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
                       value={extraClassId || (classes.find((c) => c.is_active && /tech/i.test(c.name))?.id ?? classes.find((c) => c.is_active)?.id ?? '')}
                       onChange={(e) => setExtraClassId(e.target.value)}
@@ -335,7 +335,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                       onAddExtraLabour(Number(extraHours), extraLabel, extraClassId || undefined)
                     }}
                   >
-                    Add labour
+                    Add labor
                   </Button>
                 </div>
               </section>
@@ -374,7 +374,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                   aria-pressed={show!.separateLabour}
                   onClick={() => save({ options: { ...options, separateLabour: !show!.separateLabour } })}
                 >
-                  {show!.separateLabour ? 'Labour separated (own line)' : 'Separate labour into own line'}
+                  {show!.separateLabour ? 'Labor separated (own line)' : 'Separate labor into own line'}
                 </Button>
                 <Button
                   type="button"
@@ -462,7 +462,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
             <DialogTitle>Send with $0.00 lines?</DialogTitle>
           </DialogHeader>
           <p className="text-sm">
-            {confirmCount} {confirmCount === 1 ? 'line has' : 'lines have'} no cost or no labour rate and will be included at $0.00. Send anyway?
+            {confirmCount} {confirmCount === 1 ? 'line has' : 'lines have'} no cost or no labor rate and will be included at $0.00. Send anyway?
           </p>
           {/* Rules 21 and 22 are the sentence above. A project passes no totals: its phases are checked in their own editors. */}
           {totals && <div className="text-sm"><EstimateCheckWarnings data={data} totals={totals} skip={[21, 22]} /></div>}

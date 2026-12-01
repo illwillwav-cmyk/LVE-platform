@@ -38,7 +38,7 @@ export function ScopeTab({ jobId, baseline, hasEstimate }: { jobId: string; base
             <thead>
               <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
                 <th className="py-1">Section</th><th className="text-right">Hours</th><th className="text-right">Material cost</th>
-                <th className="text-right">Labour cost</th><th className="text-right">Sell</th><th className="text-right">Margin</th>
+                <th className="text-right">Labor cost</th><th className="text-right">Sell</th><th className="text-right">Margin</th>
               </tr>
             </thead>
             {baselineByChangeOrder(baseline).map((g) => (

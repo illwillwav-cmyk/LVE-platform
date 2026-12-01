@@ -48,7 +48,7 @@ describe('proposal pdf', () => {
     const order = ['Proposal E-1001 v1', 'Scope of work', 'Description', 'Total', 'Alternates (priced', 'Inclusions', 'Exclusions', 'Terms', 'Acceptance'].map(at)
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
-    expect(all).toEqual(expect.arrayContaining(['Unit price', '$382.36', '$1.34356', 'Labour hours: 18 · Material $3,251.82 · Labour $1,336.50']))
+    expect(all).toEqual(expect.arrayContaining(['Unit price', '$382.36', '$1.34356', 'Labor hours: 18 · Material $3,251.82 · Labor $1,336.50']))
     // sell figures only, even with everything on
     const joined = all.join('\n')
     expect(joined).not.toMatch(/cost|margin|markup|overhead|\brates?\b/i)
@@ -96,7 +96,7 @@ describe('proposal pdf', () => {
   it('supports separate labour line, material column, and bottom section totals with exact sell totals', async () => {
     const s = snap(example, 'itemised', { separateLabour: true, materialColumn: true, sectionTotalsPosition: 'bottom', unitPrices: true })
     const all = texts(proposalPdfDocument(s))
-    expect(all).toEqual(expect.arrayContaining(['Material', 'Labour', 'Total Labour']))
+    expect(all).toEqual(expect.arrayContaining(['Material', 'Labor', 'Total Labor']))
     expect(s.sections.reduce((sum, sec) => sum + (sec.priceCents ?? 0), 0)).toBe(s.subtotalCents)
     expect(all.some((t) => t.endsWith(' total'))).toBe(true)
     const joined = all.join('\n')
@@ -122,7 +122,7 @@ describe('proposal pdf', () => {
     const s = snap(withExtra, 'itemised', { separateLabour: true, materialColumn: true })
     const all = texts(proposalPdfDocument(s))
     expect(all.join('\n')).not.toContain('Additional Labour')
-    expect(all).toEqual(expect.arrayContaining(['Labour', 'Total Labour']))
+    expect(all).toEqual(expect.arrayContaining(['Labor', 'Total Labor']))
     expect(s.sections.reduce((sum, sec) => sum + (sec.priceCents ?? 0), 0)).toBe(s.subtotalCents)
     expect(isPdf(await renderProposalPdf(s))).toBe(true)
   })

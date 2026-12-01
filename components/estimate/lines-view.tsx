@@ -47,7 +47,7 @@ export function LinesView(props: {
     checksOpen, settingsOpen, addRequest, gridFocus, onFix, onOpenTakeoff, onAddExtraLabour,
   } = props
   const [extraHours, setExtraHours] = useState('2')
-  const [extraLabel, setExtraLabel] = useState('Additional Labour')
+  const [extraLabel, setExtraLabel] = useState('Additional Labor')
   const [extraClassId, setExtraClassId] = useState('')
   const { estimate: est, version } = data
   const sections = [...data.sections].sort((a, b) => a.sort_order - b.sort_order)
@@ -150,21 +150,21 @@ export function LinesView(props: {
               Add section
             </Button>
             <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/20 px-3 py-2 text-sm">
-              <span className="font-medium">Add extra labour:</span>
+              <span className="font-medium">Add extra labor:</span>
               {[1, 2, 4].map((h) => (
                 <Button key={h} type="button" size="sm" variant="outline" onClick={() => onAddExtraLabour(h, extraLabel, extraClassId || undefined)}>
                   +{h} hr{h === 1 ? '' : 's'}
                 </Button>
               ))}
               <Input
-                aria-label="Extra labour description"
+                aria-label="Extra labor description"
                 className="h-8 w-40 bg-background text-sm"
                 value={extraLabel}
                 onChange={(e) => setExtraLabel(e.target.value)}
-                placeholder="Additional Labour"
+                placeholder="Additional Labor"
               />
               <Input
-                aria-label="Extra labour hours"
+                aria-label="Extra labor hours"
                 type="number"
                 step="0.25"
                 min="0.25"
@@ -175,7 +175,7 @@ export function LinesView(props: {
               />
               {classes && classes.length > 0 && (
                 <select
-                  aria-label="Extra labour class"
+                  aria-label="Extra labor class"
                   className="h-8 rounded-md border bg-background px-2 text-sm"
                   value={extraClassId || (classes.find((c) => c.is_active && /tech/i.test(c.name))?.id ?? classes.find((c) => c.is_active)?.id ?? '')}
                   onChange={(e) => setExtraClassId(e.target.value)}
@@ -186,7 +186,7 @@ export function LinesView(props: {
                 </select>
               )}
               <Button type="button" size="sm" onClick={() => onAddExtraLabour(Number(extraHours), extraLabel, extraClassId || undefined)}>
-                Add labour
+                Add labor
               </Button>
             </div>
           </div>

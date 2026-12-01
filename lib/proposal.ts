@@ -97,9 +97,9 @@ export const showOf = (s: ProposalSnapshot): ProposalShow => s.show ?? showFor(s
 export function details(x: Extras & { manufacturer?: string; partNumber?: string }, opts?: { omitMaterial?: boolean }): string {
   return [
     [x.manufacturer, x.partNumber].filter(Boolean).join(' '),
-    x.labourHours !== undefined && `Labour hours: ${formatHours(x.labourHours)}`,
+    x.labourHours !== undefined && `Labor hours: ${formatHours(x.labourHours)}`,
     !opts?.omitMaterial && x.materialCents !== undefined && `Material ${formatCents(x.materialCents)}`,
-    x.labourCents !== undefined && `Labour ${formatCents(x.labourCents)}`,
+    x.labourCents !== undefined && `Labor ${formatCents(x.labourCents)}`,
   ].filter(Boolean).join(' · ')
 }
 
@@ -184,7 +184,7 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
     }
   }
   const sections = [...d.sections].sort(bySort)
-  const isExtraLabour = (s: EstimateData['sections'][number]) => !s.is_alternate && s.name.trim().toLowerCase() === 'additional labour'
+  const isExtraLabour = (s: EstimateData['sections'][number]) => !s.is_alternate && /^additional labou?r$/.test(s.name.trim().toLowerCase())   // labour: sections named before the US spelling
   const baseSections = sections
     .filter((s) => !s.is_alternate && !(show.separateLabour && isExtraLabour(s)))
     .map(section)
@@ -193,11 +193,11 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
     const lab = totals.base.labourSellCents
     baseSections.push({
       id: '__labour__',
-      name: 'Labour',
+      name: 'Labor',
       priceCents: show.sectionTotals ? lab : null,
       ...(show.labourHours && { labourHours: totals.base.labourHours }),
       lines: !show.lines ? [] : [{
-        description: 'Total Labour',
+        description: 'Total Labor',
         ...(show.quantities && { quantity: hrs, unit: 'hr' }),
         ...(show.unitPrices && totals.base.labourHours > 0 && { unitPriceCents: unitPriceCents(lab, totals.base.labourHours) }),
         priceCents: show.linePrices ? lab : null,

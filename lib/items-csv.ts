@@ -94,7 +94,7 @@ export function parseItemsCsv(text: string, labourClasses: ClassRef[], existing:
     if (has('labour_class')) {
       const name = get('labour_class')
       const cid = name ? classByName.get(name.toLowerCase()) : null
-      if (cid === undefined) bad.push(`labour_class "${name}" is not a labour class`)
+      if (cid === undefined) bad.push(`labour_class "${name}" is not a labor class`)
       else item.labour_class_id = cid
     }
     if (has('active')) {

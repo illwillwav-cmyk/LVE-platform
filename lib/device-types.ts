@@ -44,7 +44,7 @@ export const DEVICE_TYPES: { id: DeviceType; label: string }[] = [
   { id: 'amplifier', label: 'Amplifier' },
   { id: 'media_converter', label: 'Media converter' },
   { id: 'enclosure', label: 'Enclosure/back box' },
-  { id: 'programming_labour', label: 'Programming/labour' },
+  { id: 'programming_labour', label: 'Programming/labor' },
   { id: 'other', label: 'Other' },
 ]
 

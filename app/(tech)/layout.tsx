@@ -10,7 +10,7 @@ export default async function TechLayout({ children }: { children: React.ReactNo
   if (!session) redirect('/login')
   if (homeFor(session.role) !== '/my') redirect(homeFor(session.role))
   return (
-    <Providers>
+    <Providers userId={session.userId}>
       <TechChrome />
       <div className="min-h-[calc(100dvh-3.5rem)] bg-neutral-100/80">
         <main className="mx-auto w-full max-w-[1440px] p-3 pb-28 sm:p-4 lg:pb-8">
