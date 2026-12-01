@@ -11,16 +11,23 @@ import { deviceLabel, type DeviceType } from '@/lib/device-types'
 import type { ComponentRow, LineRow } from '@/lib/estimate-data'
 import type { AssemblyRow, ItemRow } from '@/lib/library'
 import { formatUnitCost } from '@/lib/money'
+import type { SpecialCostRow } from '@/lib/special-costs'
 import { suppliersQuery } from '@/lib/suppliers'
 
 const selectClass = 'h-8 max-w-40 rounded-md border bg-background px-2 text-sm'
 
+// specialCosts: item id → this estimate's customer's unexpired special cost (lib/special-costs.ts), office only;
+// anySpecialCosts: every customer's, to spot a line priced for another customer.
+export type Library = {
+  items: ItemRow[]; assemblies: AssemblyRow[]; specialCosts?: Map<string, number>
+  anySpecialCosts?: Pick<SpecialCostRow, 'item_id' | 'unit_cost_cents'>[]
+}
 export type AddRequest = { filterType: DeviceType; quantity: number; n: number }
 type Picks = Omit<CatalogQuery, 'text'>
 const noPicks: Picks = { supplierId: null, manufacturer: null, sort: 'best' }
 
 export function AddLineBox({ library, versionId, sectionId, nextSort, quantity: startQty = 1, filterType: onlyType, request, onAdd }: {
-  library: { items: ItemRow[]; assemblies: AssemblyRow[] }
+  library: Library
   versionId: string
   sectionId: string
   nextSort: number
@@ -89,9 +96,11 @@ export function AddLineBox({ library, versionId, sectionId, nextSort, quantity: 
     setOpen(null)
   }
 
+  // The customer's special cost replaces the item's cost; markup and labour are unchanged.
+  const costOf = (i: Pick<ItemRow, 'id' | 'unit_cost_cents'>) => library.specialCosts?.get(i.id) ?? i.unit_cost_cents
   const addItem = (i: ItemRow) =>
     add(newLine({
-      item_id: i.id, description: i.name, unit: i.unit, measure: i.measure, unit_cost_cents: i.unit_cost_cents,
+      item_id: i.id, description: i.name, unit: i.unit, measure: i.measure, unit_cost_cents: costOf(i),
       labour_hours_per_unit: i.labour_hours_per_unit, labour_class_id: i.labour_class_id,
       device_type: i.device_type, cable_kind: i.cable_kind,
     }))
@@ -100,7 +109,7 @@ export function AddLineBox({ library, versionId, sectionId, nextSort, quantity: 
     const line = newLine({ assembly_id: a.id, description: a.name, device_type: a.device_type })
     const components = [...a.assembly_items].sort((x, y) => x.sort_order - y.sort_order).map((ai): ComponentRow => ({
       id: crypto.randomUUID(), created_at: line.created_at, line_id: line.id, item_id: ai.item_id,
-      description: ai.items.name, unit: ai.items.unit, quantity_per: ai.quantity, unit_cost_cents: ai.items.unit_cost_cents,
+      description: ai.items.name, unit: ai.items.unit, quantity_per: ai.quantity, unit_cost_cents: costOf(ai.items),
       labour_hours_per_unit: ai.items.labour_hours_per_unit, labour_class_id: ai.items.labour_class_id, sort_order: ai.sort_order,
       device_type: ai.items.device_type, cable_kind: ai.items.cable_kind,
     }))
@@ -132,7 +141,9 @@ export function AddLineBox({ library, versionId, sectionId, nextSort, quantity: 
                           <span className="truncate text-xs text-muted-foreground">{[made, vendor].filter(Boolean).join(' — ')}</span>
                         )}
                       </span>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">{formatUnitCost(i.unit_cost_cents)}</span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {library.specialCosts?.has(i.id) && 'Special cost '}{formatUnitCost(costOf(i))}
+                      </span>
                     </CommandItem>
                   )
                 })}

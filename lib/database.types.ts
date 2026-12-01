@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"company_settings": {
                   Row: {
-                    "address": string,"cable_ft_per_camera": number,"cable_ft_per_drop": number,"cable_ft_per_reader": number,"cable_ft_per_wap": number,"company_name": string,"created_at": string,"default_cable_waste_bp": number,"default_exclusions": string,"default_inclusions": string,"default_labour_class_id": string | null,"default_labour_markup_bp": number,"default_material_markup_bp": number,"default_material_waste_bp": number,"default_overhead_bp": number,"default_tax_bp": number,"default_tax_labour": boolean,"default_terms": string,"email": string,"id": boolean,"margin_floor_bp": number,"phone": string,"service_loop_ft": number
+                    "address": string,"cable_ft_per_camera": number,"cable_ft_per_drop": number,"cable_ft_per_reader": number,"cable_ft_per_wap": number,"company_name": string,"created_at": string,"default_cable_waste_bp": number,"default_exclusions": string,"default_inclusions": string,"default_labour_class_id": string | null,"default_labour_markup_bp": number,"default_material_markup_bp": number,"default_material_waste_bp": number,"default_overhead_bp": number,"default_tax_bp": number,"default_tax_labour": boolean,"default_terms": string,"email": string,"id": boolean,"margin_floor_bp": number,"phone": string,"price_check_days": number,"service_loop_ft": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"service_loop_ft"?: number
+                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"service_loop_ft"?: number
                   }
                   Update: {
-                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"service_loop_ft"?: number
+                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"service_loop_ft"?: number
                   }
                   Relationships: [
                     {
@@ -166,6 +166,38 @@ isOneToOne: false
       columns: ["default_labour_class_id"]
 isOneToOne: false
       referencedRelation: "labour_classes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customer_item_costs": {
+                  Row: {
+                    "created_at": string,"customer_id": string,"expires_on": string | null,"item_id": string,"note": string,"supplier_id": string | null,"unit_cost_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"customer_id": string,"expires_on"?: string | null,"item_id": string,"note"?: string,"supplier_id"?: string | null,"unit_cost_cents": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"customer_id"?: string,"expires_on"?: string | null,"item_id"?: string,"note"?: string,"supplier_id"?: string | null,"unit_cost_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_item_costs_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_item_costs_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_item_costs_supplier_id_fkey"
+      columns: ["supplier_id"]
+isOneToOne: false
+      referencedRelation: "suppliers"
       referencedColumns: ["id"]
     }
                   ]
@@ -877,6 +909,26 @@ isOneToOne: false
       referencedColumns: ["id","guide_id"]
     }
                   ]
+                },"home_layouts": {
+                  Row: {
+                    "updated_at": string,"user_id": string,"widgets": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "updated_at"?: string,"user_id"?: string,"widgets": (string)[]
+                  }
+                  Update: {
+                    "updated_at"?: string,"user_id"?: string,"widgets"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "home_layouts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"house_standard_changes": {
                   Row: {
                     "changed_by": string,"changed_by_name": string,"created_at": string,"field": string,"id": string,"new_value": number | null,"office_only": boolean,"old_value": number | null
@@ -995,14 +1047,14 @@ isOneToOne: false
                   ]
                 },"item_vendor_prices": {
                   Row: {
-                    "item_id": string,"supplier_id": string,"unit_cost_cents": number,"updated_at": string,"vendor_part_number": string | null
+                    "item_id": string,"price_requested_at": string | null,"supplier_id": string,"unit_cost_cents": number,"updated_at": string,"vendor_part_number": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "item_id": string,"supplier_id": string,"unit_cost_cents": number,"updated_at"?: string,"vendor_part_number"?: string | null
+                    "item_id": string,"price_requested_at"?: string | null,"supplier_id": string,"unit_cost_cents": number,"updated_at"?: string,"vendor_part_number"?: string | null
                   }
                   Update: {
-                    "item_id"?: string,"supplier_id"?: string,"unit_cost_cents"?: number,"updated_at"?: string,"vendor_part_number"?: string | null
+                    "item_id"?: string,"price_requested_at"?: string | null,"supplier_id"?: string,"unit_cost_cents"?: number,"updated_at"?: string,"vendor_part_number"?: string | null
                   }
                   Relationships: [
                     {
@@ -1021,14 +1073,14 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "amps": number | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"category": string,"channels": number | null,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"device_type_confirmed": boolean,"doors": number | null,"hardware_kit": boolean,"id": string,"includes_storage": boolean | null,"is_active": boolean,"jobber_id": string | null,"labour_class_id": string | null,"labour_hours_per_unit": number,"manufacturer": string,"measure": Database["public"]['Enums']["item_measure"],"name": string,"outputs": number | null,"package_feet": number | null,"part_number": string,"poe_draw_w": number | null,"poe_watts": number | null,"ports": number | null,"self_powered": boolean | null,"supplier_id": string | null,"unit": string,"unit_cost_cents": number,"warranty_months": number | null
+                    "amps": number | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"category": string,"channels": number | null,"cost_updated_at": string,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"device_type_confirmed": boolean,"doors": number | null,"hardware_kit": boolean,"id": string,"includes_storage": boolean | null,"is_active": boolean,"jobber_id": string | null,"labour_class_id": string | null,"labour_hours_per_unit": number,"manufacturer": string,"measure": Database["public"]['Enums']["item_measure"],"name": string,"outputs": number | null,"package_feet": number | null,"part_number": string,"poe_draw_w": number | null,"poe_watts": number | null,"ports": number | null,"price_check_days": number | null,"self_powered": boolean | null,"supplier_id": string | null,"unit": string,"unit_cost_cents": number,"warranty_months": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
+                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
                   }
                   Update: {
-                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
+                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
                   }
                   Relationships: [
                     {
@@ -2593,6 +2645,9 @@ isOneToOne: false
 { Args: { "p_job_id": string }; Returns: {
               "id": string,"job_number": number,"phase_no": number,"status": Database["public"]['Enums']["job_status"],"title": string
             }[]
+                           },
+"site_summaries":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "start_guide":
 { Args: { "p_category": Database["public"]['Enums']["guide_category"],"p_title": string }; Returns: string

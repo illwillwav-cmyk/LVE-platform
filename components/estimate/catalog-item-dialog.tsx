@@ -7,11 +7,12 @@ import { ItemForm } from '@/components/library/item-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { EstimateEdit, LineRow } from '@/lib/estimate-data'
-import { cleanCapacities, lineDifferences, linePatchFromItem, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
+import { cleanCapacities, foldedErrorMessage, itemPatchFromLine, lineDifferences, linePatchFromItem, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
 import { itemFromLine, type ItemRow, type LabourClassRow } from '@/lib/library'
 import { vendorGoneMessage } from '@/lib/suppliers'
 import { formatLabourPerUnit, formatUnitCost } from '@/lib/money'
 import { createClient } from '@/lib/supabase/client'
+import { useIsPhone } from '@/lib/use-is-phone'
 import { allVendorPricesKey, fetchVendorPrices, syncVendorPrices, vendorPricesForItemKey, type VendorPriceDraft } from '@/lib/vendor-prices'
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
   items: ItemRow[]
   classes: LabourClassRow[]
   readOnly: boolean // locked or old version: the catalog can change, the line cannot
+  specialCosts?: Map<string, number> // item id → the estimate customer's special cost
   onClose: () => void
   edit: (e: EstimateEdit) => void
 }
@@ -45,7 +47,7 @@ export function CatalogItemDialog(props: Props) {
   )
 }
 
-function CatalogItemBody({ line, item, classes, readOnly, onClose, edit, onSaving, onAdded }: Props & {
+function CatalogItemBody({ line, item, classes, readOnly, specialCosts, onClose, edit, onSaving, onAdded }: Props & {
   line: LineRow; item: ItemRow | undefined; onSaving: (s: boolean) => void; onAdded: (id: string) => void
 }) {
   const queryClient = useQueryClient()
@@ -66,16 +68,19 @@ function CatalogItemBody({ line, item, classes, readOnly, onClose, edit, onSavin
   const setEditedPrices = (rows: VendorPriceDraft[]) => setPriceEdit((e) => ({ base: e?.base ?? initialPrices, rows }))
   const vendorPrices: VendorPriceDraft[] = editedPrices ?? initialPrices
   const errors = validateItem(draft)
+  const isPhone = useIsPhone()
+  const foldedError = foldedErrorMessage(errors)
   const badVendorPrice = vendorPrices.some((p) => !Number.isFinite(p.unit_cost_cents) || p.unit_cost_cents < 0)
 
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name ?? 'None'
   const shown = (f: string, v: unknown) =>
     f === 'unit_cost_cents' ? formatUnitCost(v as number) : f === 'labour_hours_per_unit' ? formatLabourPerUnit(v as number)
       : f === 'labour_class_id' ? className(v as string | null) : String(v)
-  const differences = item ? lineDifferences(line, item) : []
+  const specialCost = item ? specialCosts?.get(item.id) : undefined
+  const differences = item ? lineDifferences(line, item, specialCost) : []
   const hints = item ? Object.fromEntries(differences.map((d) => [d.field, `This line: ${shown(d.field, d.line)}`])) : undefined
   // The old "Update catalog item": the line's own cost, hours and labor class into the form.
-  const takeLine = () => setDraft((d) => ({ ...d, ...linePatchFromItem(line) }))
+  const takeLine = () => setDraft((d) => ({ ...d, ...itemPatchFromLine(differences) }))
 
   const save = useMutation({
     mutationFn: async () => {
@@ -108,7 +113,7 @@ function CatalogItemBody({ line, item, classes, readOnly, onClose, edit, onSavin
       if (!base) onAdded(clean.id!)
       if (!readOnly) {
         if (!base) edit({ type: 'line.update', id: line.id, patch: { item_id: clean.id! } })
-        else if (alsoLine) edit({ type: 'line.update', id: line.id, patch: linePatchFromItem(clean) })
+        else if (alsoLine) edit({ type: 'line.update', id: line.id, patch: linePatchFromItem(clean, specialCost) })
       }
       toast.success(base ? 'Catalog item saved' : 'Added to the catalog')
       onClose()
@@ -162,6 +167,8 @@ function CatalogItemBody({ line, item, classes, readOnly, onClose, edit, onSavin
         <Button disabled={save.isPending || Object.keys(errors).length > 0 || badVendorPrice} onClick={() => save.mutate()}>
           Save
         </Button>
+        {/* Last in the reversed footer, so it sits just above the buttons on a phone. */}
+        {isPhone && foldedError && <p role="status" className="text-sm text-destructive">{foldedError}</p>}
       </DialogFooter>
     </>
   )

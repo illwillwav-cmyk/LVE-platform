@@ -17,6 +17,9 @@ export function validateItem(d: ItemDraft): ItemFieldErrors {
   if (d.warranty_months !== null && !(Number.isInteger(d.warranty_months) && d.warranty_months >= 0 && d.warranty_months <= 240)) {
     errors.warranty_months = 'Warranty must be a whole number of months, 0 to 240'
   }
+  if (d.price_check_days !== null && !(Number.isInteger(d.price_check_days) && d.price_check_days >= 1 && d.price_check_days <= 3650)) {
+    errors.price_check_days = 'Check price every must be a whole number of days, 1 to 3650, or empty for the company setting'
+  }
   // Only the fields the form shows; cleanCapacities nulls the rest on save, so a hidden bad value cannot block Save.
   for (const f of capacityFields(d.device_type)) {
     const n = d[f]
@@ -53,13 +56,34 @@ export function toItemPatch(before: ItemRow, d: ItemDraft): Partial<ItemRow> {
 // A new item from the form: picking a type confirms it, as it does for an existing item.
 export const toNewItem = (d: ItemDraft): ItemRow => ({ ...(d as ItemRow), device_type_confirmed: d.device_type !== null })
 
+// specialCost: the estimate customer's special cost for this item, if any. A line at it is not "different" in cost: that
+// cost is this customer's, and must never be copied into the catalog.
 const lineFields = ['unit_cost_cents', 'labour_hours_per_unit', 'labour_class_id', 'unit'] as const
-export function lineDifferences(line: LineRow, item: ItemRow) {
-  return lineFields.filter((f) => line[f] !== item[f]).map((field) => ({ field, line: line[field] as unknown, item: item[field] as unknown }))
+export function lineDifferences(line: LineRow, item: ItemRow, specialCost?: number) {
+  return lineFields
+    .filter((f) => line[f] !== item[f] && !(f === 'unit_cost_cents' && specialCost !== undefined && Number(line[f]) === specialCost))
+    .map((field) => ({ field, line: line[field] as unknown, item: item[field] as unknown }))
 }
 
-// "Also use these values on this line", and the other way round, "Use this line's values".
+// "Use this line's values": only the cost, hours and labor class that differ (so never a special cost).
+export const itemPatchFromLine = (diffs: ReturnType<typeof lineDifferences>) =>
+  Object.fromEntries(diffs.filter((d) => d.field !== 'unit').map((d) => [d.field, d.line])) as Partial<CostFields>
+
+// "Also use these values on this line": the customer's special cost, when there is one, instead of the catalog cost.
 type CostFields = Pick<LineRow, 'unit_cost_cents' | 'labour_hours_per_unit' | 'labour_class_id'>
-export function linePatchFromItem(d: CostFields): CostFields {
-  return { unit_cost_cents: d.unit_cost_cents, labour_hours_per_unit: d.labour_hours_per_unit, labour_class_id: d.labour_class_id }
+export function linePatchFromItem(d: CostFields, specialCost?: number): CostFields {
+  return { unit_cost_cents: specialCost ?? d.unit_cost_cents, labour_hours_per_unit: d.labour_hours_per_unit, labour_class_id: d.labour_class_id }
+}
+
+// The phone form shows these first and folds the rest under More details (components/library/item-form.tsx).
+export const PHONE_ESSENTIALS: (keyof ItemDraft)[] =
+  ['name', 'category', 'manufacturer', 'part_number', 'unit', 'unit_cost_cents', 'labour_hours_per_unit']
+const foldedLabels: Partial<Record<keyof ItemDraft, string>> = {
+  supplier_id: 'Preferred vendor', package_feet: 'Feet per box/reel', price_check_days: 'Check price every',
+  warranty_months: 'Warranty', ...capacityLabels,
+}
+// "Fix Check price every in More details", or null when every error is in a field a phone shows without opening it.
+export function foldedErrorMessage(errors: ItemFieldErrors): string | null {
+  const names = (Object.keys(errors) as (keyof ItemDraft)[]).filter((f) => !PHONE_ESSENTIALS.includes(f)).map((f) => foldedLabels[f] ?? f)
+  return names.length ? `Fix ${names.join(', ')} in More details` : null
 }

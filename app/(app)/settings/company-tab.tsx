@@ -24,6 +24,7 @@ const labels: Record<string, string> = {
   default_inclusions: 'Default inclusions',
   default_exclusions: 'Default exclusions',
   default_terms: 'Default terms',
+  price_check_days: 'Price check, days',
 }
 const textFields = ['company_name', 'address', 'phone', 'email'] as const
 // Markup, overhead and waste live on the House standards tab.
@@ -98,6 +99,25 @@ export function CompanyTab() {
             </option>
           ))}
         </select>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="price_check_days">{labels.price_check_days}</Label>
+        <Input
+          id="price_check_days"
+          key={settings.price_check_days}
+          defaultValue={settings.price_check_days}
+          inputMode="numeric"
+          aria-describedby="price_check_days_hint"
+          onBlur={(e) => {
+            const days = Number(e.target.value.trim())
+            if (!Number.isInteger(days) || days < 1 || days > 3650) {
+              e.target.value = String(settings.price_check_days)
+              return void toast.error('Price check must be a whole number of days, 1 to 3650')
+            }
+            save('price_check_days', days)
+          }}
+        />
+        <p id="price_check_days_hint" className="text-xs text-muted-foreground">A vendor price older than this shows in Prices to check. An item can set its own.</p>
       </div>
       <label className="flex items-center gap-2 self-end text-sm">
         <input

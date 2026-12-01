@@ -6,6 +6,7 @@ import { use } from 'react'
 import { LoadError } from '@/components/load-error'
 import { CustomerJobberDetails, JobberHistory } from '@/components/customer/jobber-details'
 import { AddSiteDialog, EditCustomerDialog } from '@/components/customer/local-forms'
+import { SpecialCosts } from '@/components/customer/special-costs'
 import { Badge } from '@/components/ui/badge'
 import { CUSTOMER_GONE, customerKey, fetchCustomer, isLocal, placeCounts, siteAddress } from '@/lib/customers'
 import { createClient } from '@/lib/supabase/client'
@@ -80,6 +81,8 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           </table>
         )}
       </section>
+
+      <SpecialCosts by={{ customerId: c.id }} />
 
       {!isLocal(c) && (
         <section className="flex flex-col gap-2">

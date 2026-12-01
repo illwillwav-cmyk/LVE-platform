@@ -15,6 +15,7 @@ export function newItem(): ItemRow {
     labour_class_id: null, jobber_id: null, is_active: true, device_type: null, device_type_confirmed: false, cable_kind: null,
     ports: null, poe_watts: null, poe_draw_w: null, channels: null, outputs: null, amps: null, doors: null,
     includes_storage: null, self_powered: null, supplier_id: null, package_feet: null, warranty_months: null, hardware_kit: false,
+    price_check_days: null, cost_updated_at: new Date().toISOString(),
   }
 }
 

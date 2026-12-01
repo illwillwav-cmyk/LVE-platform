@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { PriceImportDialog } from '@/components/library/price-import-dialog'
+import { PricingRequestDialog } from '@/components/library/pricing-request-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -29,6 +30,7 @@ export function VendorsTab() {
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<SupplierRow | null>(null)
   const [importing, setImporting] = useState<SupplierRow | null>(null)
+  const [requesting, setRequesting] = useState<string | null>(null)
   const [emailErrors, setEmailErrors] = useState<Record<string, string>>({})
   // A deleted or renamed vendor changes what the Items page shows.
   const refresh = () => {
@@ -125,6 +127,9 @@ export function VendorsTab() {
               <Button size="sm" variant="outline" onClick={() => setImporting(v)}>
                 Import prices
               </Button>
+              <Button size="sm" variant="outline" onClick={() => setRequesting(v.id)}>
+                Request new pricing
+              </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(v)}>
                 Delete
               </Button>
@@ -133,6 +138,7 @@ export function VendorsTab() {
           </li>
         ))}
       </ul>}
+      {requesting && <PricingRequestDialog supplierId={requesting} onClose={() => setRequesting(null)} />}
       <PriceImportDialog supplier={importing} open={!!importing} onClose={() => setImporting(null)} />
       <Dialog open={!!deleting} onOpenChange={(o) => !o && !remove.isPending && setDeleting(null)}>
         <DialogContent>

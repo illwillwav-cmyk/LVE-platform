@@ -47,10 +47,11 @@ export function pickCustomers<C extends Parameters<typeof pickerKeywords>[0]>(
 }
 
 export type PickedPlace = { customerId: string; propertyId: string | null; customerName: string; siteAddress: string }
-export function CustomerPicker({ value, onChange, refresh = true }: {
+export function CustomerPicker({ value, onChange, refresh = true, site = true }: {
   value: { customerId: string | null; propertyId: string | null }
   onChange: (v: PickedPlace) => void
   refresh?: boolean   // the background Jobber refresh is office only; supervisors' screens turn it off
+  site?: boolean      // false: pick only the customer, no Site select
 }) {
   const queryClient = useQueryClient()
   const load = useQuery(customersQuery)
@@ -101,7 +102,7 @@ export function CustomerPicker({ value, onChange, refresh = true }: {
           </p>
         )}
       </Command>
-      {chosen && (
+      {chosen && site && (
         <select
           aria-label="Site"
           className="h-8 rounded-md border bg-background px-2"

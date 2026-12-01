@@ -6,13 +6,13 @@ import { ArrowDown, ArrowUp, BookOpen, BookPlus, Ruler, TriangleAlert, Trash2 } 
 import { toast } from 'sonner'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { DataGrid, type GridColumn } from '@/components/data-grid'
-import { AddLineBox, type AddRequest } from '@/components/estimate/add-line-box'
+import { AddLineBox, type AddRequest, type Library } from '@/components/estimate/add-line-box'
 import { AssemblyContentsDialog } from '@/components/estimate/assembly-contents-dialog'
 import { CatalogItemDialog } from '@/components/estimate/catalog-item-dialog'
 import type { Checks } from '@/components/estimate/use-checks'
 import { Button } from '@/components/ui/button'
 import type { ComponentRow, EstimateData, EstimateEdit, LineRow } from '@/lib/estimate-data'
-import type { AssemblyRow, ItemRow, LabourClassRow } from '@/lib/library'
+import type { LabourClassRow } from '@/lib/library'
 import { difficultyRange, formatBp, formatCents, formatHours, parseDifficulty, parseWasteBp, wasteRange } from '@/lib/money'
 import { assemblyUnit, type LineTotals } from '@/lib/pricing'
 import { takeoffSummary } from '@/lib/takeoff/palette'
@@ -22,6 +22,7 @@ type GridRow = LineRow & {
   isAssembly: boolean
   takeoff: { marks: number; sheets: number } | null // marks on the drawings feed the quantity; only the database writes it
   checks: string[] // messages of open bid checks naming this line
+  special: boolean // an item line at its customer's special cost
   hint: { text: string; feet: number } | null // the house-standard cable quantity, offered under the Qty
   // What a blank override cell falls back to, shown in grey.
   fallback: { className: string; rate: string; materialMarkup: string; labourMarkup: string; waste: string; difficulty: string }
@@ -69,6 +70,7 @@ function DescriptionCell(p: CustomCellRendererProps<GridRow>) {
   return (
     <span className="flex h-full items-center justify-between gap-2">
       <span className="truncate">{p.value}</span>
+      {d.special && <span className="ml-auto shrink-0 rounded border px-1 text-[11px] text-muted-foreground">Special cost</span>}
       {/* A small icon so the description keeps the room; the name shows on hover and to screen readers. */}
       <Button size="icon-xs" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={label} title={label} onClick={() => a.catalog(d.id)}>
         {d.item_id ? <BookOpen /> : <BookPlus />}
@@ -193,7 +195,7 @@ const nullable = new Set(['labour_class_id'])
 
 export function SectionGrid({ sectionId, data, totals, classes, library, readOnly, edit, onOpenTakeoff, checks, addRequest, focus: focusRequest }: {
   sectionId: string
-  library: { items: ItemRow[]; assemblies: AssemblyRow[] } // for AddLineBox
+  library: Library // for AddLineBox, and the Special cost tag
   data: EstimateData
   totals: LineTotals[]
   classes: LabourClassRow[] // must be loaded before the grid renders (AG Grid does not redraw on refData change)
@@ -228,6 +230,7 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
         isAssembly,
         takeoff: takeoff[l.id] ?? null,
         checks: checks?.byLine.get(l.id) ?? [],
+        special: !isAssembly && !!l.item_id && library.specialCosts?.get(l.item_id) === Number(l.unit_cost_cents),
         hint: takeoff[l.id] ? null : (() => {
           const h = checks?.hint(l.id) ?? null
           return h && h.feet !== l.quantity ? h : null // already that quantity: nothing to offer
@@ -242,7 +245,7 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
         },
       }
     })
-  }, [lines, data.components, data.marks, data.rates, data.version, totals, classes, checks])
+  }, [lines, data.components, data.marks, data.rates, data.version, totals, classes, checks, library.specialCosts])
 
   const grid = useRef<AgGridReact<GridRow>>(null)
   const [focus, setFocus] = useState<{ id: string; col: string } | null>(null)
@@ -348,6 +351,7 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
         items={library.items}
         classes={classes}
         readOnly={readOnly}
+        specialCosts={library.specialCosts}
         onClose={() => setCatalogId(null)}
         edit={edit}
       />

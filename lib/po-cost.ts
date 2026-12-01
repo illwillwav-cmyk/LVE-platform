@@ -163,6 +163,9 @@ export async function savePoLineCost(
   if (error) throw error
 }
 
+export const mailtoLink = (to: string, subject: string, body: string) =>
+  `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+
 export function poMailto(input: {
   vendorEmail: string
   poNumber: string
@@ -178,5 +181,5 @@ export function poMailto(input: {
     ...(input.expectedDate ? [`Needed by ${input.expectedDate}.`] : []),
   ]
   const body = bodyLines.join('\n')
-  return `mailto:${encodeURIComponent(input.vendorEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return mailtoLink(input.vendorEmail, subject, body)
 }

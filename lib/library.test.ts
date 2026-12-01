@@ -13,7 +13,7 @@ const line: LineRow = {
 test('itemFromLine copies what the line holds and takes the Items page defaults for the rest', () => {
   const item = itemFromLine(line)
   expect(item).toEqual({
-    ...newItem(), id: item.id, created_at: item.created_at,
+    ...newItem(), id: item.id, created_at: item.created_at, cost_updated_at: item.cost_updated_at, // clock stamps
     name: 'Cat6 plenum', unit: 'ft', measure: 'length', unit_cost_cents: 23.4567, labour_hours_per_unit: 0.0125, labour_class_id: 'c1',
   })
   expect(item.id).not.toBe(line.id)
@@ -35,7 +35,7 @@ test('catalogChanges holds only the values that differ from the library item', (
 
 test('newItemNamed gives the Items page defaults under the trimmed name, and nothing for a blank name', () => {
   const item = newItemNamed('  Custom bracket ')!
-  expect(item).toEqual({ ...newItem(), id: item.id, created_at: item.created_at, name: 'Custom bracket' })
+  expect(item).toEqual({ ...newItem(), id: item.id, created_at: item.created_at, cost_updated_at: item.cost_updated_at, name: 'Custom bracket' }) // clock stamps
   expect(newItemNamed('')).toBeNull()
   expect(newItemNamed('   ')).toBeNull()
 })

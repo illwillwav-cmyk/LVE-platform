@@ -2,7 +2,8 @@
 // Never import this module from /my or /field screens (enforced by lib/tech.test.ts).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
-import { fetchAll } from '@/lib/paging'
+import { fetchAll, updateInChunks } from '@/lib/paging'
+import { createClient } from '@/lib/supabase/client'
 import type { SupplierRow } from '@/lib/suppliers'
 
 export type VendorPriceRow = Database['public']['Tables']['item_vendor_prices']['Row']
@@ -12,6 +13,7 @@ export interface VendorPriceDraft {
   unit_cost_cents: number
   vendor_part_number: string | null
   updated_at?: string | null
+  price_requested_at?: string | null
 }
 
 export const vendorPricesForItemKey = (itemId: string) => ['item-vendor-prices', itemId] as const
@@ -51,6 +53,8 @@ export async function saveVendorPrice(
     supplier_id: string
     unit_cost_cents: number
     vendor_part_number: string | null
+    updated_at?: string // only to confirm an unchanged price: the trigger dates a new cost itself
+    price_requested_at?: null
   },
 ): Promise<void> {
   const { error } = await db
@@ -104,8 +108,11 @@ export async function syncVendorPrices(
   for (const d of drafts) {
     const prev = initialBySupplier.get(d.supplier_id)
     const cleanPart = d.vendor_part_number?.trim() || null
+    // Mark price confirmed: same price, newer date.
+    const confirmed = !!prev && !!d.updated_at && d.updated_at !== prev.updated_at
     const changed =
       !prev ||
+      confirmed ||
       Number(prev.unit_cost_cents) !== Number(d.unit_cost_cents) ||
       (prev.vendor_part_number ?? null) !== cleanPart
     if (changed) {
@@ -114,7 +121,37 @@ export async function syncVendorPrices(
         supplier_id: d.supplier_id,
         unit_cost_cents: d.unit_cost_cents,
         vendor_part_number: cleanPart,
+        ...(confirmed && { updated_at: d.updated_at!, price_requested_at: null }),
       })
     }
+  }
+}
+
+// Every vendor price, for price age on the Items page and Request new pricing. Under allVendorPricesKey, so a save refreshes it.
+export const everyVendorPriceQuery = {
+  queryKey: [...allVendorPricesKey, 'all'],
+  queryFn: (): Promise<VendorPriceRow[]> => {
+    const db = createClient()
+    return fetchAll((from, to) =>
+      db.from('item_vendor_prices').select('*').order('item_id').order('supplier_id').range(from, to))
+  },
+}
+
+// Records that this vendor was just asked for new prices on these items; a new price clears it (database trigger).
+export const markPricingRequested = (db: SupabaseClient<Database>, supplierId: string, itemIds: string[]) =>
+  updateInChunks(itemIds, (chunk) =>
+    db.from('item_vendor_prices').update({ price_requested_at: new Date().toISOString() })
+      .eq('supplier_id', supplierId).in('item_id', chunk).select('item_id'))
+
+// Mark price confirmed (a vendor said "same price"): every price of these items, and their own cost, is dated now and no
+// longer asked about. The amounts don't change. Not updateInChunks: an item may have any number of vendor prices.
+export async function confirmPrices(db: SupabaseClient<Database>, itemIds: string[]): Promise<void> {
+  const now = new Date().toISOString()
+  for (let i = 0; i < itemIds.length; i += 100) {
+    const chunk = itemIds.slice(i, i + 100)
+    const vp = await db.from('item_vendor_prices').update({ updated_at: now, price_requested_at: null }).in('item_id', chunk)
+    if (vp.error) throw vp.error
+    const it = await db.from('items').update({ cost_updated_at: now }).in('id', chunk)
+    if (it.error) throw it.error
   }
 }

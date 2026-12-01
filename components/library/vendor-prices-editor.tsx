@@ -183,6 +183,23 @@ export function VendorPricesEditor({
                   }
                 />
                 {updated && <span className="text-xs text-muted-foreground">{updated}</span>}
+                {/* A vendor said "same price": dated today on save, the request cleared, the amount unchanged. */}
+                {row.updated_at && new Date(row.updated_at).toDateString() !== new Date().toDateString() && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-11 px-2 text-xs md:h-7"
+                    disabled={disabled}
+                    aria-label={`Mark ${vendorName} price confirmed`}
+                    onClick={() =>
+                      onChange(prices.map((p) =>
+                        p.supplier_id === row.supplier_id ? { ...p, updated_at: new Date().toISOString(), price_requested_at: null } : p))
+                    }
+                  >
+                    Mark price confirmed
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"

@@ -6,10 +6,11 @@ import { toast } from 'sonner'
 import { ItemForm } from '@/components/library/item-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { cleanCapacities, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
+import { cleanCapacities, foldedErrorMessage, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
 import { newItem, type ItemRow } from '@/lib/library'
 import { vendorGoneMessage } from '@/lib/suppliers'
 import { createClient } from '@/lib/supabase/client'
+import { useIsPhone } from '@/lib/use-is-phone'
 import { allVendorPricesKey, fetchVendorPrices, syncVendorPrices, vendorPricesForItemKey, type VendorPriceDraft } from '@/lib/vendor-prices'
 
 // The Items page's side panel: the item form in a sheet on the right, full screen on a phone. No item = "New item".
@@ -41,6 +42,8 @@ function ItemPanelBody({ item, onClose, onSaving }: { item: ItemRow | null; onCl
   const setEditedPrices = (rows: VendorPriceDraft[]) => setEdit((e) => ({ base: e?.base ?? initialPrices, rows }))
   const vendorPrices: VendorPriceDraft[] = editedPrices ?? initialPrices
   const errors = validateItem(draft)
+  const isPhone = useIsPhone()
+  const foldedError = foldedErrorMessage(errors)
   const badVendorPrice = vendorPrices.some((p) => !Number.isFinite(p.unit_cost_cents) || p.unit_cost_cents < 0)
 
   const save = useMutation({
@@ -97,13 +100,16 @@ function ItemPanelBody({ item, onClose, onSaving }: { item: ItemRow | null; onCl
         vendorPrices={vendorPrices}
         onVendorPricesChange={setEditedPrices}
       />
-      <DialogFooter>
-        <Button variant="outline" disabled={save.isPending} onClick={onClose}>
+      {/* Stays on screen while the form scrolls, so a phone can save with only the essentials filled in. */}
+      <DialogFooter className="sticky -bottom-4 z-10 bg-popover">
+        <Button variant="outline" className="min-h-11 md:min-h-8" disabled={save.isPending} onClick={onClose}>
           Cancel
         </Button>
-        <Button disabled={save.isPending || Object.keys(errors).length > 0 || badVendorPrice} onClick={() => save.mutate()}>
-          Save
+        <Button className="min-h-11 md:min-h-8" disabled={save.isPending || Object.keys(errors).length > 0 || badVendorPrice} onClick={() => save.mutate()}>
+          Save item
         </Button>
+        {/* Last in the reversed footer, so it sits just above the buttons on a phone. */}
+        {isPhone && foldedError && <p role="status" className="text-sm text-destructive">{foldedError}</p>}
       </DialogFooter>
     </>
   )

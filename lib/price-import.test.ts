@@ -21,6 +21,7 @@ const existingPrices: VendorPriceRow[] = [
     unit_cost_cents: 13500,
     vendor_part_number: 'WS-CAM-1',
     updated_at: '2026-11-01T00:00:00Z',
+    price_requested_at: null,
   },
   {
     item_id: 'i-same',
@@ -28,6 +29,7 @@ const existingPrices: VendorPriceRow[] = [
     unit_cost_cents: 450,
     vendor_part_number: 'WS-KJ',
     updated_at: '2026-11-01T00:00:00Z',
+    price_requested_at: null,
   },
 ]
 

@@ -1,15 +1,14 @@
 'use client'
 
-import { AddLineBox } from '@/components/estimate/add-line-box'
+import { AddLineBox, type Library } from '@/components/estimate/add-line-box'
 import { Input } from '@/components/ui/input'
 import type { ComponentRow, EstimateData, LineRow } from '@/lib/estimate-data'
-import type { AssemblyRow, ItemRow } from '@/lib/library'
 import type { PaletteRow } from '@/lib/takeoff/palette'
 import { MarkSymbol } from './marks-layer'
 
 // The takeoff items: every line of the version, by section. A row is made active by a click or its number key.
 export function Palette({ data, rows, library, activeLineId, onActive, filter, onFilter, onlyActive, onOnlyActive, onAdd, readOnly }: {
-  data: EstimateData; rows: PaletteRow[]; library: { items: ItemRow[]; assemblies: AssemblyRow[] }
+  data: EstimateData; rows: PaletteRow[]; library: Library
   activeLineId: string | null; onActive: (id: string | null) => void
   filter: string; onFilter: (f: string) => void; onlyActive: boolean; onOnlyActive: (on: boolean) => void
   onAdd: (line: LineRow, components: ComponentRow[]) => void; readOnly: boolean

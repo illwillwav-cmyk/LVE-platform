@@ -9,8 +9,9 @@ import {
   type SelectionChangedEvent,
 } from 'ag-grid-community'
 import { AgGridReact } from 'ag-grid-react'
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
+import { useIsPhone } from '@/lib/use-is-phone'
 import {
   formatBp,
   formatCents,
@@ -37,13 +38,6 @@ export type GridColumn<T> = ColDef<T> & {
   pinOnPhone?: boolean
 }
 
-// Below Tailwind's `md` breakpoint. Tablets and wider get the columns exactly as written.
-const phone = '(max-width: 767px)'
-const subscribePhone = (cb: () => void) => {
-  const m = matchMedia(phone)
-  m.addEventListener('change', cb)
-  return () => m.removeEventListener('change', cb)
-}
 
 const theme = themeQuartz.withParams({
   fontFamily: 'inherit',
@@ -118,7 +112,8 @@ export function DataGrid<T extends { id: string }>(props: {
     latest.current = props
   })
   // readOnly wins over any column's own editable flag.
-  const isPhone = useSyncExternalStore(subscribePhone, () => matchMedia(phone).matches, () => false)
+  // Below Tailwind's `md` breakpoint. Tablets and wider get the columns exactly as written.
+  const isPhone = useIsPhone()
   const columnDefs = useMemo(
     () => columns.map((c) => kindDefs(readOnly ? { ...c, editable: false } : c, isPhone)),
     [columns, readOnly, isPhone],

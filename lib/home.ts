@@ -160,13 +160,13 @@ export function phoenixClock(iso: string): string {
   return phoenixClockFmt.format(new Date(iso))
 }
 
-function addCalendarDays(yyyyMmDd: string, deltaDays: number): string {
+export function addCalendarDays(yyyyMmDd: string, deltaDays: number): string {
   const [y, m, day] = yyyyMmDd.split('-').map(Number)
   const d = new Date(Date.UTC(y, m - 1, day + deltaDays))
   return d.toISOString().slice(0, 10)
 }
 
-function mondayOfPhoenixWeek(now: Date): string {
+export function mondayOfPhoenixWeek(now: Date): string {
   const today = phoenixDay(now)
   const [y, m, day] = today.split('-').map(Number)
   const utc = new Date(Date.UTC(y, m - 1, day))
@@ -175,7 +175,7 @@ function mondayOfPhoenixWeek(now: Date): string {
   return addCalendarDays(today, offset)
 }
 
-function formatDayShort(yyyyMmDd: string): string {
+export function formatDayShort(yyyyMmDd: string): string {
   const [y, m, day] = yyyyMmDd.split('-').map(Number)
   return shortWeekdayFmt.format(new Date(Date.UTC(y, m - 1, day, 12)))
 }

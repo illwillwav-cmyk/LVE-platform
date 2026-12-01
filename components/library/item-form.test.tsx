@@ -28,6 +28,18 @@ describe('ItemForm', () => {
     for (const l of ['Name', 'Manufacturer', 'Part number', 'Preferred vendor', 'Category', 'Active', 'Unit', 'Measure', 'Unit cost', 'Labor per unit',
       'Labor class', 'Device type']) expect(html).toContain(`>${l}</label>`)
   })
+  it('offers Check price every with the company setting as its placeholder, and says how old a saved item\'s price is', () => {
+    const client = new QueryClient()
+    client.setQueryData(['labour-classes'], [])
+    client.setQueryData(['company-settings'], { price_check_days: 90 })
+    const old = new Date(Date.now() - 125 * 86_400_000).toISOString()
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}>
+      <ItemForm value={draft({ id: 'i1', cost_updated_at: old })} onChange={() => {}} errors={{}} vendorPrices={[]} onVendorPricesChange={() => {}} />
+    </QueryClientProvider>)
+    expect(html).toContain('>Check price every … days</label>')
+    expect(html).toContain('placeholder="90 (company setting)"')
+    expect(html).toContain('Price is 4 months old, past the 90-day check')
+  })
   it('shows Ports for a PoE switch and not for a camera', () => {
     expect(form(draft({ device_type: 'poe_switch' }))).toContain('>Ports</label>')
     expect(form(draft({ device_type: 'camera' }))).not.toContain('>Ports</label>')

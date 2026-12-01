@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input'
 import type { CheckResult } from '@/lib/checks'
 import { SECTION_KINDS, type SectionKind } from '@/lib/device-types'
 import type { EstimateData, EstimateEdit, LabourClassRow, SectionRow } from '@/lib/estimate-data'
-import { formatBp, formatCents, formatHours } from '@/lib/money'
+import { formatBp, formatCents, formatHours, formatUnitCost } from '@/lib/money'
+import { specialCostMisses } from '@/lib/special-costs'
 import type { EstimateTotals, Money } from '@/lib/pricing'
 
 function Figures({ m, className }: { m: Money; className?: string }) {
@@ -51,6 +52,10 @@ export function LinesView(props: {
   const [extraClassId, setExtraClassId] = useState('')
   const { estimate: est, version } = data
   const sections = [...data.sections].sort((a, b) => a.sort_order - b.sort_order)
+  const assemblyLines = new Set(data.components.map((c) => c.line_id))
+  const catalog = new Map(library.items.map((i) => [i.id, Number(i.unit_cost_cents)]))
+  const misses = specialCostMisses(data.lines.filter((l) => !assemblyLines.has(l.id)), catalog, library.specialCosts ?? new Map(),
+    library.anySpecialCosts ?? [])
 
   function addSection() {
     const section: SectionRow = {
@@ -72,6 +77,34 @@ export function LinesView(props: {
   return (
     <div className="flex flex-col-reverse gap-4 lg:flex-row lg:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {/* Lines keep the cost they were added with; one still at the catalog cost whose item now has a special cost for this
+            customer, or one at another customer's special cost (the customer changed), is flagged here. */}
+        {misses.length > 0 && (
+          <aside aria-label="Special costs" className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+            <p className="font-medium">
+              {misses.every((m) => m.use === 'special')
+                ? `${misses.length === 1 ? 'A line isn’t' : `${misses.length} lines aren’t`} using this customer’s special cost.`
+                : `${misses.length === 1 ? 'A line is' : `${misses.length} lines are`} not priced for this customer.`}
+            </p>
+            <ul className="flex flex-col gap-1.5">
+              {misses.map(({ line, cost, use }) => (
+                <li key={line.id} className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 break-words">
+                    {line.description || 'Untitled line'}: {formatUnitCost(Number(line.unit_cost_cents))}
+                    {Number(line.unit_cost_cents) !== catalog.get(line.item_id!) && ' (another customer’s special cost)'},
+                    {use === 'special' ? ' special cost ' : ' catalog cost '}{formatUnitCost(cost)}
+                  </span>
+                  {!readOnly && (
+                    <Button size="sm" variant="outline" className="min-h-11 md:min-h-8"
+                      onClick={() => edit({ type: 'line.update', id: line.id, patch: { unit_cost_cents: cost } })}>
+                      {use === 'special' ? 'Use special cost' : 'Use catalog cost'}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
         {/* Wait for the classes: AG Grid does not redraw cells when a column's refData changes. */}
         {classes && sections.map((s) => {
           const st = totals.sections.find((t) => t.id === s.id)!

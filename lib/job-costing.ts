@@ -174,13 +174,14 @@ export function profitRow(cost: JobCost, finishedAt: string | null): ProfitRow {
 export const jobCostsKey = (scope: string | readonly string[]) => ['job-costs', scope] as const
 
 // Costs for exactly the jobs given (none given = every job). Every id given gets a cost, even with nothing recorded.
-export async function fetchJobCosts(db: SupabaseClient<Database>, jobIds?: string[]): Promise<Map<string, JobCost>> {
+// A caller that has already read those jobs' baselines passes them in, and they aren't read again.
+export async function fetchJobCosts(db: SupabaseClient<Database>, jobIds?: string[], knownBaselines?: JobBaselineRow[]): Promise<Map<string, JobCost>> {
   if (jobIds && !jobIds.length) return new Map()
   const ids = jobIds ? { p_job_ids: jobIds } : {}
   // The ids go in the URL for a table read, so 100 at a time (lib/paging.ts); the functions take them in the body.
   const chunks = jobIds ? Array.from({ length: Math.ceil(jobIds.length / 100) }, (_, i) => jobIds.slice(i * 100, i * 100 + 100)) : [null]
   const [baselines, hours, materials] = await Promise.all([
-    Promise.all(chunks.map((chunk) => fetchAll<JobBaselineRow>((from, to) => {
+    knownBaselines ?? Promise.all(chunks.map((chunk) => fetchAll<JobBaselineRow>((from, to) => {
       const q = db.from('job_baseline').select('*')
       return (chunk ? q.in('job_id', chunk) : q).order('job_id').order('sort_order').order('id').range(from, to)
     }))).then((pages) => pages.flat()),

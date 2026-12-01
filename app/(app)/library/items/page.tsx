@@ -2,25 +2,31 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ICellRendererParams } from 'ag-grid-community'
+import { usePathname, useRouter } from 'next/navigation'
 import { use, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { DataGrid, type GridColumn } from '@/components/data-grid'
 import { CatalogTabs } from '@/components/library/catalog-tabs'
+import { FolderBrowser } from '@/components/library/folder-browser'
+import { PricingRequestDialog } from '@/components/library/pricing-request-dialog'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { catalogMakers } from '@/lib/catalog-search'
+import { folderTree, inFolder, normalizePath, renameFolder } from '@/lib/folders'
 import { CABLE_KINDS, DEVICE_TYPES, guessCableKind, guessDeviceType } from '@/lib/device-types'
 import { itemsToCsv, parseItemsCsv, type ItemUpsert } from '@/lib/items-csv'
 import { loadItemColumns, saveItemColumns } from '@/lib/item-columns'
-import { itemsQuery, labourClassesQuery, type ItemRow } from '@/lib/library'
+import { companySettingsQuery, itemsQuery, labourClassesQuery, type ItemRow } from '@/lib/library'
 import { labourHint, parseLabourHours } from '@/lib/money'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
-import { PartlySavedError, updateInChunks } from '@/lib/paging'
+import { fetchAll, PartlySavedError, updateInChunks } from '@/lib/paging'
+import { ageLabel, askedLabel, needsCheck, priceAges, type PriceAge } from '@/lib/price-age'
 import { createClient } from '@/lib/supabase/client'
 import { suppliersQuery, vendorGoneMessage } from '@/lib/suppliers'
+import { allVendorPricesKey, confirmPrices, everyVendorPriceQuery } from '@/lib/vendor-prices'
 import { ItemPanel } from './item-panel'
 import { PerFootDialog } from './per-foot-dialog'
 
@@ -87,14 +93,27 @@ const apply = (rows: ItemRow[], e: Edit) =>
     ? [...rows, e.insert]
     : rows.map((r) => (e.ids.includes(r.id) ? { ...r, ...e.patch } : r))
 
-export default function ItemsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
-  // ?filter=missingCost opens with that filter on (linked from the Jobber item import result).
-  const { filter } = use(searchParams)
+export default function ItemsPage({ searchParams }: { searchParams: Promise<{ filter?: string; folder?: string }> }) {
+  // ?filter=missingCost opens with that filter on (linked from the Jobber item import result); ?folder=CCTV/Cameras opens a folder.
+  const params = use(searchParams)
+  const { filter } = params
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const pathname = usePathname()
+  const [folder, setFolder] = useState(() => normalizePath(params.folder ?? ''))
+  function openFolder(path: string) {
+    setFolder(path)
+    const q = new URLSearchParams(window.location.search)
+    if (path) q.set('folder', path)
+    else q.delete('folder')
+    router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false })
+  }
   // Every item, filtered in the browser (see the shortcut note in lib/paging.ts).
   const itemsLoad = useQuery(itemsQuery)
   const { data: classes, ...classesLoad } = useQuery(labourClassesQuery)
   const { data: vendors, ...vendorsLoad } = useQuery(suppliersQuery)
+  const { data: vendorPrices } = useQuery(everyVendorPriceQuery)
+  const { data: settings } = useQuery(companySettingsQuery)
   // null = "New item"; undefined = closed.
   const [panelItem, setPanelItem] = useState<ItemRow | null | undefined>(undefined)
   const items = useOptimisticData<ItemRow[], Edit>(['items'], ['items-edit'], apply)
@@ -113,6 +132,8 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       }
       // A bulk edit can cover hundreds of rows: sent in chunks, so the URL stays short enough.
       await updateInChunks(ids, (chunk) => table.update(patch).in('id', chunk).select('id'))
+      // A new cost or vendor moves a vendor price too (database triggers), and with it the price age.
+      if ('unit_cost_cents' in patch || 'supplier_id' in patch) queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
     },
     errorMessage: ({ ids, patch, insert }, error) => {
       if (insert) return 'Could not add item'
@@ -134,6 +155,13 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       if ('supplier_id' in rest[0].patch) queryClient.invalidateQueries({ queryKey: ['suppliers'] })
     },
   })
+
+  const [today] = useState(() => new Date())
+  const ages = useMemo(
+    () => (items && vendorPrices && settings ? priceAges(items, vendorPrices, settings.price_check_days, today) : new Map<string, PriceAge>()),
+    [items, vendorPrices, settings, today],
+  )
+  const toCheck = useMemo(() => new Set((items ?? []).filter((r) => r.is_active && ages.has(r.id) && needsCheck(ages.get(r.id)!)).map((r) => r.id)), [items, ages])
 
   const columns = useMemo<GridColumn<ItemRow>[]>(() => {
     const classNames = Object.fromEntries([['', ''], ...(classes ?? []).map((c) => [c.id, c.name])])
@@ -193,6 +221,19 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       },
       { ...checkbox('device_type_confirmed'), width: 120, editable: false },
       { field: 'unit_cost_cents', headerName: labels.unit_cost_cents, kind: 'unitCost', scale: 4 },
+      {
+        colId: 'price_age',
+        headerName: 'Price age',
+        width: 140,
+        editable: false,
+        valueGetter: ({ data }) => (data && ages.get(data.id)?.ageDays) ?? null,
+        cellRenderer: ({ data }: ICellRendererParams<ItemRow>) => {
+          const a = data && ages.get(data.id)
+          if (!a) return null
+          if (a.old && a.requestedRecently && a.requestedAt) return <span className="text-muted-foreground">{askedLabel(a.requestedAt)}</span>
+          return <span className={a.old ? 'font-medium text-amber-700 dark:text-amber-400' : undefined}>{ageLabel(a.ageDays)}</span>
+        },
+      },
       { field: 'labour_hours_per_unit', headerName: labels.labour_hours_per_unit, kind: 'labour', scale: 4 },
       {
         field: 'labour_class_id',
@@ -218,9 +259,18 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       checkbox('includes_storage'),
       checkbox('self_powered'),
     ]
-  }, [classes, vendors])
+  }, [classes, vendors, ages])
 
   const [search, setSearch] = useState('')
+  const [checkPrices, setCheckPrices] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const tree = useMemo(() => folderTree((items ?? []).map((r) => r.category)), [items])
+  const folderPaths = useMemo(() => {
+    const out: string[] = []
+    const walk = (nodes: typeof tree) => nodes.forEach((n) => { out.push(n.path); walk(n.children) })
+    walk(tree)
+    return out
+  }, [tree])
   const [active, setActive] = useState<Filter[]>(() => (filter && Object.hasOwn(filters, filter) ? [filter as Filter] : []))
   const [vendorFilter, setVendorFilter] = useState('') // '' = all, NO_VENDOR, or a vendor id
   const [makerFilter, setMakerFilter] = useState('') // '' = all, else a lowercased manufacturer
@@ -247,11 +297,13 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
     return (items ?? []).filter(
       (r) =>
         active.every((f) => filters[f].test(r)) &&
+        inFolder(r.category, folder) &&
+        (!checkPrices || toCheck.has(r.id)) &&
         (!vendorFilter || (r.supplier_id ?? NO_VENDOR) === vendorFilter) &&
         (!makerFilter || r.manufacturer.trim().toLowerCase() === makerFilter) &&
         [r.name, r.part_number, r.manufacturer].some((t) => t.toLowerCase().includes(q)),
     )
-  }, [items, search, active, vendorFilter, makerFilter])
+  }, [items, search, active, vendorFilter, makerFilter, folder, checkPrices, toCheck])
 
   // Saves each shown row's type and cable kind, the grey guess where none is set, as confirmed.
   // Rows with the same values go as one update (in chunks), so a long list is a few requests.
@@ -304,6 +356,49 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
   const [bulkField, setBulkField] = useState<BulkField>('category')
   const [bulkValue, setBulkValue] = useState('')
 
+  const [moving, setMoving] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [folderText, setFolderText] = useState('')
+
+  function moveSelected() {
+    mutate({ ids: selected, patch: { category: normalizePath(folderText) } })
+    setMoving(false)
+  }
+
+  // Every item in the folder or below it gets the new prefix; items that land in the same folder go as one update.
+  // The categories are read fresh from the database, so an item filed into the folder since this page loaded moves too.
+  async function renameOpenFolder() {
+    const to = normalizePath(folderText)
+    if (!to) return void toast.error('Type a folder name')
+    let fresh: Pick<ItemRow, 'id' | 'category'>[]
+    try {
+      const db = createClient()
+      fresh = await fetchAll((from, end) => db.from('items').select('id, category').order('id').range(from, end))
+    } catch {
+      return void toast.error('Could not read the folder’s items. Nothing was renamed.')
+    }
+    const groups = new Map<string, string[]>()
+    for (const r of fresh) {
+      if (!inFolder(r.category, folder)) continue
+      const next = renameFolder(r.category, folder, to)
+      if (next !== r.category) groups.set(next, [...(groups.get(next) ?? []), r.id])
+    }
+    groups.forEach((ids, category) => mutate({ ids, patch: { category } }))
+    setRenaming(false)
+    openFolder(to)
+  }
+
+  // The Prices to check list: a vendor said "same price" for the selected items.
+  const confirmPrice = useMutation({
+    mutationFn: (ids: string[]) => confirmPrices(createClient(), ids),
+    onSuccess: (_, ids) => { toast.success(`${ids.length} price${ids.length === 1 ? '' : 's'} marked confirmed`) },
+    onError: () => toast.error('Could not mark the prices confirmed'),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['items'] })
+      queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
+    },
+  })
+
   function applyBulk() {
     let value: unknown = bulkValue
     if (bulkField === 'labour_class_id' || bulkField === 'cable_kind' || bulkField === 'supplier_id') value = bulkValue || null
@@ -348,6 +443,22 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
             {filters[f].label}
           </Button>
         ))}
+        <Button size="sm" variant={checkPrices ? 'default' : 'outline'} aria-pressed={checkPrices} onClick={() => setCheckPrices((c) => !c)}>
+          Prices to check ({toCheck.size})
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setRequesting(true)} disabled={!toCheck.size}>
+          Request new pricing
+        </Button>
+        {checkPrices && (
+          <Button size="sm" variant="outline" disabled={!selected.length || confirmPrice.isPending} onClick={() => confirmPrice.mutate(selected)}>
+            Mark price confirmed
+          </Button>
+        )}
+        {folder && (
+          <Button size="sm" variant="outline" onClick={() => { setFolderText(folder); setRenaming(true) }}>
+            Rename folder
+          </Button>
+        )}
         {active.includes('unconfirmed') && (
           <Button size="sm" onClick={confirmShown} disabled={!shown.length}>
             Confirm shown
@@ -384,6 +495,9 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       <div className="min-h-12">
         {selected.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted px-3 py-2 text-sm">
+            <Button size="sm" variant="outline" onClick={() => { setFolderText(folder); setMoving(true) }}>
+              Move to folder
+            </Button>
             <span>{selected.length} selected. Set field…</span>
             <select
               aria-label="Field to set"
@@ -470,6 +584,9 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
         />
       )}
       {/* Wait for the classes and vendors: AG Grid does not redraw cells when a column's refData changes. */}
+      <div className="flex flex-col gap-3 md:flex-row">
+      {items && <FolderBrowser tree={tree} total={items.length} folder={folder} onOpen={openFolder} />}
+      <div className="min-w-0 flex-1">
       {items && classes && vendors && (
         <DataGrid
           rows={shown}
@@ -485,6 +602,30 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
           }
         />
       )}
+      </div>
+      </div>
+      {requesting && <PricingRequestDialog onClose={() => setRequesting(false)} />}
+      <Dialog open={moving || renaming} onOpenChange={(o) => !o && (setMoving(false), setRenaming(false))}>
+        <DialogContent>
+          <form onSubmit={(e) => { e.preventDefault(); if (moving) moveSelected(); else renameOpenFolder() }} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{moving ? `Move ${selected.length} ${selected.length === 1 ? 'item' : 'items'} to a folder` : `Rename folder “${folder}”`}</DialogTitle>
+              <DialogDescription>
+                {moving ? 'Pick a folder or type a new one. Use / for a folder inside another, like CCTV/Cameras. Empty is no folder.'
+                  : 'Every item in this folder and the folders inside it moves with it.'}
+              </DialogDescription>
+            </DialogHeader>
+            <Input aria-label="Folder" list="item-folders" className="text-base md:text-sm" value={folderText} onChange={(e) => setFolderText(e.target.value)} autoFocus />
+            <datalist id="item-folders">
+              {folderPaths.map((p) => <option key={p} value={p} />)}
+            </datalist>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => { setMoving(false); setRenaming(false) }}>Cancel</Button>
+              <Button type="submit">{moving ? 'Move to folder' : 'Rename folder'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <PerFootDialog items={perFoot} onClose={() => setPerFoot(null)} onApply={(edits) => edits.forEach((e) => mutate({ ids: [e.id], patch: e.patch }))} />
       <ItemPanel item={panelItem ?? null} open={panelItem !== undefined} onClose={() => setPanelItem(undefined)} />
       <Dialog open={!!pending} onOpenChange={(o) => !o && !importMutation.isPending && setPending(null)}>

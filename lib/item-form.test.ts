@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newItem } from '@/lib/library'
-import { cleanCapacities, lineDifferences, linePatchFromItem, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
+import { cleanCapacities, foldedErrorMessage, itemPatchFromLine, lineDifferences, linePatchFromItem, toItemPatch, toNewItem, validateItem, type ItemDraft } from '@/lib/item-form'
 import type { LineRow } from '@/lib/estimate-data'
 
 const draft = (extra: Partial<ItemDraft> = {}): ItemDraft => ({ ...newItem(), name: 'Dome camera', ...extra })
@@ -20,6 +20,10 @@ describe('validateItem', () => {
   it('takes warranty months as a whole number 0 to 240, or empty', () => {
     for (const ok of [null, 0, 36, 240]) expect(validateItem(draft({ warranty_months: ok })).warranty_months).toBeUndefined()
     for (const bad of [-1, 241, 1.5, NaN]) expect(validateItem(draft({ warranty_months: bad })).warranty_months).toBe('Warranty must be a whole number of months, 0 to 240')
+  })
+  it('takes Check price every as whole days 1 to 3650, or empty for the company setting', () => {
+    for (const ok of [null, 1, 30, 3650]) expect(validateItem(draft({ price_check_days: ok })).price_check_days).toBeUndefined()
+    for (const bad of [0, 3651, 1.5, NaN]) expect(validateItem(draft({ price_check_days: bad })).price_check_days).toMatch(/^Check price every must be/)
   })
   it('refuses a capacity typed as a non-number, a negative or a part port', () => {
     expect(validateItem(draft({ device_type: 'poe_switch', poe_watts: NaN })).poe_watts).toBe('PoE watts must be 0 or more')
@@ -64,4 +68,22 @@ describe('lineDifferences', () => {
   it('gives the line the item\'s cost, hours and labor class', () =>
     expect(linePatchFromItem(draft({ unit_cost_cents: 5, labour_hours_per_unit: 2, labour_class_id: 'c1' })))
       .toEqual({ unit_cost_cents: 5, labour_hours_per_unit: 2, labour_class_id: 'c1' }))
+  it('never takes the customer\'s special cost into the catalog, and gives it back to the line (finding 1)', () => {
+    const item = { ...newItem(), unit_cost_cents: 200, labour_hours_per_unit: 1 }
+    const special = line({ unit_cost_cents: 150, labour_hours_per_unit: 2 })
+    const diffs = lineDifferences(special, item, 150)
+    expect(diffs.map((d) => d.field)).toEqual(['labour_hours_per_unit'])
+    expect(itemPatchFromLine(diffs)).toEqual({ labour_hours_per_unit: 2 })
+    // a hand price that is not the special cost is still a difference
+    expect(lineDifferences(line({ unit_cost_cents: 180 }), item, 150).map((d) => d.field)).toContain('unit_cost_cents')
+    expect(linePatchFromItem(draft({ unit_cost_cents: 200, labour_hours_per_unit: 1, labour_class_id: null }), 150).unit_cost_cents).toBe(150)
+  })
+})
+
+describe('foldedErrorMessage', () => {
+  it('names an error a phone keeps under More details, and nothing for an essential field (finding 6)', () => {
+    expect(foldedErrorMessage(validateItem(draft({ price_check_days: 0 })))).toBe('Fix Check price every in More details')
+    expect(foldedErrorMessage(validateItem(draft({ name: '', unit_cost_cents: -1 })))).toBeNull()
+    expect(foldedErrorMessage({ warranty_months: 'x', ports: 'y' })).toBe('Fix Warranty, Ports in More details')
+  })
 })

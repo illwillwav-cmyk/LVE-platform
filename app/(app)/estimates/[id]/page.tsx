@@ -28,6 +28,7 @@ import { jobLabel } from '@/lib/job-common'
 import { estimateJobKey, fetchEstimateJob } from '@/lib/jobs'
 import { assembliesQuery, itemsQuery, labourClassesQuery } from '@/lib/library'
 import { formatHours } from '@/lib/money'
+import { activeSpecialCosts, fetchSpecialCosts, specialCostsKey } from '@/lib/special-costs'
 import { createClient } from '@/lib/supabase/client'
 
 const officeUsersQuery = {
@@ -88,7 +89,19 @@ export default function EstimatePage({ params, searchParams }: {
       return data
     },
   })
-  const library = useMemo(() => ({ items: items ?? [], assemblies: assemblies ?? [] }), [items, assemblies])
+  // Special costs (office only; anyone else reads none): new item lines take this customer's, and older lines are flagged,
+  // including ones priced at another customer's (every customer's are read for that, so a customer change is caught).
+  const customerId = data?.estimate.customer_id ?? null
+  const { data: specialRows } = useQuery({
+    queryKey: [...specialCostsKey, 'all'],
+    queryFn: () => fetchSpecialCosts(createClient()),
+  })
+  const [today] = useState(() => new Date())
+  const library = useMemo(() => ({
+    items: items ?? [], assemblies: assemblies ?? [],
+    specialCosts: activeSpecialCosts(customerId, specialRows ?? [], today),
+    anySpecialCosts: specialRows ?? [],
+  }), [items, assemblies, customerId, specialRows, today])
   const checks = useChecks(data, totals)
   const checkActions = useCheckActions(id)
   useValueCache({ id, versionId, data, totals, readOnly, mutationKey })

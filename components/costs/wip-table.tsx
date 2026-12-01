@@ -66,6 +66,11 @@ export function WipTable({ jobs, costs, tasks, billed }: {
           )}
         </table>
       </div>
+      {rows.length > 0 && (
+        <p className="text-sm tabular-nums" data-testid="wip-unbilled">
+          Earned, not billed across jobs: {formatCents(sum(r.map((x) => Math.max(0, (x.earnedCents ?? 0) - (x.billedCents ?? 0)))))}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Earned is the value times cost to date ÷ bid cost, up to 100%. Over billed: billed more than earned. Totals leave out what isn&rsquo;t known.
       </p>
