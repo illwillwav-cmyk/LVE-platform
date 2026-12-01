@@ -18,7 +18,7 @@ import type { EstimateData } from '@/lib/estimate-data'
 import type { LabourClassRow } from '@/lib/library'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import type { EstimateTotals } from '@/lib/pricing'
-import { buildProposalSnapshot, fetchProposalParts, presets, resolveShow, type PriceDisplay, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
+import { buildProposalSnapshot, fetchProposalParts, needsParts, presets, resolveShow, type PriceDisplay, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
 import { createClient } from '@/lib/supabase/client'
 
 type ProposalRow = Database['public']['Tables']['proposals']['Row']
@@ -43,6 +43,7 @@ const toggles: { key: Toggle; label: string; ofLines?: boolean }[] = [
   { key: 'materialColumn', label: 'Material column' },
   { key: 'separateLabour', label: 'Separate labour into its own line' },
   { key: 'partNumbers', label: 'Manufacturer and part number', ofLines: true },
+  { key: 'hardwareKit', label: 'Hardware as one kit line', ofLines: true },
   { key: 'split', label: 'Labour and material as two amounts' },
   { key: 'labourHours', label: 'Labour hours' },
   { key: 'tax', label: 'Tax line' },
@@ -140,7 +141,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   const load = useQuery({ queryKey, queryFn: () => loadProposal(version.id, !!version.locked_at) })
   const { data: company } = useQuery(companyQuery)
   const proposal = useOptimisticData<ProposalRow | null, Edit>(queryKey, mutationKey, apply)
-  const wantsParts = !!proposal && !version.locked_at && resolveShow(proposal.price_display, proposal.options).partNumbers
+  const wantsParts = !!proposal && !version.locked_at && needsParts(resolveShow(proposal.price_display, proposal.options))
   const { data: parts } = useQuery({ queryKey: ['proposal-parts', version.id], queryFn: () => fetchProposalParts(createClient(), version.id), enabled: wantsParts })
   const { mutate } = useMutation({
     ...optimisticMutationOptions<ProposalRow | null, Edit>({

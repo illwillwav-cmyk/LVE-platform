@@ -105,6 +105,26 @@ describe('proposal snapshot', () => {
     expect(snap({ partNumbers: true }).sections[0].lines.map((l) => [l.manufacturer, l.partNumber])).toEqual([['Axis', 'P3265'], [undefined, undefined]])
     expect(JSON.stringify(snap({}))).not.toMatch(/Axis|P3265/)
   })
+  it('hardware kit: flagged lines in a section become one Hardware kit line, priced at their total', () => {
+    const kitParts = { i1: { manufacturer: 'Axis', part_number: 'P3265', hardware_kit: true }, i2: { manufacturer: 'HES', part_number: '9600', hardware_kit: true } }
+    const withItems = (flag: string[]): EstimateData => ({ ...d, lines: d.lines.map((l) => (l.id === 'l1' ? { ...l, item_id: flag[0] } : l.id === 'l2' ? { ...l, item_id: flag[1] } : l)) })
+    const snap = (x: EstimateData, options: Partial<ProposalShow>) => {
+      const { sections, settings } = toPricingInput(x)
+      return buildProposalSnapshot(x, priceEstimate(sections, settings), { priceDisplay: 'itemised', options, ...wording }, company, '2026-11-13', kitParts)
+    }
+    const off = snap(withItems(['i1', 'i2']), {})
+    const all = snap(withItems(['i1', 'i2']), { hardwareKit: true })
+    expect(all.sections[0].lines).toEqual([{ description: 'Hardware kit', quantity: 1, unit: 'lot', priceCents: off.sections[0].lines.reduce((a, l) => a + (l.priceCents ?? 0), 0) }])
+    expect(all.sections[0].priceCents).toBe(off.sections[0].priceCents)
+    expect(all.totalCents).toBe(off.totalCents)
+    // only the second line flagged: the kit line takes its place, the first stays as it was
+    const one = snap(withItems(['x', 'i2']), { hardwareKit: true })
+    expect(one.sections[0].lines.map((l) => l.description)).toEqual([off.sections[0].lines[0].description, 'Hardware kit'])
+    expect(one.sections[0].lines[1]?.priceCents).toBe(off.sections[0].lines[1]?.priceCents)
+    // the switch off, or line items off, leaves no kit
+    expect(JSON.stringify(off)).not.toMatch(/Hardware kit/)
+    expect(snap(withItems(['i1', 'i2']), { hardwareKit: true, lines: false }).show?.hardwareKit).toBe(false)
+  })
   it('alternates: hidden, listed without any price, or priced', () => {
     expect(build('itemised', { alternates: 'hidden' }).alternates).toEqual([])
     const listed = build('itemised', { alternates: 'listed', unitPrices: true, split: true })

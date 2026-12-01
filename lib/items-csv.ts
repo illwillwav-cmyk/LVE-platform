@@ -7,7 +7,7 @@ export const ITEM_CSV_COLUMNS = ['id', 'name', 'category', 'manufacturer', 'part
 // The type, capacity, vendor and box size columns are not in the file, so the import never sends them: an existing item keeps what is
 // saved now (not what this tab cached), and a new one gets the database defaults (no type, unconfirmed, no numbers).
 const NOT_IN_CSV = ['device_type', 'device_type_confirmed', 'cable_kind', 'ports', 'poe_watts', 'poe_draw_w', 'channels',
-  'outputs', 'amps', 'doors', 'includes_storage', 'self_powered', 'supplier_id', 'package_feet', 'warranty_months'] as const
+  'outputs', 'amps', 'doors', 'includes_storage', 'self_powered', 'supplier_id', 'package_feet', 'warranty_months', 'hardware_kit'] as const
 export type ItemUpsert = Omit<ItemRow, 'created_at' | 'jobber_id' | (typeof NOT_IN_CSV)[number]>
 type ClassRef = { id: string; name: string }
 

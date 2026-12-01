@@ -15,6 +15,7 @@ export interface ProposalShow {
   separateLabour: boolean   // remove labour from every line item and combine into its own Labour line
   split: boolean            // labour and material as two sell amounts beside each shown price
   labourHours: boolean; partNumbers: boolean
+  hardwareKit: boolean      // a section's lines from items flagged Hardware kit item show as one "Hardware kit" line
   alternates: 'hidden' | 'listed' | 'priced'
   tax: boolean; inclusions: boolean; exclusions: boolean; terms: boolean; company: boolean; signature: boolean
 }
@@ -28,7 +29,7 @@ export const presets: Record<PriceDisplay, Pick<ProposalShow, PresetKey>> = {
 // Exactly what a proposal showed before the switches existed, so an old snapshot (no `show`) renders as it always did.
 export const showFor = (priceDisplay: PriceDisplay): ProposalShow => ({
   ...presets[priceDisplay], sectionTotalsPosition: 'top', materialColumn: false, separateLabour: false,
-  split: false, labourHours: false, partNumbers: false, alternates: 'priced',
+  split: false, labourHours: false, partNumbers: false, hardwareKit: false, alternates: 'priced',
   tax: true, inclusions: true, exclusions: true, terms: true, company: true, signature: false,
 })
 // The preset plus the switches saved on the proposal row (`proposals.options`). Unknown keys and wrong types are ignored.
@@ -46,7 +47,7 @@ export function resolveShow(priceDisplay: PriceDisplay, options: unknown): Propo
     }
   }
   // these describe lines, so they mean nothing without them
-  if (!show.lines) show.quantities = show.unitPrices = show.linePrices = show.partNumbers = false
+  if (!show.lines) show.quantities = show.unitPrices = show.linePrices = show.partNumbers = show.hardwareKit = false
   return show
 }
 
@@ -102,10 +103,12 @@ export function details(x: Extras & { manufacturer?: string; partNumber?: string
   ].filter(Boolean).join(' · ')
 }
 
-export type ProposalParts = Record<string, { manufacturer: string; part_number: string }>
-// Manufacturer and part number live on the library item, not the estimate line. Keyed by item id.
+// Item details are read only when the proposal shows part numbers or rolls up a hardware kit.
+export const needsParts = (s: Pick<ProposalShow, 'partNumbers' | 'hardwareKit'>) => s.partNumbers || s.hardwareKit
+export type ProposalParts = Record<string, { manufacturer: string; part_number: string; hardware_kit?: boolean }>
+// Manufacturer, part number and the Hardware kit flag live on the library item, not the estimate line. Keyed by item id.
 export async function fetchProposalParts(db: SupabaseClient<Database>, versionId: string): Promise<ProposalParts> {
-  const rows = await fetchAll((from, to) => db.from('estimate_lines').select('id, item:items(id, manufacturer, part_number)')
+  const rows = await fetchAll((from, to) => db.from('estimate_lines').select('id, item:items(id, manufacturer, part_number, hardware_kit)')
     .eq('version_id', versionId).not('item_id', 'is', null).order('id').range(from, to))
   return Object.fromEntries(rows.flatMap((r) => (r.item ? [[r.item.id, r.item]] : [])))
 }
@@ -123,6 +126,24 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
     ...(on && show.split ? { labourCents: m.labourSellCents } : {}),
   })
   const hours = (m: Money) => (show.labourHours ? { labourHours: m.labourHours } : {})
+  // With Hardware kit on, a section's lines from flagged items become one "Hardware kit" line (1 lot) where the first
+  // of them sat, priced at their combined sell. The estimate, its Excel and the bill of materials keep every part.
+  type Line = EstimateData['lines'][number]
+  type LineMoney = EstimateTotals['sections'][number]['lines'][number]
+  const kitLines = (lines: Line[], t: EstimateTotals['sections'][number]): { l: Pick<Line, 'description' | 'quantity' | 'unit' | 'item_id'>; lt: LineMoney }[] => {
+    const rows = lines.map((l) => ({ l, lt: t.lines.find((x) => x.id === l.id)! }))
+    const inKit = (l: Line) => show.hardwareKit && !!parts[l.item_id ?? '']?.hardware_kit
+    const kit = rows.filter((r) => inKit(r.l))
+    if (!kit.length) return rows
+    const sum = (k: 'sellCents' | 'materialSellCents' | 'labourSellCents' | 'labourHours') => kit.reduce((a, r) => a + r.lt[k], 0)
+    const kitRow = {
+      l: { description: 'Hardware kit', quantity: 1, unit: 'lot', item_id: null },
+      lt: { ...kit[0].lt, sellCents: sum('sellCents'), materialSellCents: sum('materialSellCents'), labourSellCents: sum('labourSellCents'), labourHours: sum('labourHours') },
+    }
+    const at = rows.findIndex((r) => inKit(r.l))
+    const rest = rows.filter((r) => !inKit(r.l))
+    return [...rest.slice(0, at), kitRow, ...rest.slice(at)]
+  }
   const section = (s: EstimateData['sections'][number]): ProposalSection => {
     const t = totals.sections.find((x) => x.id === s.id)!
     const money = !s.is_alternate || show.alternates === 'priced'   // may this section carry any price at all
@@ -136,8 +157,7 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
       ...(sep
         ? (sectionPriced && (show.split || show.materialColumn) ? { materialCents: t.materialSellCents } : {})
         : { ...split(sectionPriced, t), ...hours(t) }),
-      lines: !show.lines ? [] : d.lines.filter((l) => l.section_id === s.id && l.quantity !== 0).sort(bySort).map((l) => {
-        const lt = t.lines.find((x) => x.id === l.id)!
+      lines: !show.lines ? [] : kitLines(d.lines.filter((l) => l.section_id === s.id && l.quantity !== 0).sort(bySort), t).map(({ l, lt }) => {
         const part = show.partNumbers ? parts[l.item_id ?? ''] : undefined
         const linePriced = money && show.linePrices
         if (sep) {

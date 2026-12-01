@@ -105,6 +105,10 @@ export function ItemForm({ value, onChange, errors, hints, disabled, vendorPrice
         {field('is_active', 'Active', (a) => (
           <input type="checkbox" {...a} className="size-4 self-start" checked={value.is_active} onChange={(e) => set({ is_active: e.target.checked })} />
         ))}
+        {/* Proposal only: with "Hardware as one kit line" on, flagged lines in a section show as one Hardware kit line. */}
+        {field('hardware_kit', 'Hardware kit item', (a) => (
+          <input type="checkbox" {...a} className="size-4 self-start" checked={value.hardware_kit} onChange={(e) => set({ hardware_kit: e.target.checked })} />
+        ))}
       </>)}
       {group('Pricing', <>
         {text('unit', 'Unit')}

@@ -6,7 +6,7 @@ import type { Json } from '@/lib/database.types'
 import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
 import { priceEstimate } from '@/lib/pricing'
 import { fetchProject, isOpen } from '@/lib/project'
-import { buildProjectProposalSnapshot, buildProposalSnapshot, fetchProposalParts, resolveShow } from '@/lib/proposal'
+import { buildProjectProposalSnapshot, buildProposalSnapshot, fetchProposalParts, needsParts, resolveShow } from '@/lib/proposal'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 type Result = { ok: true } | { ok: false; message: string }
@@ -136,7 +136,7 @@ export async function sendProposal(estimateId: string, opts?: { confirmWarnings?
   const c = company.data
   let parts
   try {
-    parts = resolveShow(p.price_display, p.options).partNumbers ? await fetchProposalParts(db, d.version.id) : {}
+    parts = needsParts(resolveShow(p.price_display, p.options)) ? await fetchProposalParts(db, d.version.id) : {}
   } catch {
     return { ok: false, message: 'Could not load the proposal.' }
   }
@@ -197,7 +197,7 @@ export async function sendProjectProposal(projectId: string, opts?: { confirmWar
   const c = company.data
   let withParts
   try {
-    const partNumbers = resolveShow(p.price_display, p.options).partNumbers
+    const partNumbers = needsParts(resolveShow(p.price_display, p.options))
     withParts = await Promise.all(priced.map(async (x) => ({ ...x, parts: partNumbers ? await fetchProposalParts(db, x.data.version.id) : {} })))
   } catch {
     return { ok: false, message: 'Could not load the proposal.' }
