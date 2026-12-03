@@ -24,7 +24,8 @@ export function TotalsBar(props: {
       <span>Cost <b>{formatCents(totals.selected.costCents)}</b></span>
       <span>Hours <b>{formatHours(totals.selected.labourHours)}</b></span>
       <span>Sell <b>{formatCents(totals.selected.sellCents)}</b></span>
-      <span>Margin <b>{formatBp(totals.selected.marginBp)}</b></span>
+      <span>Gross margin <b>{formatBp(totals.selected.grossMarginBp)}</b></span>
+      <span>Net margin <b>{formatBp(totals.selected.marginBp)}</b></span>
       <span>Tax <b>{formatCents(totals.taxCents)}</b></span>
       <span>Total <b>{formatCents(totals.totalCents)}</b></span>
       <Button variant="outline" size="sm" aria-expanded={checksOpen}

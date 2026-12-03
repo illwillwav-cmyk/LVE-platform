@@ -9,27 +9,24 @@ import { EntryLine } from '@/components/job/time-on-site'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button } from '@/components/ui/button'
+import { addCalendarDays, phoenixToday } from '@/lib/az-clock'
 import { jobLabel } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
-import { clock, dayName, dayTimeKey, entryHours, fetchDayTime, hoursText, localDay, type DayEntry } from '@/lib/time'
+import { clock, dayName, dayTimeKey, entryHours, fetchDayTime, hoursText, type DayEntry } from '@/lib/time'
 
 const JobLink = ({ job }: { job: DayEntry['job'] }) => (
   <Link className="font-mono underline max-sm:py-2" href={`/jobs/${job.id}?tab=field-log`} title={job.title}>{jobLabel(job.job_number, job.phase_no)}</Link>
 )
 
-// Every tech's check-ins for one day, on this device's calendar. The day lives in ?day=YYYY-MM-DD; none = today.
+// Every tech's check-ins for one Arizona day. The day lives in ?day=YYYY-MM-DD; none = today.
 function TimeDay() {
   const router = useRouter()
   const asked = useSearchParams().get('day') ?? ''
   const now = useNow()
-  const [today] = useState(() => localDay(new Date().toISOString()))
+  const [today] = useState(phoenixToday)
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(new Date(`${asked}T00:00`).getTime()) ? asked : today
   const go = (d: string) => router.replace(d === today ? '/time' : `/time?day=${d}`, { scroll: false })
-  const step = (days: number) => {
-    const d = new Date(`${day}T00:00`)
-    d.setDate(d.getDate() + days)
-    go(localDay(d.toISOString()))
-  }
+  const step = (days: number) => go(addCalendarDays(day, days))
   const load = useQuery({ queryKey: dayTimeKey(day), queryFn: () => fetchDayTime(createClient(), day), refetchInterval: 15_000 })
   const [target, setTarget] = useState<EntryTarget | null>(null)
 

@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "assemblies": {
                   Row: {
-                    "category": string,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"id": string,"is_active": boolean,"name": string
+                    "category": string,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"id": string,"is_active": boolean,"name": string,"tags": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"is_active"?: boolean,"name"?: string
+                    "category"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"is_active"?: boolean,"name"?: string,"tags"?: (string)[]
                   }
                   Update: {
-                    "category"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"is_active"?: boolean,"name"?: string
+                    "category"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"is_active"?: boolean,"name"?: string,"tags"?: (string)[]
                   }
                   Relationships: [
                     
@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"company_settings": {
                   Row: {
-                    "address": string,"cable_ft_per_camera": number,"cable_ft_per_drop": number,"cable_ft_per_reader": number,"cable_ft_per_wap": number,"company_name": string,"created_at": string,"default_cable_waste_bp": number,"default_exclusions": string,"default_inclusions": string,"default_labour_class_id": string | null,"default_labour_markup_bp": number,"default_material_markup_bp": number,"default_material_waste_bp": number,"default_overhead_bp": number,"default_tax_bp": number,"default_tax_labour": boolean,"default_terms": string,"email": string,"id": boolean,"margin_floor_bp": number,"phone": string,"price_check_days": number,"service_loop_ft": number
+                    "address": string,"cable_ft_per_camera": number,"cable_ft_per_drop": number,"cable_ft_per_reader": number,"cable_ft_per_wap": number,"company_name": string,"created_at": string,"default_cable_waste_bp": number,"default_exclusions": string,"default_inclusions": string,"default_labour_class_id": string | null,"default_labour_markup_bp": number,"default_material_markup_bp": number,"default_material_waste_bp": number,"default_overhead_bp": number,"default_tax_bp": number,"default_tax_labour": boolean,"default_terms": string,"email": string,"id": boolean,"margin_floor_bp": number,"phone": string,"price_check_days": number,"proposal_email_message": string,"service_loop_ft": number,"vault_allow_password": boolean,"vault_reveal_scope": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"service_loop_ft"?: number
+                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"proposal_email_message"?: string,"service_loop_ft"?: number,"vault_allow_password"?: boolean,"vault_reveal_scope"?: string
                   }
                   Update: {
-                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"service_loop_ft"?: number
+                    "address"?: string,"cable_ft_per_camera"?: number,"cable_ft_per_drop"?: number,"cable_ft_per_reader"?: number,"cable_ft_per_wap"?: number,"company_name"?: string,"created_at"?: string,"default_cable_waste_bp"?: number,"default_exclusions"?: string,"default_inclusions"?: string,"default_labour_class_id"?: string | null,"default_labour_markup_bp"?: number,"default_material_markup_bp"?: number,"default_material_waste_bp"?: number,"default_overhead_bp"?: number,"default_tax_bp"?: number,"default_tax_labour"?: boolean,"default_terms"?: string,"email"?: string,"id"?: boolean,"margin_floor_bp"?: number,"phone"?: string,"price_check_days"?: number,"proposal_email_message"?: string,"service_loop_ft"?: number,"vault_allow_password"?: boolean,"vault_reveal_scope"?: string
                   }
                   Relationships: [
                     {
@@ -166,6 +166,44 @@ isOneToOne: false
       columns: ["default_labour_class_id"]
 isOneToOne: false
       referencedRelation: "labour_classes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"credential_events": {
+                  Row: {
+                    "about_user_id": string | null,"action": string,"at": string,"credential_id": string | null,"device_name": string,"id": number,"ip": string,"method": string | null,"passkey_id": string | null,"property_id": string | null,"user_agent": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about_user_id"?: string | null,"action": string,"at"?: string,"credential_id"?: string | null,"device_name"?: string,"id"?: never,"ip"?: string,"method"?: string | null,"passkey_id"?: string | null,"property_id"?: string | null,"user_agent"?: string,"user_id": string
+                  }
+                  Update: {
+                    "about_user_id"?: string | null,"action"?: string,"at"?: string,"credential_id"?: string | null,"device_name"?: string,"id"?: never,"ip"?: string,"method"?: string | null,"passkey_id"?: string | null,"property_id"?: string | null,"user_agent"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "credential_events_about_user_id_fkey"
+      columns: ["about_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "credential_events_credential_id_fkey"
+      columns: ["credential_id"]
+isOneToOne: false
+      referencedRelation: "site_credentials"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "credential_events_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "credential_events_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -198,6 +236,56 @@ isOneToOne: false
       columns: ["supplier_id"]
 isOneToOne: false
       referencedRelation: "suppliers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"customer_requests": {
+                  Row: {
+                    "contact_email": string,"contact_name": string,"contact_phone": string,"created_at": string,"created_by": string | null,"customer_id": string | null,"estimate_id": string | null,"estimator_id": string | null,"id": string,"notes": string,"property_id": string | null,"request_number": number,"site_address": string,"source": string,"status": string,"updated_at": string,"walk_id": string | null,"what_for": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email"?: string,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"estimate_id"?: string | null,"estimator_id"?: string | null,"id"?: string,"notes"?: string,"property_id"?: string | null,"request_number"?: never,"site_address"?: string,"source"?: string,"status"?: string,"updated_at"?: string,"walk_id"?: string | null,"what_for"?: string
+                  }
+                  Update: {
+                    "contact_email"?: string,"contact_name"?: string,"contact_phone"?: string,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"estimate_id"?: string | null,"estimator_id"?: string | null,"id"?: string,"notes"?: string,"property_id"?: string | null,"request_number"?: never,"site_address"?: string,"source"?: string,"status"?: string,"updated_at"?: string,"walk_id"?: string | null,"what_for"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customer_requests_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_requests_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_requests_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_requests_estimator_id_fkey"
+      columns: ["estimator_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_requests_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "customer_requests_walk_id_fkey"
+      columns: ["walk_id"]
+isOneToOne: false
+      referencedRelation: "job_walks"
       referencedColumns: ["id"]
     }
                   ]
@@ -523,14 +611,14 @@ isOneToOne: false
                   ]
                 },"estimates": {
                   Row: {
-                    "accepted_alternate_ids": (string)[],"accepted_at": string | null,"bid_due_date": string | null,"change_order_job_id": string | null,"change_order_no": number | null,"co_approval_method": string | null,"co_approval_note": string,"co_approved_at": string | null,"co_approved_by": string | null,"co_recorded_by": string | null,"created_at": string,"current_version_id": string | null,"customer_id": string | null,"estimate_number": number | null,"estimator_id": string,"id": string,"is_project": boolean,"is_template": boolean,"jobber_pushed_at": string | null,"jobber_quote_id": string | null,"jobber_quote_number": string | null,"jobber_quote_url": string | null,"parent_estimate_id": string | null,"phase_no": number | null,"property_id": string | null,"status": Database["public"]['Enums']["estimate_status"],"title": string,"value_cents": number
+                    "accepted_alternate_ids": (string)[],"accepted_at": string | null,"bid_due_date": string | null,"change_order_job_id": string | null,"change_order_no": number | null,"co_approval_method": string | null,"co_approval_note": string,"co_approved_at": string | null,"co_approved_by": string | null,"co_recorded_by": string | null,"copied_from": string | null,"created_at": string,"current_version_id": string | null,"customer_id": string | null,"estimate_number": number | null,"estimator_id": string,"id": string,"is_project": boolean,"is_template": boolean,"jobber_pushed_at": string | null,"jobber_quote_id": string | null,"jobber_quote_number": string | null,"jobber_quote_url": string | null,"parent_estimate_id": string | null,"phase_no": number | null,"property_id": string | null,"reminders_on": boolean,"status": Database["public"]['Enums']["estimate_status"],"title": string,"value_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_alternate_ids"?: (string)[],"accepted_at"?: string | null,"bid_due_date"?: string | null,"change_order_job_id"?: string | null,"change_order_no"?: number | null,"co_approval_method"?: string | null,"co_approval_note"?: string,"co_approved_at"?: string | null,"co_approved_by"?: string | null,"co_recorded_by"?: string | null,"created_at"?: string,"current_version_id"?: string | null,"customer_id"?: string | null,"estimate_number"?: number | null,"estimator_id"?: string,"id"?: string,"is_project"?: boolean,"is_template"?: boolean,"jobber_pushed_at"?: string | null,"jobber_quote_id"?: string | null,"jobber_quote_number"?: string | null,"jobber_quote_url"?: string | null,"parent_estimate_id"?: string | null,"phase_no"?: number | null,"property_id"?: string | null,"status"?: Database["public"]['Enums']["estimate_status"],"title"?: string,"value_cents"?: number
+                    "accepted_alternate_ids"?: (string)[],"accepted_at"?: string | null,"bid_due_date"?: string | null,"change_order_job_id"?: string | null,"change_order_no"?: number | null,"co_approval_method"?: string | null,"co_approval_note"?: string,"co_approved_at"?: string | null,"co_approved_by"?: string | null,"co_recorded_by"?: string | null,"copied_from"?: string | null,"created_at"?: string,"current_version_id"?: string | null,"customer_id"?: string | null,"estimate_number"?: number | null,"estimator_id"?: string,"id"?: string,"is_project"?: boolean,"is_template"?: boolean,"jobber_pushed_at"?: string | null,"jobber_quote_id"?: string | null,"jobber_quote_number"?: string | null,"jobber_quote_url"?: string | null,"parent_estimate_id"?: string | null,"phase_no"?: number | null,"property_id"?: string | null,"reminders_on"?: boolean,"status"?: Database["public"]['Enums']["estimate_status"],"title"?: string,"value_cents"?: number
                   }
                   Update: {
-                    "accepted_alternate_ids"?: (string)[],"accepted_at"?: string | null,"bid_due_date"?: string | null,"change_order_job_id"?: string | null,"change_order_no"?: number | null,"co_approval_method"?: string | null,"co_approval_note"?: string,"co_approved_at"?: string | null,"co_approved_by"?: string | null,"co_recorded_by"?: string | null,"created_at"?: string,"current_version_id"?: string | null,"customer_id"?: string | null,"estimate_number"?: number | null,"estimator_id"?: string,"id"?: string,"is_project"?: boolean,"is_template"?: boolean,"jobber_pushed_at"?: string | null,"jobber_quote_id"?: string | null,"jobber_quote_number"?: string | null,"jobber_quote_url"?: string | null,"parent_estimate_id"?: string | null,"phase_no"?: number | null,"property_id"?: string | null,"status"?: Database["public"]['Enums']["estimate_status"],"title"?: string,"value_cents"?: number
+                    "accepted_alternate_ids"?: (string)[],"accepted_at"?: string | null,"bid_due_date"?: string | null,"change_order_job_id"?: string | null,"change_order_no"?: number | null,"co_approval_method"?: string | null,"co_approval_note"?: string,"co_approved_at"?: string | null,"co_approved_by"?: string | null,"co_recorded_by"?: string | null,"copied_from"?: string | null,"created_at"?: string,"current_version_id"?: string | null,"customer_id"?: string | null,"estimate_number"?: number | null,"estimator_id"?: string,"id"?: string,"is_project"?: boolean,"is_template"?: boolean,"jobber_pushed_at"?: string | null,"jobber_quote_id"?: string | null,"jobber_quote_number"?: string | null,"jobber_quote_url"?: string | null,"parent_estimate_id"?: string | null,"phase_no"?: number | null,"property_id"?: string | null,"reminders_on"?: boolean,"status"?: Database["public"]['Enums']["estimate_status"],"title"?: string,"value_cents"?: number
                   }
                   Relationships: [
                     {
@@ -544,6 +632,12 @@ isOneToOne: false
       columns: ["co_recorded_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimates_copied_from_fkey"
+      columns: ["copied_from"]
+isOneToOne: false
+      referencedRelation: "estimates"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "estimates_current_version_id_id_fkey"
@@ -637,14 +731,14 @@ isOneToOne: false
                   ]
                 },"guide_files": {
                   Row: {
-                    "comment_id": string | null,"created_at": string,"file_name": string,"guide_id": string,"id": string,"kind": Database["public"]['Enums']["guide_file_kind"],"mime_type": string | null,"review_id": string | null,"revision_id": string | null,"size_bytes": number,"step_id": string | null,"storage_path": string,"uploaded_by": string
+                    "caption": string,"comment_id": string | null,"created_at": string,"file_name": string,"guide_id": string,"id": string,"kind": Database["public"]['Enums']["guide_file_kind"],"mime_type": string | null,"review_id": string | null,"revision_id": string | null,"size_bytes": number,"step_id": string | null,"storage_path": string,"uploaded_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "comment_id"?: string | null,"created_at"?: string,"file_name": string,"guide_id": string,"id"?: string,"kind": Database["public"]['Enums']["guide_file_kind"],"mime_type"?: string | null,"review_id"?: string | null,"revision_id"?: string | null,"size_bytes"?: number,"step_id"?: string | null,"storage_path": string,"uploaded_by"?: string
+                    "caption"?: string,"comment_id"?: string | null,"created_at"?: string,"file_name": string,"guide_id": string,"id"?: string,"kind": Database["public"]['Enums']["guide_file_kind"],"mime_type"?: string | null,"review_id"?: string | null,"revision_id"?: string | null,"size_bytes"?: number,"step_id"?: string | null,"storage_path": string,"uploaded_by"?: string
                   }
                   Update: {
-                    "comment_id"?: string | null,"created_at"?: string,"file_name"?: string,"guide_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["guide_file_kind"],"mime_type"?: string | null,"review_id"?: string | null,"revision_id"?: string | null,"size_bytes"?: number,"step_id"?: string | null,"storage_path"?: string,"uploaded_by"?: string
+                    "caption"?: string,"comment_id"?: string | null,"created_at"?: string,"file_name"?: string,"guide_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["guide_file_kind"],"mime_type"?: string | null,"review_id"?: string | null,"revision_id"?: string | null,"size_bytes"?: number,"step_id"?: string | null,"storage_path"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -833,14 +927,14 @@ isOneToOne: false
                   ]
                 },"guide_revisions": {
                   Row: {
-                    "author_id": string,"author_name": string,"base_revision_id": string | null,"category": Database["public"]['Enums']["guide_category"],"created_at": string,"decided_at": string | null,"decided_by_name": string,"decision_note": string,"done_looks_like": string,"guide_id": string,"id": string,"published_at": string | null,"status": Database["public"]['Enums']["guide_revision_status"],"submitted_at": string | null,"summary": string,"tags": (string)[],"title": string,"tools": string
+                    "author_id": string,"author_name": string,"base_revision_id": string | null,"category": Database["public"]['Enums']["guide_category"],"created_at": string,"decided_at": string | null,"decided_by_name": string,"decision_note": string,"done_looks_like": string,"folder": string | null,"guide_id": string,"id": string,"published_at": string | null,"status": Database["public"]['Enums']["guide_revision_status"],"submitted_at": string | null,"summary": string,"tags": (string)[],"title": string,"tools": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id": string,"author_name"?: string,"base_revision_id"?: string | null,"category"?: Database["public"]['Enums']["guide_category"],"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"decision_note"?: string,"done_looks_like"?: string,"guide_id": string,"id"?: string,"published_at"?: string | null,"status"?: Database["public"]['Enums']["guide_revision_status"],"submitted_at"?: string | null,"summary"?: string,"tags"?: (string)[],"title"?: string,"tools"?: string
+                    "author_id": string,"author_name"?: string,"base_revision_id"?: string | null,"category"?: Database["public"]['Enums']["guide_category"],"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"decision_note"?: string,"done_looks_like"?: string,"folder"?: string | null,"guide_id": string,"id"?: string,"published_at"?: string | null,"status"?: Database["public"]['Enums']["guide_revision_status"],"submitted_at"?: string | null,"summary"?: string,"tags"?: (string)[],"title"?: string,"tools"?: string
                   }
                   Update: {
-                    "author_id"?: string,"author_name"?: string,"base_revision_id"?: string | null,"category"?: Database["public"]['Enums']["guide_category"],"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"decision_note"?: string,"done_looks_like"?: string,"guide_id"?: string,"id"?: string,"published_at"?: string | null,"status"?: Database["public"]['Enums']["guide_revision_status"],"submitted_at"?: string | null,"summary"?: string,"tags"?: (string)[],"title"?: string,"tools"?: string
+                    "author_id"?: string,"author_name"?: string,"base_revision_id"?: string | null,"category"?: Database["public"]['Enums']["guide_category"],"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"decision_note"?: string,"done_looks_like"?: string,"folder"?: string | null,"guide_id"?: string,"id"?: string,"published_at"?: string | null,"status"?: Database["public"]['Enums']["guide_revision_status"],"submitted_at"?: string | null,"summary"?: string,"tags"?: (string)[],"title"?: string,"tools"?: string
                   }
                   Relationships: [
                     {
@@ -857,6 +951,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "guide_revisions_guide_id_fkey"
+      columns: ["guide_id"]
+isOneToOne: false
+      referencedRelation: "guides"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"guide_step_photos": {
+                  Row: {
+                    "added_by": string,"added_by_name": string,"created_at": string,"decided_at": string | null,"decided_by_name": string,"file_id": string | null,"file_name": string,"guide_id": string,"id": string,"mime_type": string | null,"size_bytes": number,"status": string,"step_key": string,"storage_path": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string,"added_by_name"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"file_id"?: string | null,"file_name": string,"guide_id": string,"id"?: string,"mime_type"?: string | null,"size_bytes"?: number,"status"?: string,"step_key": string,"storage_path": string
+                  }
+                  Update: {
+                    "added_by"?: string,"added_by_name"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by_name"?: string,"file_id"?: string | null,"file_name"?: string,"guide_id"?: string,"id"?: string,"mime_type"?: string | null,"size_bytes"?: number,"status"?: string,"step_key"?: string,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "guide_step_photos_added_by_fkey"
+      columns: ["added_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "guide_step_photos_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "guide_files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "guide_step_photos_guide_id_fkey"
       columns: ["guide_id"]
 isOneToOne: false
       referencedRelation: "guides"
@@ -1003,14 +1129,14 @@ isOneToOne: false
                   ]
                 },"inventory_transactions": {
                   Row: {
-                    "created_at": string,"from_location_id": string | null,"id": string,"item_id": string,"job_id": string | null,"note": string,"performed_by": string | null,"performed_by_name": string,"quantity": number,"to_location_id": string | null,"transaction_type": string
+                    "created_at": string,"from_location_id": string | null,"id": string,"item_id": string,"job_id": string | null,"note": string,"performed_by": string | null,"performed_by_name": string,"quantity": number,"request_id": string | null,"to_location_id": string | null,"transaction_type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"from_location_id"?: string | null,"id"?: string,"item_id": string,"job_id"?: string | null,"note"?: string,"performed_by"?: string | null,"performed_by_name"?: string,"quantity": number,"to_location_id"?: string | null,"transaction_type": string
+                    "created_at"?: string,"from_location_id"?: string | null,"id"?: string,"item_id": string,"job_id"?: string | null,"note"?: string,"performed_by"?: string | null,"performed_by_name"?: string,"quantity": number,"request_id"?: string | null,"to_location_id"?: string | null,"transaction_type": string
                   }
                   Update: {
-                    "created_at"?: string,"from_location_id"?: string | null,"id"?: string,"item_id"?: string,"job_id"?: string | null,"note"?: string,"performed_by"?: string | null,"performed_by_name"?: string,"quantity"?: number,"to_location_id"?: string | null,"transaction_type"?: string
+                    "created_at"?: string,"from_location_id"?: string | null,"id"?: string,"item_id"?: string,"job_id"?: string | null,"note"?: string,"performed_by"?: string | null,"performed_by_name"?: string,"quantity"?: number,"request_id"?: string | null,"to_location_id"?: string | null,"transaction_type"?: string
                   }
                   Relationships: [
                     {
@@ -1245,14 +1371,14 @@ isOneToOne: false
                   ]
                 },"job_milestones": {
                   Row: {
-                    "created_at": string,"due_date": string | null,"id": string,"job_id": string,"reached_on": string | null,"sort_order": number,"title": string
+                    "created_at": string,"due_date": string | null,"id": string,"job_id": string,"reached_on": string | null,"sort_order": number,"target_end": string | null,"target_start": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"due_date"?: string | null,"id"?: string,"job_id": string,"reached_on"?: string | null,"sort_order"?: number,"title": string
+                    "created_at"?: string,"due_date"?: string | null,"id"?: string,"job_id": string,"reached_on"?: string | null,"sort_order"?: number,"target_end"?: string | null,"target_start"?: string | null,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"due_date"?: string | null,"id"?: string,"job_id"?: string,"reached_on"?: string | null,"sort_order"?: number,"title"?: string
+                    "created_at"?: string,"due_date"?: string | null,"id"?: string,"job_id"?: string,"reached_on"?: string | null,"sort_order"?: number,"target_end"?: string | null,"target_start"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
@@ -1523,14 +1649,14 @@ isOneToOne: false
                   ]
                 },"job_walks": {
                   Row: {
-                    "converted_estimate_id": string | null,"created_at": string,"created_by": string | null,"customer_id": string | null,"customer_name": string,"id": string,"lat": number | null,"lng": number | null,"property_id": string | null,"scope_notes": string,"site_address": string,"site_conditions": string,"site_contact": string,"status": string,"title": string,"updated_at": string,"walk_date": string
+                    "converted_estimate_id": string | null,"created_at": string,"created_by": string | null,"customer_id": string | null,"customer_name": string,"id": string,"lat": number | null,"lng": number | null,"property_id": string | null,"scope_notes": string,"site_address": string,"site_conditions": string,"site_contact": string,"status": string,"title": string,"updated_at": string,"visit_assignee_id": string | null,"visit_ends_at": string | null,"visit_starts_at": string | null,"walk_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "converted_estimate_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"customer_name"?: string,"id"?: string,"lat"?: number | null,"lng"?: number | null,"property_id"?: string | null,"scope_notes"?: string,"site_address"?: string,"site_conditions"?: string,"site_contact"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"walk_date"?: string
+                    "converted_estimate_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"customer_name"?: string,"id"?: string,"lat"?: number | null,"lng"?: number | null,"property_id"?: string | null,"scope_notes"?: string,"site_address"?: string,"site_conditions"?: string,"site_contact"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"visit_assignee_id"?: string | null,"visit_ends_at"?: string | null,"visit_starts_at"?: string | null,"walk_date"?: string
                   }
                   Update: {
-                    "converted_estimate_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"customer_name"?: string,"id"?: string,"lat"?: number | null,"lng"?: number | null,"property_id"?: string | null,"scope_notes"?: string,"site_address"?: string,"site_conditions"?: string,"site_contact"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"walk_date"?: string
+                    "converted_estimate_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_id"?: string | null,"customer_name"?: string,"id"?: string,"lat"?: number | null,"lng"?: number | null,"property_id"?: string | null,"scope_notes"?: string,"site_address"?: string,"site_conditions"?: string,"site_contact"?: string,"status"?: string,"title"?: string,"updated_at"?: string,"visit_assignee_id"?: string | null,"visit_ends_at"?: string | null,"visit_starts_at"?: string | null,"walk_date"?: string
                   }
                   Relationships: [
                     {
@@ -1556,6 +1682,12 @@ isOneToOne: false
       columns: ["property_id"]
 isOneToOne: false
       referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_walks_visit_assignee_id_fkey"
+      columns: ["visit_assignee_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -1713,14 +1845,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "baseline_version_id": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"customer_id": string,"customer_name": string,"details": string,"estimate_id": string | null,"id": string,"job_number": number,"jobber_job_id": string | null,"phase_no": number | null,"pm_id": string | null,"project_estimate_id": string | null,"project_key": string | null,"property_id": string | null,"scope_of_work": string,"setup_hidden": (string)[],"site_address": string,"site_contact": string,"status": Database["public"]['Enums']["job_status"],"title": string,"warranty_months": number,"warranty_start": string | null
+                    "baseline_version_id": string | null,"completed_at": string | null,"completed_by": string | null,"created_at": string,"customer_id": string,"customer_name": string,"details": string,"device_id": string | null,"estimate_id": string | null,"id": string,"job_number": number,"jobber_job_id": string | null,"kind": Database["public"]['Enums']["job_kind"],"phase_no": number | null,"pm_id": string | null,"project_estimate_id": string | null,"project_key": string | null,"property_id": string | null,"scope_of_work": string,"service_billing": string | null,"setup_hidden": (string)[],"site_address": string,"site_contact": string,"status": Database["public"]['Enums']["job_status"],"title": string,"warranty_months": number,"warranty_of_job_id": string | null,"warranty_start": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "baseline_version_id"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"customer_id": string,"customer_name"?: string,"details"?: string,"estimate_id"?: string | null,"id"?: string,"job_number": number,"jobber_job_id"?: string | null,"phase_no"?: number | null,"pm_id"?: string | null,"project_estimate_id"?: string | null,"project_key"?: never,"property_id"?: string | null,"scope_of_work"?: string,"setup_hidden"?: (string)[],"site_address"?: string,"site_contact"?: string,"status"?: Database["public"]['Enums']["job_status"],"title"?: string,"warranty_months"?: number,"warranty_start"?: string | null
+                    "baseline_version_id"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"customer_id": string,"customer_name"?: string,"details"?: string,"device_id"?: string | null,"estimate_id"?: string | null,"id"?: string,"job_number": number,"jobber_job_id"?: string | null,"kind"?: Database["public"]['Enums']["job_kind"],"phase_no"?: number | null,"pm_id"?: string | null,"project_estimate_id"?: string | null,"project_key"?: never,"property_id"?: string | null,"scope_of_work"?: string,"service_billing"?: string | null,"setup_hidden"?: (string)[],"site_address"?: string,"site_contact"?: string,"status"?: Database["public"]['Enums']["job_status"],"title"?: string,"warranty_months"?: number,"warranty_of_job_id"?: string | null,"warranty_start"?: string | null
                   }
                   Update: {
-                    "baseline_version_id"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"customer_id"?: string,"customer_name"?: string,"details"?: string,"estimate_id"?: string | null,"id"?: string,"job_number"?: number,"jobber_job_id"?: string | null,"phase_no"?: number | null,"pm_id"?: string | null,"project_estimate_id"?: string | null,"project_key"?: never,"property_id"?: string | null,"scope_of_work"?: string,"setup_hidden"?: (string)[],"site_address"?: string,"site_contact"?: string,"status"?: Database["public"]['Enums']["job_status"],"title"?: string,"warranty_months"?: number,"warranty_start"?: string | null
+                    "baseline_version_id"?: string | null,"completed_at"?: string | null,"completed_by"?: string | null,"created_at"?: string,"customer_id"?: string,"customer_name"?: string,"details"?: string,"device_id"?: string | null,"estimate_id"?: string | null,"id"?: string,"job_number"?: number,"jobber_job_id"?: string | null,"kind"?: Database["public"]['Enums']["job_kind"],"phase_no"?: number | null,"pm_id"?: string | null,"project_estimate_id"?: string | null,"project_key"?: never,"property_id"?: string | null,"scope_of_work"?: string,"service_billing"?: string | null,"setup_hidden"?: (string)[],"site_address"?: string,"site_contact"?: string,"status"?: Database["public"]['Enums']["job_status"],"title"?: string,"warranty_months"?: number,"warranty_of_job_id"?: string | null,"warranty_start"?: string | null
                   }
                   Relationships: [
                     {
@@ -1741,6 +1873,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "customers"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_device_site"
+      columns: ["device_id","property_id"]
+isOneToOne: false
+      referencedRelation: "devices"
+      referencedColumns: ["id","property_id"]
     },{
       foreignKeyName: "jobs_estimate_id_fkey"
       columns: ["estimate_id"]
@@ -1770,6 +1908,12 @@ isOneToOne: false
       columns: ["property_id"]
 isOneToOne: false
       referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_warranty_of_job_id_fkey"
+      columns: ["warranty_of_job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
       referencedColumns: ["id"]
     }
                   ]
@@ -1847,14 +1991,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string,"actor_name": string,"created_at": string,"detail": string,"guide_id": string | null,"guide_review_id": string | null,"guide_revision_id": string | null,"id": string,"job_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id": string | null,"recipient_id": string | null,"roadblock_id": string | null,"to_leads": boolean
+                    "actor_id": string | null,"actor_name": string,"created_at": string,"detail": string,"guide_id": string | null,"guide_review_id": string | null,"guide_revision_id": string | null,"id": string,"job_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id": string | null,"proposal_email_id": string | null,"proposal_signature_id": string | null,"recipient_id": string | null,"roadblock_id": string | null,"to_leads": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
+                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
                   }
                   Update: {
-                    "actor_id"?: string,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
+                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
                   }
                   Relationships: [
                     {
@@ -1892,6 +2036,18 @@ isOneToOne: false
       columns: ["material_request_id"]
 isOneToOne: false
       referencedRelation: "material_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_proposal_email_id_fkey"
+      columns: ["proposal_email_id"]
+isOneToOne: false
+      referencedRelation: "proposal_emails"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_proposal_signature_id_fkey"
+      columns: ["proposal_signature_id"]
+isOneToOne: false
+      referencedRelation: "proposal_signatures"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notifications_recipient_id_fkey"
@@ -1938,6 +2094,58 @@ isOneToOne: false
       columns: ["customer_id"]
 isOneToOne: false
       referencedRelation: "customers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proposal_emails": {
+                  Row: {
+                    "cc": (string)[],"error": string | null,"estimate_id": string,"id": string,"kind": string,"provider_id": string | null,"sent_at": string,"sent_by": string | null,"subject": string,"to_email": string,"version_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cc"?: (string)[],"error"?: string | null,"estimate_id": string,"id"?: string,"kind": string,"provider_id"?: string | null,"sent_at"?: string,"sent_by"?: string | null,"subject"?: string,"to_email": string,"version_id": string
+                  }
+                  Update: {
+                    "cc"?: (string)[],"error"?: string | null,"estimate_id"?: string,"id"?: string,"kind"?: string,"provider_id"?: string | null,"sent_at"?: string,"sent_by"?: string | null,"subject"?: string,"to_email"?: string,"version_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_emails_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposal_emails_sent_by_fkey"
+      columns: ["sent_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "proposal_emails_version_id_fkey"
+      columns: ["version_id"]
+isOneToOne: false
+      referencedRelation: "estimate_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"proposal_signatures": {
+                  Row: {
+                    "accepted_alternate_ids": (string)[],"id": string,"ip": string,"proposal_id": string,"proposal_number": string,"signature_path": string | null,"signed_at": string,"signed_pdf_path": string,"signer_company": string,"signer_name": string,"signer_title": string,"snapshot_sha256": string,"typed": boolean,"user_agent": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_alternate_ids"?: (string)[],"id"?: string,"ip"?: string,"proposal_id": string,"proposal_number": string,"signature_path"?: string | null,"signed_at"?: string,"signed_pdf_path": string,"signer_company"?: string,"signer_name": string,"signer_title"?: string,"snapshot_sha256": string,"typed"?: boolean,"user_agent"?: string
+                  }
+                  Update: {
+                    "accepted_alternate_ids"?: (string)[],"id"?: string,"ip"?: string,"proposal_id"?: string,"proposal_number"?: string,"signature_path"?: string | null,"signed_at"?: string,"signed_pdf_path"?: string,"signer_company"?: string,"signer_name"?: string,"signer_title"?: string,"snapshot_sha256"?: string,"typed"?: boolean,"user_agent"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "proposal_signatures_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: true
+      referencedRelation: "proposals"
       referencedColumns: ["id"]
     }
                   ]
@@ -2003,6 +2211,90 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "tasks"
       referencedColumns: ["id","job_id"]
+    }
+                  ]
+                },"site_credential_versions": {
+                  Row: {
+                    "changed_at": string,"changed_by": string,"credential_id": string,"id": string,"key_id": string,"notes_ciphertext": string | null,"notes_nonce": string | null,"secret_ciphertext": string,"secret_nonce": string,"username": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_at"?: string,"changed_by": string,"credential_id": string,"id"?: string,"key_id": string,"notes_ciphertext"?: string | null,"notes_nonce"?: string | null,"secret_ciphertext": string,"secret_nonce": string,"username"?: string
+                  }
+                  Update: {
+                    "changed_at"?: string,"changed_by"?: string,"credential_id"?: string,"id"?: string,"key_id"?: string,"notes_ciphertext"?: string | null,"notes_nonce"?: string | null,"secret_ciphertext"?: string,"secret_nonce"?: string,"username"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_credential_versions_changed_by_fkey"
+      columns: ["changed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "site_credential_versions_credential_id_fkey"
+      columns: ["credential_id"]
+isOneToOne: false
+      referencedRelation: "site_credentials"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"site_credentials": {
+                  Row: {
+                    "created_at": string,"created_by": string,"deleted_at": string | null,"device_id": string | null,"id": string,"key_id": string,"kind": string,"name": string,"notes_ciphertext": string | null,"notes_nonce": string | null,"property_id": string,"secret_ciphertext": string,"secret_nonce": string,"updated_at": string,"updated_by": string,"url": string,"username": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"deleted_at"?: string | null,"device_id"?: string | null,"id"?: string,"key_id": string,"kind": string,"name": string,"notes_ciphertext"?: string | null,"notes_nonce"?: string | null,"property_id": string,"secret_ciphertext": string,"secret_nonce": string,"updated_at"?: string,"updated_by": string,"url"?: string,"username"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"deleted_at"?: string | null,"device_id"?: string | null,"id"?: string,"key_id"?: string,"kind"?: string,"name"?: string,"notes_ciphertext"?: string | null,"notes_nonce"?: string | null,"property_id"?: string,"secret_ciphertext"?: string,"secret_nonce"?: string,"updated_at"?: string,"updated_by"?: string,"url"?: string,"username"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_credentials_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "site_credentials_device_id_property_id_fkey"
+      columns: ["device_id","property_id"]
+isOneToOne: false
+      referencedRelation: "devices"
+      referencedColumns: ["id","property_id"]
+    },{
+      foreignKeyName: "site_credentials_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "site_credentials_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"site_file_texts": {
+                  Row: {
+                    "body": string,"extracted_at": string,"file_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string,"extracted_at"?: string,"file_id": string
+                  }
+                  Update: {
+                    "body"?: string,"extracted_at"?: string,"file_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "site_file_texts_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: true
+      referencedRelation: "site_files"
+      referencedColumns: ["id"]
     }
                   ]
                 },"site_files": {
@@ -2355,6 +2647,92 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"vault_note_reviews": {
+                  Row: {
+                    "body_mac": string,"credential_id": string | null,"id": string,"key_id": string | null,"note_id": string,"note_kind": string,"original_ciphertext": string | null,"original_nonce": string | null,"reviewed_at": string,"reviewed_by": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_mac": string,"credential_id"?: string | null,"id"?: string,"key_id"?: string | null,"note_id": string,"note_kind": string,"original_ciphertext"?: string | null,"original_nonce"?: string | null,"reviewed_at"?: string,"reviewed_by": string,"status": string
+                  }
+                  Update: {
+                    "body_mac"?: string,"credential_id"?: string | null,"id"?: string,"key_id"?: string | null,"note_id"?: string,"note_kind"?: string,"original_ciphertext"?: string | null,"original_nonce"?: string | null,"reviewed_at"?: string,"reviewed_by"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vault_note_reviews_credential_id_fkey"
+      columns: ["credential_id"]
+isOneToOne: false
+      referencedRelation: "site_credentials"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vault_note_reviews_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"vault_note_strips": {
+                  Row: {
+                    "created_at": string,"created_by": string,"id": string,"jobber_id": string,"line_mac": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"id"?: string,"jobber_id": string,"line_mac": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"jobber_id"?: string,"line_mac"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vault_note_strips_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vault_note_strips_jobber_id_fkey"
+      columns: ["jobber_id"]
+isOneToOne: false
+      referencedRelation: "jobber_notes"
+      referencedColumns: ["jobber_id"]
+    }
+                  ]
+                },"vault_used_tokens": {
+                  Row: {
+                    "expires_at": string,"jti": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expires_at": string,"jti": string
+                  }
+                  Update: {
+                    "expires_at"?: string,"jti"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"webauthn_credentials": {
+                  Row: {
+                    "counter": number,"created_at": string,"credential_id": string,"device_name": string,"id": string,"last_used_at": string | null,"public_key": string,"transports": (string)[],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "counter"?: number,"created_at"?: string,"credential_id": string,"device_name"?: string,"id"?: string,"last_used_at"?: string | null,"public_key": string,"transports"?: (string)[],"user_id": string
+                  }
+                  Update: {
+                    "counter"?: number,"created_at"?: string,"credential_id"?: string,"device_name"?: string,"id"?: string,"last_used_at"?: string | null,"public_key"?: string,"transports"?: (string)[],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "webauthn_credentials_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -2389,6 +2767,9 @@ isOneToOne: false
                            },
 "approve_change_order":
 { Args: { "p_alternate_ids": (string)[],"p_approved_by": string,"p_baseline": Json,"p_estimate_id": string,"p_materials": Json,"p_method": string,"p_note"?: string,"p_value_cents": number }; Returns: string
+                           },
+"approve_step_photo":
+{ Args: { "p_id": string }; Returns: string
                            },
 "check_out":
 { Args: { "p_accuracy_m"?: number,"p_entry_id": string,"p_lat"?: number,"p_left_at"?: string,"p_lng"?: number }; Returns: {
@@ -2482,6 +2863,9 @@ isOneToOne: false
 "convert_job_walk_to_estimate":
 { Args: { "p_walk_id": string }; Returns: string
                            },
+"copy_estimate":
+{ Args: { "p_customer_id": string,"p_estimate_id": string,"p_property_id": string,"p_title": string }; Returns: string
+                           },
 "create_estimate":
 { Args: { "p_customer_id"?: string,"p_is_template"?: boolean,"p_property_id"?: string,"p_source_estimate_id"?: string,"p_title": string }; Returns: string
                            },
@@ -2493,6 +2877,9 @@ isOneToOne: false
                            },
 "create_project":
 { Args: { "p_customer_id": string,"p_property_id"?: string,"p_title": string }; Returns: string
+                           },
+"create_service_call":
+{ Args: { "p_customer_id": string,"p_details"?: string,"p_device_id"?: string,"p_property_id": string,"p_title": string,"p_warranty"?: boolean,"p_warranty_of_job_id"?: string }; Returns: string
                            },
 "delete_drawing":
 { Args: { "p_id": string }; Returns: undefined
@@ -2532,6 +2919,11 @@ isOneToOne: false
 "job_budget":
 { Args: { "p_job_id"?: string }; Returns: {
               "estimate_number": number,"is_alternate": boolean,"job_id": string,"labour_hours": number,"material_cost_cents": number,"project_title": string,"section_id": string,"section_name": string,"sort_order": number,"version_no": number
+            }[]
+                           },
+"job_flow_counts":
+{ Args: { "p_job_id"?: string }; Returns: {
+              "has_checkin": boolean,"has_visit": boolean,"job_id": string,"unordered_count": number
             }[]
                            },
 "job_hours_used":
@@ -2577,8 +2969,13 @@ isOneToOne: false
 "publish_proposal":
 { Args: { "p_snapshot": Json,"p_token": string,"p_version_id": string }; Returns: undefined
                            },
+"quick_search":
+{ Args: { "q": string }; Returns: {
+              "detail": string,"id": string,"kind": string,"label": string
+            }[]
+                           },
 "record_inventory_transaction":
-{ Args: { "p_bin_location"?: string,"p_from_location_id"?: string,"p_item_id": string,"p_job_id"?: string,"p_min_quantity"?: number,"p_note"?: string,"p_quantity": number,"p_to_location_id"?: string,"p_type": string }; Returns: {
+{ Args: { "p_bin_location"?: string,"p_from_location_id"?: string,"p_item_id": string,"p_job_id"?: string,"p_min_quantity"?: number,"p_note"?: string,"p_quantity": number,"p_request_id"?: string,"p_to_location_id"?: string,"p_type": string }; Returns: {
               "created_at": string,
 "from_location_id": string | null,
 "id": string,
@@ -2588,6 +2985,7 @@ isOneToOne: false
 "performed_by": string | null,
 "performed_by_name": string,
 "quantity": number,
+"request_id": string | null,
 "to_location_id": string | null,
 "transaction_type": string
             }
@@ -2628,9 +3026,17 @@ isOneToOne: false
 "save_house_standards":
 { Args: { "p": Json }; Returns: undefined
                            },
+"save_lines_as_assembly":
+{ Args: { "p_category": string,"p_description": string,"p_name": string,"p_parts": Json,"p_tags": (string)[] }; Returns: string
+                           },
 "search_guides":
 { Args: { "p_query": string }; Returns: {
               "guide_id": string,"rank": number
+            }[]
+                           },
+"search_site":
+{ Args: { "p_customer_id": string,"p_property_id": string,"p_query": string }; Returns: {
+              "id": string,"kind": string,"rank": number,"snippet": string,"storage_path": string,"title": string
             }[]
                            },
 "search_sites":
@@ -2638,8 +3044,14 @@ isOneToOne: false
               "address": string,"customer_name": string,"is_archived": boolean,"matched": string,"property_id": string,"snippet": string
             }[]
                            },
+"service_call_site":
+{ Args: { "p_property_id": string }; Returns: Json
+                           },
 "set_check_rule_param":
 { Args: { "p_id": string,"p_key": string,"p_value": number }; Returns: boolean
+                           },
+"sign_proposal":
+{ Args: { "p_alternate_ids": (string)[],"p_ip": string,"p_signature_path": string,"p_signed_at": string,"p_signed_pdf_path": string,"p_signer_company": string,"p_signer_name": string,"p_signer_title": string,"p_snapshot_sha256": string,"p_token": string,"p_typed": boolean,"p_user_agent": string }; Returns: string
                            },
 "site_other_jobs":
 { Args: { "p_job_id": string }; Returns: {
@@ -2657,10 +3069,32 @@ isOneToOne: false
                            },
 "unread_notification_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"vault_events":
+{ Args: { "p_action"?: string,"p_before_id"?: number,"p_limit"?: number,"p_property"?: string,"p_user"?: string }; Returns: {
+              "about_name": string,"action": string,"at": string,"credential_id": string,"device_name": string,"id": number,"ip": string,"login_name": string,"method": string,"property_id": string,"site": string,"user_agent": string,"user_id": string,"user_name": string
+            }[]
+                           },
+"vault_gate":
+{ Args: { "p_action": string,"p_count_actions": (string)[],"p_credential": string,"p_device_name": string,"p_ip": string,"p_limit": number,"p_method": string,"p_passkey": string,"p_property": string,"p_user": string,"p_user_agent": string }; Returns: boolean
+                           },
+"vault_move_note":
+{ Args: { "p_actor": string,"p_body_mac": string,"p_device_name": string,"p_id": string,"p_ip": string,"p_key_id": string,"p_kind": string,"p_line_macs"?: (string)[],"p_method": string,"p_name": string,"p_new_body": string,"p_note_id": string,"p_note_kind": string,"p_notes": string,"p_notes_nonce": string,"p_old_body": string,"p_original": string,"p_original_key_id": string,"p_original_nonce": string,"p_passkey": string,"p_property": string,"p_secret": string,"p_secret_nonce": string,"p_url": string,"p_user_agent": string,"p_username": string }; Returns: string
+                           },
+"vault_notify_device_added":
+{ Args: { "p_detail": string,"p_user": string }; Returns: number
+                           },
+"vault_revealed_by":
+{ Args: { "p_user": string }; Returns: {
+              "changed_since": boolean,"credential_id": string,"deleted": boolean,"last_revealed": string,"login_name": string,"property_id": string,"site": string
+            }[]
+                           },
+"vault_save_login":
+{ Args: { "p_action"?: string,"p_actor": string,"p_device": string,"p_device_name": string,"p_id": string,"p_ip": string,"p_key_id": string,"p_kind": string,"p_method": string,"p_name": string,"p_notes": string,"p_notes_nonce": string,"p_passkey": string,"p_property": string,"p_secret": string,"p_secret_changed"?: boolean,"p_secret_nonce": string,"p_url": string,"p_user_agent": string,"p_username": string }; Returns: string
                            }
           }
           Enums: {
-            "cable_kind": "cat_copper"|"fiber"|"composite_reader"|"coax"|"speaker"|"other","check_scope": "section"|"estimate","check_severity": "note"|"warning","closeout_check": "as_builts"|"test_aim"|"walkthrough","device_event_kind": "serviced"|"config_changed"|"rma_sent"|"rma_back"|"replaced"|"removed"|"note","device_status": "active"|"replaced"|"removed","device_type": "camera"|"card_reader"|"electric_strike"|"maglock"|"lock_power_supply"|"rex"|"door_contact"|"access_controller"|"fire_alarm_interface"|"wap"|"data_drop"|"cable"|"poe_switch"|"poe_injector"|"camera_power_supply"|"nvr"|"nvr_licence"|"hard_drive"|"patch_panel"|"ups"|"cable_support"|"conduit"|"firestop"|"display"|"mount"|"intrusion_panel"|"keypad"|"motion_pir"|"glass_break"|"siren"|"intercom"|"gate_operator"|"speaker"|"amplifier"|"media_converter"|"enclosure"|"programming_labour"|"other","estimate_status": "draft"|"sent"|"viewed"|"accepted"|"declined"|"expired","field_source": "roadblock"|"note"|"report"|"comment"|"task_photo","guide_category": "cameras"|"access_control"|"cabling"|"intrusion"|"audio_av"|"networking"|"safety"|"company","guide_file_kind": "photo"|"attachment","guide_review_reason": "out_of_date"|"step_wrong"|"missing_step"|"unsafe"|"other","guide_review_status": "open"|"updated"|"no_change","guide_revision_status": "draft"|"submitted"|"sent_back"|"declined"|"published"|"superseded","item_measure": "count"|"length","job_file_kind": "print"|"office"|"photo","job_status": "active"|"complete"|"cancelled","material_request_status": "requested"|"ordered"|"delivered"|"declined","notification_kind": "roadblock_raised"|"roadblock_resolved"|"request_status"|"guide_submitted"|"guide_decided"|"guide_review_requested"|"guide_review_closed","price_display": "lump_sum"|"by_section"|"itemised","roadblock_kind": "problem"|"material","roadblock_status": "open"|"resolved","section_kind": "cameras"|"access_control"|"data_wap"|"intrusion_av_intercom"|"head_end"|"other","site_file_kind": "crew"|"office","task_priority": "low"|"normal"|"high"|"urgent","task_status": "todo"|"scheduled"|"in_progress"|"blocked"|"review"|"done","user_role": "office"|"tech"|"supervisor"
+            "cable_kind": "cat_copper"|"fiber"|"composite_reader"|"coax"|"speaker"|"other","check_scope": "section"|"estimate","check_severity": "note"|"warning","closeout_check": "as_builts"|"test_aim"|"walkthrough","device_event_kind": "serviced"|"config_changed"|"rma_sent"|"rma_back"|"replaced"|"removed"|"note","device_status": "active"|"replaced"|"removed","device_type": "camera"|"card_reader"|"electric_strike"|"maglock"|"lock_power_supply"|"rex"|"door_contact"|"access_controller"|"fire_alarm_interface"|"wap"|"data_drop"|"cable"|"poe_switch"|"poe_injector"|"camera_power_supply"|"nvr"|"nvr_licence"|"hard_drive"|"patch_panel"|"ups"|"cable_support"|"conduit"|"firestop"|"display"|"mount"|"intrusion_panel"|"keypad"|"motion_pir"|"glass_break"|"siren"|"intercom"|"gate_operator"|"speaker"|"amplifier"|"media_converter"|"enclosure"|"programming_labour"|"other","estimate_status": "draft"|"sent"|"viewed"|"accepted"|"declined"|"expired","field_source": "roadblock"|"note"|"report"|"comment"|"task_photo","guide_category": "cameras"|"access_control"|"cabling"|"intrusion"|"audio_av"|"networking"|"safety"|"company","guide_file_kind": "photo"|"attachment","guide_review_reason": "out_of_date"|"step_wrong"|"missing_step"|"unsafe"|"other","guide_review_status": "open"|"updated"|"no_change","guide_revision_status": "draft"|"submitted"|"sent_back"|"declined"|"published"|"superseded","item_measure": "count"|"length","job_file_kind": "print"|"office"|"photo","job_kind": "install"|"service","job_status": "active"|"complete"|"cancelled","material_request_status": "requested"|"ordered"|"delivered"|"declined","notification_kind": "roadblock_raised"|"roadblock_resolved"|"request_status"|"guide_submitted"|"guide_decided"|"guide_review_requested"|"guide_review_closed"|"proposal_signed"|"call_assigned"|"vault_device_added"|"proposal_reminder","price_display": "lump_sum"|"by_section"|"itemised","roadblock_kind": "problem"|"material","roadblock_status": "open"|"resolved","section_kind": "cameras"|"access_control"|"data_wap"|"intrusion_av_intercom"|"head_end"|"other","site_file_kind": "crew"|"office","task_priority": "low"|"normal"|"high"|"urgent","task_status": "todo"|"scheduled"|"in_progress"|"blocked"|"review"|"done","user_role": "office"|"tech"|"supervisor"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2780,7 +3214,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "cable_kind": ["cat_copper", "fiber", "composite_reader", "coax", "speaker", "other"],"check_scope": ["section", "estimate"],"check_severity": ["note", "warning"],"closeout_check": ["as_builts", "test_aim", "walkthrough"],"device_event_kind": ["serviced", "config_changed", "rma_sent", "rma_back", "replaced", "removed", "note"],"device_status": ["active", "replaced", "removed"],"device_type": ["camera", "card_reader", "electric_strike", "maglock", "lock_power_supply", "rex", "door_contact", "access_controller", "fire_alarm_interface", "wap", "data_drop", "cable", "poe_switch", "poe_injector", "camera_power_supply", "nvr", "nvr_licence", "hard_drive", "patch_panel", "ups", "cable_support", "conduit", "firestop", "display", "mount", "intrusion_panel", "keypad", "motion_pir", "glass_break", "siren", "intercom", "gate_operator", "speaker", "amplifier", "media_converter", "enclosure", "programming_labour", "other"],"estimate_status": ["draft", "sent", "viewed", "accepted", "declined", "expired"],"field_source": ["roadblock", "note", "report", "comment", "task_photo"],"guide_category": ["cameras", "access_control", "cabling", "intrusion", "audio_av", "networking", "safety", "company"],"guide_file_kind": ["photo", "attachment"],"guide_review_reason": ["out_of_date", "step_wrong", "missing_step", "unsafe", "other"],"guide_review_status": ["open", "updated", "no_change"],"guide_revision_status": ["draft", "submitted", "sent_back", "declined", "published", "superseded"],"item_measure": ["count", "length"],"job_file_kind": ["print", "office", "photo"],"job_status": ["active", "complete", "cancelled"],"material_request_status": ["requested", "ordered", "delivered", "declined"],"notification_kind": ["roadblock_raised", "roadblock_resolved", "request_status", "guide_submitted", "guide_decided", "guide_review_requested", "guide_review_closed"],"price_display": ["lump_sum", "by_section", "itemised"],"roadblock_kind": ["problem", "material"],"roadblock_status": ["open", "resolved"],"section_kind": ["cameras", "access_control", "data_wap", "intrusion_av_intercom", "head_end", "other"],"site_file_kind": ["crew", "office"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["todo", "scheduled", "in_progress", "blocked", "review", "done"],"user_role": ["office", "tech", "supervisor"]
+            "cable_kind": ["cat_copper", "fiber", "composite_reader", "coax", "speaker", "other"],"check_scope": ["section", "estimate"],"check_severity": ["note", "warning"],"closeout_check": ["as_builts", "test_aim", "walkthrough"],"device_event_kind": ["serviced", "config_changed", "rma_sent", "rma_back", "replaced", "removed", "note"],"device_status": ["active", "replaced", "removed"],"device_type": ["camera", "card_reader", "electric_strike", "maglock", "lock_power_supply", "rex", "door_contact", "access_controller", "fire_alarm_interface", "wap", "data_drop", "cable", "poe_switch", "poe_injector", "camera_power_supply", "nvr", "nvr_licence", "hard_drive", "patch_panel", "ups", "cable_support", "conduit", "firestop", "display", "mount", "intrusion_panel", "keypad", "motion_pir", "glass_break", "siren", "intercom", "gate_operator", "speaker", "amplifier", "media_converter", "enclosure", "programming_labour", "other"],"estimate_status": ["draft", "sent", "viewed", "accepted", "declined", "expired"],"field_source": ["roadblock", "note", "report", "comment", "task_photo"],"guide_category": ["cameras", "access_control", "cabling", "intrusion", "audio_av", "networking", "safety", "company"],"guide_file_kind": ["photo", "attachment"],"guide_review_reason": ["out_of_date", "step_wrong", "missing_step", "unsafe", "other"],"guide_review_status": ["open", "updated", "no_change"],"guide_revision_status": ["draft", "submitted", "sent_back", "declined", "published", "superseded"],"item_measure": ["count", "length"],"job_file_kind": ["print", "office", "photo"],"job_kind": ["install", "service"],"job_status": ["active", "complete", "cancelled"],"material_request_status": ["requested", "ordered", "delivered", "declined"],"notification_kind": ["roadblock_raised", "roadblock_resolved", "request_status", "guide_submitted", "guide_decided", "guide_review_requested", "guide_review_closed", "proposal_signed", "call_assigned", "vault_device_added", "proposal_reminder"],"price_display": ["lump_sum", "by_section", "itemised"],"roadblock_kind": ["problem", "material"],"roadblock_status": ["open", "resolved"],"section_kind": ["cameras", "access_control", "data_wap", "intrusion_av_intercom", "head_end", "other"],"site_file_kind": ["crew", "office"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["todo", "scheduled", "in_progress", "blocked", "review", "done"],"user_role": ["office", "tech", "supervisor"]
           }
         }
 } as const

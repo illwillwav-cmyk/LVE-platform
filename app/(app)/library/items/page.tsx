@@ -19,7 +19,7 @@ import { folderTree, inFolder, normalizePath, renameFolder } from '@/lib/folders
 import { CABLE_KINDS, DEVICE_TYPES, guessCableKind, guessDeviceType } from '@/lib/device-types'
 import { itemsToCsv, parseItemsCsv, type ItemUpsert } from '@/lib/items-csv'
 import { loadItemColumns, saveItemColumns } from '@/lib/item-columns'
-import { companySettingsQuery, itemsQuery, labourClassesQuery, type ItemRow } from '@/lib/library'
+import { companySettingsQuery, invalidateCatalogue, itemsQuery, labourClassesQuery, type ItemRow } from '@/lib/library'
 import { labourHint, parseLabourHours } from '@/lib/money'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import { fetchAll, PartlySavedError, updateInChunks } from '@/lib/paging'
@@ -132,6 +132,8 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       }
       // A bulk edit can cover hundreds of rows: sent in chunks, so the URL stays short enough.
       await updateInChunks(ids, (chunk) => table.update(patch).in('id', chunk).select('id'))
+      // Assemblies embed their items: reload them so an estimate adds the new values.
+      queryClient.invalidateQueries({ queryKey: ['assemblies'] })
       // A new cost or vendor moves a vendor price too (database triggers), and with it the price age.
       if ('unit_cost_cents' in patch || 'supplier_id' in patch) queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
     },
@@ -150,7 +152,7 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
     onError: (error, ...rest) => {
       options.onError?.(error, ...rest)
       // Part of a bulk edit was saved: show what the database now holds.
-      if (error instanceof PartlySavedError && error.saved) queryClient.invalidateQueries({ queryKey: ['items'] })
+      if (error instanceof PartlySavedError && error.saved) invalidateCatalogue(queryClient)
       // The picked vendor may have been deleted meanwhile: reload the list so it is not offered again.
       if ('supplier_id' in rest[0].patch) queryClient.invalidateQueries({ queryKey: ['suppliers'] })
     },
@@ -347,7 +349,7 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       toast.success('Import complete')
     },
     onError: () => toast.error('Import failed, nothing was changed'),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['items'] }),
+    onSettled: () => invalidateCatalogue(queryClient),
   })
 
   const [selected, setSelected] = useState<string[]>([])
@@ -394,7 +396,7 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
     onSuccess: (_, ids) => { toast.success(`${ids.length} price${ids.length === 1 ? '' : 's'} marked confirmed`) },
     onError: () => toast.error('Could not mark the prices confirmed'),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['items'] })
+      invalidateCatalogue(queryClient)
       queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
     },
   })

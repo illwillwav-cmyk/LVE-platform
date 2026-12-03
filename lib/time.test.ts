@@ -6,7 +6,7 @@ import { addEntry, CHECK_IN_REFUSED, checkIn, checkOut, checkOutTap, CLOCK_WRONG
   TIME_OVERLAP, type TimeChange, type TimeEntry } from './time'
 
 // Local time, so the tests pass in any time zone.
-const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m)
+const at = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 10, d, h + 7, m))   // Arizona time (UTC-7), on any machine
 const span = (start: Date, end: Date | null) => ({ started_at: start.toISOString(), ended_at: end?.toISOString() ?? null })
 
 // A hand-rolled fake that behaves like the database where lib/time cares: the primary key refuses a second row with

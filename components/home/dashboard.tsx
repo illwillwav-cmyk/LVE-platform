@@ -9,6 +9,7 @@ import { memo, useState } from 'react'
 import { toast } from 'sonner'
 import { HoursWidget } from '@/components/home/widgets/hours'
 import { LaborWidget } from '@/components/home/widgets/labor'
+import { MarginsWidget } from '@/components/home/widgets/margins'
 import { MoneyWidget } from '@/components/home/widgets/money'
 import { OnSiteWidget } from '@/components/home/widgets/onsite'
 import { CONTROL, PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
@@ -28,6 +29,7 @@ import { useIsPhone } from '@/lib/use-is-phone'
 const BODY: Record<WidgetId, React.ComponentType> = {
   todo: memo(TodoWidget), onsite: memo(OnSiteWidget), week: memo(WeekWidget), labor: memo(LaborWidget),
   schedule: memo(ScheduleWidget), hours: memo(HoursWidget), money: memo(MoneyWidget),
+  margins: memo(MarginsWidget),
 }
 // One column on a phone; two from 768 px; four from 1280 px, where Small, Medium, Large and Full width all differ.
 const SPAN: Record<WidgetSize, string> = { s: '', m: 'md:col-span-2', l: 'md:col-span-2 xl:col-span-3', f: 'md:col-span-2 xl:col-span-4' }

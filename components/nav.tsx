@@ -12,6 +12,7 @@ import {
   Clock,
   FileText,
   Home,
+  Inbox,
   Layers,
   LogOut,
   MapPin,
@@ -23,18 +24,22 @@ import {
   TrendingUp,
   ShoppingCart,
   Users,
+  KeyRound,
+  Wrench,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { NotificationBell } from '@/components/notification-bell'
+import { QuickSearch, SearchButton } from '@/components/quick-search'
 import { SaveStatus } from '@/components/save-status'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { fetchFromTheFieldCount, fromTheFieldCountKey } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
+import { lockVault } from '@/lib/vault'
 
 type NavItem = {
   href: string
@@ -62,6 +67,7 @@ const navGroups: NavGroup[] = [
     id: 'sell',
     label: 'Sell',
     items: [
+      { href: '/requests', label: 'Requests', matchPrefixes: ['/requests'], icon: Inbox },
       { href: '/estimates', label: 'Estimates', matchPrefixes: ['/estimates'], icon: FileText },
       { href: '/walks', label: 'Job walks', matchPrefixes: ['/walks'], icon: Camera },
       { href: '/customers', label: 'Customers', matchPrefixes: ['/customers'], icon: Users },
@@ -74,8 +80,9 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/jobs', label: 'Jobs', matchPrefixes: ['/jobs'], icon: Briefcase },
       { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays },
+      { href: '/service', label: 'Service', matchPrefixes: ['/service'], icon: Wrench },
       { href: '/tasks?assignee=me', label: 'Tasks', matchPrefixes: ['/tasks'], icon: CheckSquare },
-      { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks', '/requests'], icon: AlertTriangle, badgeKey: 'field' },
+      { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks'], icon: AlertTriangle, badgeKey: 'field' },
       { href: '/time', label: 'Time', matchPrefixes: ['/time'], icon: Clock },
       { href: '/costs', label: 'Job costs', matchPrefixes: ['/costs'], icon: TrendingUp },
     ],
@@ -100,6 +107,7 @@ const navGroups: NavGroup[] = [
   {
     id: 'bottom',
     items: [
+      { href: '/vault', label: 'Vault', matchPrefixes: ['/vault'], icon: KeyRound },
       { href: '/settings', label: 'Settings', matchPrefixes: ['/settings'], icon: Settings },
     ],
   },
@@ -142,6 +150,8 @@ export function Nav() {
   const pathname = usePathname()
   const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const openSearch = () => setSearchOpen(true)
   const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false)
 
   const fieldCount = useQuery({
@@ -178,6 +188,7 @@ export function Nav() {
   async function signOut() {
     setDrawerOpen(false)
     clearOfflineCache()
+    await lockVault()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()
@@ -206,7 +217,7 @@ export function Nav() {
                   title={opts.compact ? item.label : undefined}
                   aria-current={active ? 'page' : undefined}
                   onClick={opts.onNavigate}
-                  className={`relative flex min-h-11 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors lg:min-h-9 ${
+                  className={`relative flex min-h-11 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors lg:min-h-8 ${
                     opts.compact ? 'justify-center px-0' : ''
                   } ${
                     active
@@ -238,6 +249,7 @@ export function Nav() {
 
   return (
     <>
+      <QuickSearch open={searchOpen} onOpenChange={setSearchOpen} />
       {/* Below 1024 px: slim top bar with Logo (Home), SaveStatus, Bell, and Menu */}
       <header className="sticky top-0 z-30 border-b-2 border-b-primary bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden">
         <nav aria-label="Main navigation" className="flex h-14 items-center gap-2 px-3 sm:px-4">
@@ -247,6 +259,7 @@ export function Nav() {
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <SaveStatus />
+            <SearchButton onOpen={openSearch} />
             <NotificationBell area="office" />
             <Button
               variant="outline"
@@ -257,7 +270,8 @@ export function Nav() {
               onClick={() => setDrawerOpen(true)}
             >
               <Menu className="size-4" aria-hidden />
-              <span>Menu</span>
+              {/* the word goes below 400 px so the search button fits beside the bell */}
+              <span className="hidden min-[400px]:inline">Menu</span>
             </Button>
           </div>
         </nav>
@@ -277,6 +291,7 @@ export function Nav() {
                 <img src="/logo.png" alt="LVE" className="h-auto max-h-7 w-auto max-w-[130px]" />
               </Link>
             )}
+            {!collapsed && <SearchButton onOpen={openSearch} />}
             {!collapsed && <NotificationBell area="office" />}
             <Button
               variant="ghost"
@@ -290,7 +305,8 @@ export function Nav() {
           </div>
 
           {collapsed && (
-            <div className="flex justify-center border-b py-1.5">
+            <div className="flex flex-col items-center border-b py-1.5">
+              <SearchButton onOpen={openSearch} />
               <NotificationBell area="office" />
             </div>
           )}

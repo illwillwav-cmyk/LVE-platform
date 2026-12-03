@@ -16,7 +16,7 @@ const wording = { scope: 'Scope text', inclusions: 'Included text', exclusions: 
 const parts = { i1: { manufacturer: 'Axis', part_number: 'P3265' } }
 const build = (priceDisplay: PriceDisplay, options: Partial<ProposalShow> = {}) => {
   const { sections, settings } = toPricingInput(d)
-  return buildProposalSnapshot(d, priceEstimate(sections, settings), { priceDisplay, options, ...wording }, company, '2026-11-13', parts)
+  return buildProposalSnapshot(d, priceEstimate(sections, settings), { priceDisplay, options: { tax: true, ...options }, ...wording }, company, '2026-11-13', parts)
 }
 // every way a figure can be switched on, alone and all together
 const every: Partial<ProposalShow>[] = [
@@ -56,7 +56,7 @@ describe('proposal snapshot', () => {
       if (!options.labourHours) expect(json).not.toMatch(/hours/i)
       // costs, the labour cost rate and the margin of the worked example
       for (const secret of [227400, 18950, 308400, 393355, 4500, 2606]) expect(json).not.toContain(String(secret))
-      expect(s.show).toEqual(resolveShow(level, options))
+      expect(s.show).toEqual(resolveShow(level, { tax: true, ...options }))
     }
   })
   // One test per switch: on puts the figure in the stored JSON, off leaves it out entirely.
@@ -148,12 +148,12 @@ describe('proposal snapshot', () => {
   it('tax line: off stores no tax at all, and the total is the pre-tax one the shown prices add up to', () => {
     const s = build('by_section', { tax: false, split: true })
     expect([s.subtotalCents, s.taxCents, s.totalCents]).toEqual([null, null, 593188])
-    expect(totalLabel(s.show!)).toBe('Total (before tax)')
+    expect(totalLabel(s)).toBe('Total')
     expect(s.materialCents! + s.labourCents!).toBe(s.totalCents)
     expect(s.sections.reduce((a, x) => a + x.priceCents!, 0)).toBe(s.totalCents)
     // neither the tax nor the taxed total can be read or worked out from what is stored
     expect(JSON.stringify(s)).not.toMatch(/29949|623137/)
-    expect([totalLabel(build('lump_sum').show!), build('lump_sum').totalCents]).toEqual(['Total', 623137])
+    expect([totalLabel(build('lump_sum')), build('lump_sum').totalCents]).toEqual(['Total', 623137])
   })
   it('inclusions, exclusions and terms: off stores no text', () => {
     expect(build('lump_sum', { inclusions: false, exclusions: false, terms: false })).toMatchObject({ scope: 'Scope text', inclusions: '', exclusions: '', terms: '' })
@@ -164,8 +164,11 @@ describe('proposal snapshot', () => {
     expect(build('lump_sum').show!.signature).toBe(false)
     expect(build('lump_sum', { signature: true }).show!.signature).toBe(true)
   })
-  it('ignores saved switches it does not know or of the wrong type', () =>
-    expect(resolveShow('by_section', { tax: 'no', alternates: 'everything', cost: true, lines: null })).toEqual(showFor('by_section')))
+  it('ignores saved switches it does not know or of the wrong type', () => {
+    expect(resolveShow('by_section', {}).tax).toBe(false) // tax line off unless switched on (owner, Dec 1)
+    expect(resolveShow('by_section', { tax: true }).tax).toBe(true)
+    expect(resolveShow('by_section', { tax: 'no', alternates: 'everything', cost: true, lines: null })).toEqual({ ...showFor('by_section'), tax: false })
+  })
   it('reads a snapshot sent before the switches as its old display level', () => {
     const { show: _show, ...old } = build('by_section'); void _show
     expect(showOf(old)).toEqual(showFor('by_section'))
@@ -191,6 +194,17 @@ describe('proposal snapshot', () => {
   it('numbers the proposal with estimate and version', () => expect(build('lump_sum').number).toBe('E-1001 v1'))
   it('carries the wording, customer and date', () =>
     expect(build('lump_sum')).toMatchObject({ ...wording, company, customer: { name: 'C', companyName: '' }, date: '2026-11-13' }))
+  it('names the site when it has a name of its own', () => {
+    const at = (name: string) => {
+      const site = { name, street1: '1 Main St', street2: '', city: 'Phoenix', province: 'AZ', postal_code: '85001' } as EstimateData['estimate']['property']
+      const withSite: EstimateData = { ...d, estimate: { ...d.estimate, property: site } }
+      const { sections, settings } = toPricingInput(withSite)
+      return buildProposalSnapshot(withSite, priceEstimate(sections, settings), { priceDisplay: 'lump_sum', ...wording }, company, '2026-11-13').customer
+    }
+    expect(at('Shamrock HQ')).toEqual({ name: 'C', companyName: '', siteName: 'Shamrock HQ', siteAddress: '1 Main St, Phoenix, AZ, 85001' })
+    expect(at(' 1 main st ').siteName).toBe('')   // just the street
+    expect(at('').siteName).toBe('')
+  })
 })
 
 // A project "Campus" (E-1005, no lines) with two phases built from `example`.
@@ -205,7 +219,7 @@ const price = (x: EstimateData) => { const { sections, settings } = toPricingInp
 const t1 = price(ph1)
 const t2 = price(ph2)
 const both = [{ data: ph1, totals: t1 }, { data: ph2, totals: t2 }]
-const words = (priceDisplay: PriceDisplay) => ({ priceDisplay, ...wording })
+const words = (priceDisplay: PriceDisplay) => ({ priceDisplay, options: { tax: true }, ...wording })
 
 describe('project proposal snapshot', () => {
   it('groups a project proposal by phase, in phase order, and totals it', () => {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  hoursByTech, hoursWithin, laborBidVsActual, laborFigure, moneySummary, teamWeek, weekStartOf,
+  hoursByTech, hoursWithin, laborBidVsActual, laborFigure, margins, moneySummary, teamWeek, weekStartOf,
   type DashEntry, type DashJob, type DashProfile, type DashVisit,
 } from '@/lib/dashboard'
 import type { HomeEstimateRow } from '@/lib/home'
 import { jobCost, type JobBaselineRow } from '@/lib/job-costing'
+import { sumMoney, type Money } from '@/lib/pricing'
 
 const NOW = new Date('2026-12-02T17:00:00Z') // Wed Dec 2, 2026 10:00 AM Arizona; the week starts Mon Nov 30
 const WEEK = '2026-11-30'
@@ -158,5 +159,46 @@ describe('moneySummary', () => {
       est({ id: 'p2', parent_estimate_id: 'p', status: 'sent', value_cents: 300000 }),
     ]
     expect(moneySummary(estimates, [], new Map(), [], new Map(), NOW)).toMatchObject({ openEstimatesCents: 300000, wonThisMonthCents: 400000 })
+  })
+})
+
+describe('margins', () => {
+  const est = (over: Partial<HomeEstimateRow>): HomeEstimateRow => ({
+    id: 'e', estimate_number: 1, title: '', status: 'sent', is_template: false, parent_estimate_id: null, current_version_id: 'v',
+    bid_due_date: null, value_cents: 0, accepted_at: null, created_at: '2026-11-01T00:00:00Z', ...over,
+  })
+  // A priced estimate: sell, cost (material + labor) and overhead; sumMoney fills the margins as pricing.ts does.
+  const money = (sellCents: number, costCents: number, overheadCents: number): Money =>
+    sumMoney([{ ...sumMoney([]), materialCostCents: costCents, costCents, overheadCents, materialSellCents: sellCents, sellCents }])
+
+  it('weighs each group by sell, gross before overhead and net after it', () => {
+    const estimates = [
+      est({ id: 'a', status: 'sent' }), est({ id: 'b', status: 'viewed' }), est({ id: 'd', status: 'draft' }),
+      est({ id: 'w', status: 'accepted', accepted_at: '2026-12-01T17:00:00Z' }),
+      est({ id: 'old', status: 'accepted', accepted_at: '2026-11-20T17:00:00Z' }), // last month: left out
+      est({ id: 'none', status: 'sent', current_version_id: null }), // no version, nothing priced
+    ]
+    const priced = new Map([
+      ['a', money(100000, 50000, 5000)], // 50% / 45%
+      ['b', money(10000, 9000, 900)], // 10% / 1%
+      ['d', money(1, 1000, 0)],
+      ['w', money(200000, 150000, 15000)],
+      ['old', money(1, 1000, 0)],
+    ])
+    // j9 finished 10 days ago: value 120,000, cost 45,000, overhead 4,500 (10%); 10 h used × $40 + 5,000 material = 45,000
+    const j9 = jobCost([base({ job_id: 'j9', overhead_cents: 4500 })], [{ job_id: 'j9', section_id: 's1', hours: 10 }],
+      { job_id: 'j9', material_cost_cents: 5000, uncosted_lines: 0 }, 'j9')
+    const out = margins(estimates, priced, [job('j9', 1009, 'complete')], new Map([['j9', j9]]),
+      new Map([['j9', '2026-11-22T17:00:00Z']]), NOW, 2000)
+    // Σ(sell − cost) ÷ Σ sell = 51,000 ÷ 110,000, not the average (30%) of 50% and 10%
+    expect(out.open).toEqual({ grossBp: 4636, netBp: 4100 }) // net: (110,000 − 59,000 − 5,900) ÷ 110,000
+    expect(out.won).toEqual({ grossBp: 2500, netBp: 1750 })
+    expect(out.finished).toEqual({ grossBp: 6250, netBp: 5875 }) // (120,000 − 45,000 − 4,500) ÷ 120,000
+    expect(out.floorBp).toBe(2000)
+  })
+
+  it('shows nothing for an empty group', () => {
+    const out = margins([], new Map(), [], new Map(), new Map(), NOW, 2000)
+    expect(out).toEqual({ open: { grossBp: null, netBp: null }, won: { grossBp: null, netBp: null }, finished: { grossBp: null, netBp: null }, floorBp: 2000 })
   })
 })

@@ -57,12 +57,11 @@ export const purchasingQueueKey = ['purchasing-queue'] as const
 export async function fetchJobPurchaseOrders(db: SupabaseClient<Database>, jobId: string): Promise<PoWithItems[]> {
   const [posRes, itemsRes] = await Promise.all([
     db.from('job_purchase_orders').select('*').eq('job_id', jobId).order('vendor_name').order('created_at'),
-    db.from('job_purchase_order_items').select('*').eq('job_id', jobId).order('sort_order').order('id'),
+    fetchAll((from, to) => db.from('job_purchase_order_items').select('*').eq('job_id', jobId).order('sort_order').order('id').range(from, to)),
   ])
   if (posRes.error) throw posRes.error
-  if (itemsRes.error) throw itemsRes.error
   const byPo = new Map<string, PoItemRow[]>()
-  for (const item of itemsRes.data) {
+  for (const item of itemsRes) {
     const list = byPo.get(item.po_id)
     if (list) list.push(item)
     else byPo.set(item.po_id, [item])

@@ -16,7 +16,7 @@ export function CloseoutChecklist({ data, onAction, canAct = () => true, mine = 
           {r.done
             ? <Check className="size-5 shrink-0 text-green-700" aria-hidden />
             : <Circle className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 basis-40 flex-col">
             <span className="font-medium break-words">
               {r.label}
               <span className="sr-only">{r.done ? ': Done' : ': Open'}</span>

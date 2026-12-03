@@ -9,6 +9,7 @@ import { SaveStatus } from '@/components/save-status'
 import { Button } from '@/components/ui/button'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { lockVault } from '@/lib/vault'
 
 export const TECH_TABS = [
   { href: '/my', label: 'Today', icon: ClipboardCheck, exact: true },
@@ -30,6 +31,7 @@ export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
 
   async function signOut() {
     clearOfflineCache()
+    await lockVault()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

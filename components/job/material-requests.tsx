@@ -11,6 +11,7 @@ import { LoadError } from '@/components/load-error'
 import { requestBadge, shortDay } from '@/components/tech/my-requests'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PHOENIX } from '@/lib/az-clock'
 import type { JobFile } from '@/lib/job-files'
 import { jobLabel } from '@/lib/job-common'
 import { fetchJobRequests, jobRequestsKey, noteForStatus, REQUEST_STATUSES, requestsKey, requestStatusLabel, setRequestStatus,
@@ -56,7 +57,7 @@ export function useRequests<R extends MaterialRequest>(queryKey: QueryKey, query
   return { load, rows, onStatus }
 }
 
-const stamp = (at: string) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+const stamp = (at: string) => new Date(at).toLocaleString('en-GB', { timeZone: PHOENIX, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
 
 // The office's status select with its note (a decline asks why), or, readOnly, the status and its note as the tech reads them.
 export function RequestStatusControl({ r, onStatus, readOnly }: { r: MaterialRequest; onStatus: OnStatus; readOnly?: boolean }) {

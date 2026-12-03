@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 
 export type WidgetSize = 's' | 'm' | 'l' | 'f'
-export type WidgetId = 'todo' | 'onsite' | 'week' | 'labor' | 'schedule' | 'hours' | 'money'
+export type WidgetId = 'todo' | 'onsite' | 'week' | 'labor' | 'schedule' | 'hours' | 'money' | 'margins'
 export interface Widget { id: WidgetId; size: WidgetSize }
 
 export const SIZE_LABELS: Record<WidgetSize, string> = { s: 'Small', m: 'Medium', l: 'Large', f: 'Full width' }
@@ -17,12 +17,13 @@ export const WIDGETS: Record<WidgetId, { title: string; sizes: WidgetSize[]; siz
   labor: { title: 'Labor: bid vs actual', sizes: ALL, size: 'l' },
   hours: { title: 'Hours by tech', sizes: ALL, size: 'm' },
   money: { title: 'Money summary', sizes: ALL, size: 'm' },
+  margins: { title: 'Margins', sizes: ALL, size: 'm' },
   week: { title: 'This week', sizes: ALL, size: 'm' },
 }
 
 export const DEFAULT_LAYOUT: Widget[] = [
   { id: 'todo', size: 'l' }, { id: 'onsite', size: 's' }, { id: 'schedule', size: 'f' }, { id: 'labor', size: 'l' },
-  { id: 'hours', size: 'm' }, { id: 'money', size: 'm' }, { id: 'week', size: 'm' },
+  { id: 'hours', size: 'm' }, { id: 'money', size: 'm' }, { id: 'margins', size: 'm' }, { id: 'week', size: 'm' },
 ]
 
 const isId = (id: string): id is WidgetId => Object.hasOwn(WIDGETS, id)

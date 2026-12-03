@@ -2,6 +2,7 @@
 
 // Crew-safe: record or edit one device. No money anywhere; imports device rules, site uploads and UI only.
 import { useMutation } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useId, useRef, useState } from 'react'
 import { PhotoInput, tooBig } from '@/components/tech/photo-input'
 import { ScanButton } from '@/components/tech/scan-button'
@@ -283,6 +284,11 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
                   aria-describedby={`${uid}loginhint`} autoComplete="off" />
                 <p id={`${uid}loginhint`} className="text-muted-foreground">Never type a password here</p>
               </div>
+              {device && (
+                <Link href={`/my/jobs/${job.id}?view=site&device=${device.id}`} className="inline-flex h-11 items-center self-start underline">
+                  Login for this device
+                </Link>
+              )}
             </div>
           </details>
         </fieldset>

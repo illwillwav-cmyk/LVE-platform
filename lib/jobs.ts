@@ -21,9 +21,10 @@ export const jobsQuery = {
   queryFn: async (): Promise<JobListRow[]> => {
     const db = createClient()
     const rows = await fetchAll((from, to) =>
-      db.from('jobs').select('*, pm:profiles!jobs_pm_id_fkey(full_name), tasks(status)')
+      // The database counts each job's open tasks; reading every task row only to count them was the slow part.
+      db.from('jobs').select('*, pm:profiles!jobs_pm_id_fkey(full_name), open_tasks:tasks(count)').neq('tasks.status', 'done')
         .order('created_at', { ascending: false }).order('id').range(from, to))
-    return rows.map(({ tasks, ...job }) => ({ ...job, openTasks: tasks.filter((t) => t.status !== 'done').length }))
+    return rows.map(({ open_tasks, ...job }) => ({ ...job, openTasks: open_tasks[0]?.count ?? 0 }))
   },
 }
 
@@ -89,7 +90,7 @@ export async function fetchFieldJob(db: SupabaseClient<Database>, id: string): P
 }
 
 export type JobEdit = { type: 'job.update'; patch: Partial<Pick<JobRow,
-  'title' | 'status' | 'customer_name' | 'site_address' | 'site_contact' | 'details' | 'scope_of_work' | 'pm_id' | 'property_id' | 'setup_hidden'>> }
+  'title' | 'status' | 'customer_name' | 'site_address' | 'site_contact' | 'details' | 'scope_of_work' | 'pm_id' | 'property_id' | 'setup_hidden' | 'service_billing'>> }
 
 export function applyJobEdit(d: JobData, e: JobEdit): JobData {
   return { ...d, job: { ...d.job, ...e.patch } }
@@ -109,5 +110,6 @@ export function baselineMoney(row: JobData['baseline'][number]): Money {
     materialCostCents: row.material_cost_cents, labourCostCents: row.labour_cost_cents, labourHours: row.labour_hours,
     overheadCents: row.overhead_cents, materialSellCents: row.material_sell_cents, labourSellCents: row.labour_sell_cents,
     costCents, sellCents: row.sell_cents, marginBp: marginBp(row.sell_cents, costCents + row.overhead_cents),
+    grossMarginBp: marginBp(row.sell_cents, costCents),
   }
 }

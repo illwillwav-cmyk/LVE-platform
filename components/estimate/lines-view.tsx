@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { AddRequest } from '@/components/estimate/add-line-box'
 import { ChecksPanel } from '@/components/estimate/checks-panel'
 import { blurOnEnter } from '@/components/estimate/estimate-header'
+import { SaveAssemblyDialog } from '@/components/estimate/save-assembly-dialog'
 import { SectionGrid } from '@/components/estimate/section-grid'
 import { SettingsPanel } from '@/components/estimate/settings-panel'
 import type { useCheckActions, useChecks } from '@/components/estimate/use-checks'
@@ -21,7 +22,7 @@ import type { EstimateTotals, Money } from '@/lib/pricing'
 function Figures({ m, className }: { m: Money; className?: string }) {
   return (
     <span className={className}>
-      Cost {formatCents(m.costCents)} · {formatHours(m.labourHours)} h · Sell {formatCents(m.sellCents)} · Margin {formatBp(m.marginBp)}
+      Cost {formatCents(m.costCents)} · {formatHours(m.labourHours)} h · Sell {formatCents(m.sellCents)} · Gross margin {formatBp(m.grossMarginBp)} · Net margin {formatBp(m.marginBp)}
     </span>
   )
 }
@@ -50,6 +51,11 @@ export function LinesView(props: {
   const [extraHours, setExtraHours] = useState('2')
   const [extraLabel, setExtraLabel] = useState('Additional Labor')
   const [extraClassId, setExtraClassId] = useState('')
+  // Ticked lines per section (the grids' row checkboxes); a deleted line drops out by id.
+  const [ticked, setTicked] = useState<Record<string, string[]>>({})
+  const [savingAssembly, setSavingAssembly] = useState(false)
+  const tickedIds = new Set(Object.values(ticked).flat())
+  const tickedLines = data.lines.filter((l) => tickedIds.has(l.id))
   const { estimate: est, version } = data
   const sections = [...data.sections].sort((a, b) => a.sort_order - b.sort_order)
   const assemblyLines = new Set(data.components.map((c) => c.line_id))
@@ -104,6 +110,16 @@ export function LinesView(props: {
               ))}
             </ul>
           </aside>
+        )}
+        {tickedLines.length > 0 && (
+          <div role="region" aria-label="Ticked lines" className="sticky top-12 z-10 flex flex-wrap items-center gap-3 rounded-md border bg-background p-2 text-sm shadow-sm">
+            <span>{tickedLines.length} line{tickedLines.length === 1 ? '' : 's'} ticked</span>
+            <Button size="sm" className="max-md:min-h-11!" onClick={() => setSavingAssembly(true)}>Save as assembly</Button>
+          </div>
+        )}
+        {savingAssembly && (
+          <SaveAssemblyDialog open lines={tickedLines} components={data.components} items={library.items} assemblies={library.assemblies}
+            onClose={() => setSavingAssembly(false)} onSaved={() => setSavingAssembly(false)} />
         )}
         {/* Wait for the classes: AG Grid does not redraw cells when a column's refData changes. */}
         {classes && sections.map((s) => {
@@ -173,6 +189,7 @@ export function LinesView(props: {
               </div>
               <SectionGrid sectionId={s.id} data={data} totals={st.lines} classes={classes} library={library} readOnly={readOnly} edit={edit}
                 onOpenTakeoff={onOpenTakeoff} checks={checks} focus={gridFocus}
+                onTick={(ids) => setTicked((t) => ({ ...t, [s.id]: ids }))}
                 addRequest={addRequest?.sectionId === s.id ? addRequest : null} />
             </section>
           )

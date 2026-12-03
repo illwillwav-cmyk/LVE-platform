@@ -249,8 +249,8 @@ describe('sendProposal', () => {
     expect(await sendProposal('e1')).toEqual({ ok: false, message: expect.any(String) })
   })
   describe('the proposal date', () => {
-    // Server clock: 2am on the 14th. The office, a few time zones behind, is still on the 13th.
-    beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 10, 14, 2), toFake: ['Date'] }))
+    // 2 am on the 14th in Arizona (the server's own clock is UTC). A sender's date a day behind is still trusted.
+    beforeEach(() => vi.useFakeTimers({ now: new Date('2026-11-14T02:00:00-07:00'), toFake: ['Date'] }))
     afterEach(() => vi.useRealTimers())
     const sentDate = () => (rpc.mock.calls[0][1] as { p_snapshot: { date: string } }).p_snapshot.date
 
@@ -258,12 +258,17 @@ describe('sendProposal', () => {
       await sendProposal('e1', { confirmWarnings: true, today: '2026-11-13' })
       expect(sentDate()).toBe('2026-11-13')
     })
-    it('falls back to the server date when the sent date is not YYYY-MM-DD', async () => {
+    it('falls back to the Arizona date when the sent date is not YYYY-MM-DD', async () => {
       await sendProposal('e1', { confirmWarnings: true, today: '13/11/2026' })
       expect(sentDate()).toBe('2026-11-14')
     })
-    it('falls back to the server date when the sent date is more than a day off', async () => {
+    it('falls back to the Arizona date when the sent date is more than a day off', async () => {
       await sendProposal('e1', { confirmWarnings: true, today: '2026-01-01' })
+      expect(sentDate()).toBe('2026-11-14')
+    })
+    it('at 11:30 pm in Arizona the fallback is still that day, though UTC is on the next', async () => {
+      vi.setSystemTime(new Date('2026-11-15T06:30:00Z'))
+      await sendProposal('e1', { confirmWarnings: true, today: 'bad' })
       expect(sentDate()).toBe('2026-11-14')
     })
   })

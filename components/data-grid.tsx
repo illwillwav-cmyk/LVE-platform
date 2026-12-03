@@ -4,6 +4,7 @@ import {
   AllCommunityModule,
   ModuleRegistry,
   themeQuartz,
+  type CellEditingStartedEvent,
   type CellEditRequestEvent,
   type ColDef,
   type SelectionChangedEvent,
@@ -104,6 +105,7 @@ export function DataGrid<T extends { id: string }>(props: {
   readOnly?: boolean
   onSelectionChange?: (ids: string[]) => void // passing it turns on row checkboxes
   grid?: React.Ref<AgGridReact<T>> // for screens that move focus themselves
+  onEditingChange?: (rowId: string | null) => void // a cell editor opened on a row, or closed
 }) {
   const { rows, columns, readOnly, onSelectionChange, grid } = props
   // Latest callbacks behind stable handlers, so a parent re-render changes no grid option.
@@ -122,6 +124,8 @@ export function DataGrid<T extends { id: string }>(props: {
     if (e.newValue === undefined || e.newValue === e.oldValue) return
     latest.current.onCellEdit(e.data, e.colDef.field as string, e.newValue)
   }, [])
+  const onCellEditingStarted = useCallback((e: CellEditingStartedEvent<T>) => latest.current.onEditingChange?.(e.data?.id ?? null), [])
+  const onCellEditingStopped = useCallback(() => latest.current.onEditingChange?.(null), [])
   const onSelectionChanged = useCallback((e: SelectionChangedEvent<T>) => {
     latest.current.onSelectionChange?.(e.api.getSelectedRows().map((r) => r.id))
   }, [])
@@ -138,11 +142,14 @@ export function DataGrid<T extends { id: string }>(props: {
         // The grid never changes its own data: the screen updates `rows`.
         readOnlyEdit
         onCellEditRequest={onCellEditRequest}
+        onCellEditingStarted={onCellEditingStarted}
+        onCellEditingStopped={onCellEditingStopped}
         enterNavigatesVertically
         enterNavigatesVerticallyAfterEdit
         stopEditingWhenCellsLoseFocus
         domLayout="autoHeight"
         rowSelection={onSelectionChange ? multiRow : undefined}
+        rowHeight={isPhone && onSelectionChange ? 48 : undefined} // room for a 44 px checkbox target (globals.css)
         onSelectionChanged={onSelectionChanged}
       />
     </div>

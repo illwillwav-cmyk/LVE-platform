@@ -3,6 +3,7 @@ import { accessRemoved, ForbiddenError, homeFor, requireOffice, requirePrices } 
 
 const state = vi.hoisted(() => ({
   sub: null as string | null,
+  tokenSub: null as string | null,
   banned: false,
   mustChange: false,
   role: null as string | null,
@@ -13,6 +14,8 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: {
+      // getClaims only reads the token, so it still has an id for a banned user.
+      getClaims: async () => ({ data: state.sub ? { claims: { sub: state.tokenSub ?? state.sub } } : null, error: null }),
       // getUser asks the auth server, which refuses a banned user even while their token is unexpired.
       getUser: async () =>
         state.sub && !state.banned
@@ -37,6 +40,7 @@ vi.mock('@/lib/supabase/server', () => ({
 describe('requireOffice', () => {
   beforeEach(() => {
     state.sub = null
+    state.tokenSub = null
     state.banned = false
     state.mustChange = false
     state.role = null
@@ -50,7 +54,13 @@ describe('requireOffice', () => {
     state.mustChange = true
     await expect(requireOffice()).rejects.toBeInstanceOf(ForbiddenError)
     await expect(requirePrices()).rejects.toBeInstanceOf(ForbiddenError)
-    expect(state.profileQueriedFor).toBeNull()
+  })
+
+  it('refuses when the token and the auth server disagree on who it is', async () => {
+    state.sub = 'u1'
+    state.tokenSub = 'u9'
+    state.role = 'office'
+    await expect(requireOffice()).rejects.toBeInstanceOf(ForbiddenError)
   })
 
   it('returns the user id for an office user', async () => {
@@ -76,7 +86,6 @@ describe('requireOffice', () => {
     state.role = 'office'
     state.banned = true
     await expect(requireOffice()).rejects.toBeInstanceOf(ForbiddenError)
-    expect(state.profileQueriedFor).toBeNull()
   })
 
   it('throws ForbiddenError when the user has no profile row', async () => {

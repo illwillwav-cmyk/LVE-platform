@@ -6,6 +6,7 @@ import { use } from 'react'
 import { LoadError } from '@/components/load-error'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
+import { PHOENIX } from '@/lib/az-clock'
 import { customerLabel, siteAddress } from '@/lib/customers'
 import { fetchJobberJobPage, formatHours, groupTimeByTech, JOBBER_JOB_GONE, jobberJobPageKey } from '@/lib/jobber-jobs'
 import { formatCents } from '@/lib/money'
@@ -13,7 +14,7 @@ import { createClient } from '@/lib/supabase/client'
 
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US') : '—')
 const fmtDateTime = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) : '—'
+  iso ? new Date(iso).toLocaleString('en-US', { timeZone: PHOENIX, dateStyle: 'short', timeStyle: 'short' }) : '—'
 
 export default function JobberJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)

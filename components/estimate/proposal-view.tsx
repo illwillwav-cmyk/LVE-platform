@@ -1,5 +1,5 @@
 import { formatCents } from '@/lib/money'
-import { details, formatUnitPrice, showOf, totalLabel, type ProposalSection, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
+import { details, formatUnitPrice, showOf, siteLine, totalLabel, alternatesNote, type ProposalSection, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
 
 const Small = ({ text }: { text: string }) => (text ? <div className="text-xs font-normal text-muted-foreground">{text}</div> : null)
 
@@ -70,7 +70,7 @@ function Text({ title, body }: { title: string; body: string }) {
   )
 }
 
-function Alternates({ sections, show }: { sections: ProposalSection[]; show: ProposalShow }) {
+function Alternates({ sections, show, note }: { sections: ProposalSection[]; show: ProposalShow; note: boolean }) {
   if (!sections.length) return null
   const altPriced = show.alternates === 'priced'
   return (
@@ -84,7 +84,7 @@ function Alternates({ sections, show }: { sections: ProposalSection[]; show: Pro
         price={altPriced}
         totalsPosition={show.sectionTotalsPosition}
       />
-      {altPriced && <p className="text-xs text-muted-foreground">Alternates are priced before tax.</p>}
+      {altPriced && note && <p className="text-xs text-muted-foreground">Alternates are priced before tax.</p>}
     </section>
   )
 }
@@ -114,9 +114,8 @@ export function ProposalView({ snapshot: s }: { snapshot: ProposalSnapshot }) {
 
       <section className="text-sm break-words">
         <div className="text-muted-foreground">Prepared for</div>
-        <div className="font-medium">{s.customer.name}</div>
-        {s.customer.companyName && <div>{s.customer.companyName}</div>}
-        {s.customer.siteAddress && <div>Site: {s.customer.siteAddress}</div>}
+        <div className="font-medium">{s.customer.companyName || s.customer.name}</div>
+        {siteLine(s.customer) && <div>{`Site: ${siteLine(s.customer)}`}</div>}
       </section>
 
       {/* The scope of work is always the first block under the header, before any pricing. */}
@@ -135,7 +134,7 @@ export function ProposalView({ snapshot: s }: { snapshot: ProposalSnapshot }) {
             price={show.sectionTotals || show.linePrices}
             totalsPosition={show.sectionTotalsPosition}
           />
-          <Alternates sections={ph.alternates} show={show} />
+          <Alternates sections={ph.alternates} show={show} note={alternatesNote(s)} />
           <div className="ml-auto flex w-64 max-w-full justify-between text-sm font-medium tabular-nums">
             <span>Phase {ph.phaseNo} total</span><span>{formatCents(ph.totalCents)}</span>
           </div>
@@ -155,13 +154,13 @@ export function ProposalView({ snapshot: s }: { snapshot: ProposalSnapshot }) {
         <dl className="grid grid-cols-2 gap-y-1">
           {s.subtotalCents !== null && <><dt>Subtotal</dt><dd className="text-right">{formatCents(s.subtotalCents)}</dd></>}
           {s.taxCents !== null && <><dt>Tax</dt><dd className="text-right">{formatCents(s.taxCents)}</dd></>}
-          <dt className="font-semibold">{totalLabel(show)}</dt>
+          <dt className="font-semibold">{totalLabel(s)}</dt>
           <dd className="text-right font-semibold">{formatCents(s.totalCents)}</dd>
         </dl>
         <Small text={details(s)} />
       </div>
 
-      <Alternates sections={s.alternates} show={show} />
+      <Alternates sections={s.alternates} show={show} note={alternatesNote(s)} />
 
       <Text title="Inclusions" body={s.inclusions} />
       <Text title="Exclusions" body={s.exclusions} />

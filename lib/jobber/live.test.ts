@@ -314,4 +314,72 @@ describe('live Jobber client', () => {
     })
   })
 
+  it('sends each quote line its name and saveToProductsAndServices when Jobber wraps lineItems as [X!]!', async () => {
+    // Jobber answers introspection only as deep as the query asks, so the reply is cut at the query's ofType depth.
+    type T = { name: string | null; kind: string; ofType?: T | null }
+    const wrap = (kinds: string[], name: string): T =>
+      kinds.length ? { name: null, kind: kinds[0], ofType: wrap(kinds.slice(1), name) } : { name, kind: 'INPUT_OBJECT' }
+    const cut = (t: T, depth: number): T => (depth === 0 ? { name: t.name, kind: t.kind } : { ...t, ofType: t.ofType ? cut(t.ofType, depth - 1) : null })
+    const depthOf = (q: string) => (q.split('inputFields')[1] ?? q).split('ofType').length - 1
+    let sent: Record<string, unknown> | null = null
+    const http = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { query: string; variables?: Record<string, unknown> }
+      if (body.query.includes('QuoteCreateMeta')) {
+        return reply({ __type: { fields: [{ name: 'quoteCreate', args: [{ name: 'attributes', type: wrap(['NON_NULL'], 'QuoteCreateAttributes') }] }] } })
+      }
+      if (body.query.includes('InputMeta')) {
+        const d = depthOf(body.query)
+        return reply({ __type: { inputFields: [
+          { name: 'clientId', type: cut(wrap(['NON_NULL'], 'EncodedId'), d) },
+          { name: 'title', type: cut({ name: 'String', kind: 'SCALAR' }, d) },
+          { name: 'lineItems', type: cut(wrap(['NON_NULL', 'LIST', 'NON_NULL'], 'QuoteCreateLineItemAttributes'), d) },
+        ] } })
+      }
+      if (body.query.includes('LineMeta')) {
+        const names = body.variables?.name === 'QuoteCreateLineItemAttributes'
+          ? ['name', 'description', 'quantity', 'unitPrice', 'saveToProductsAndServices', 'taxable'] : ['clientId', 'title', 'lineItems']
+        return reply({ __type: { inputFields: names.map((name) => ({ name })) } })
+      }
+      sent = body.variables?.payload as Record<string, unknown>
+      return reply({ quoteCreate: { quote: { id: 'q1', quoteNumber: '7', title: 'T', jobberWebUri: '' }, userErrors: [] } })
+    })
+    const c = createLiveJobberClient(vi.fn(async () => 'a1'), http, vi.fn(async () => {}))
+    await c.createDraftQuote({ clientId: 'c1', propertyId: null, title: 'T', lineItems: [
+      { name: 'Dome camera', description: '', quantity: 2, unitPrice: 300, taxable: true, saveToProductsAndServices: false },
+    ] })
+    expect(sent!.lineItems).toEqual([{ name: 'Dome camera', description: '', quantity: 2, unitPrice: 300, taxable: true, saveToProductsAndServices: false }])
+  })
+
+  describe('the quote Introduction', () => {
+    type F = { name: string; type: { name: string | null; kind: string; ofType?: unknown } }
+    const scalar = (name: string): F => ({ name, type: { name: 'String', kind: 'SCALAR' } })
+    async function push(topExtra: F[], introType?: { name: string; fields: string[] }) {
+      let sent: Record<string, unknown> | null = null
+      const http = vi.fn<typeof fetch>(async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as { query: string; variables?: Record<string, unknown> }
+        if (body.query.includes('QuoteCreateMeta')) return reply({ __type: { fields: [{ name: 'quoteCreate', args: [{ name: 'attributes', type: { name: 'QuoteCreateAttributes', kind: 'INPUT_OBJECT' } }] }] } })
+        if (body.query.includes('InputMeta')) return reply({ __type: { inputFields: [scalar('title'), scalar('message'), { name: 'clientId', type: { name: 'EncodedId', kind: 'SCALAR' } }, ...topExtra] } })
+        if (body.query.includes('IntroMeta')) return reply({ __type: introType && body.variables?.name === introType.name ? { inputFields: introType.fields.map((name) => ({ name })) } : null })
+        if (body.query.includes('LineMeta')) return reply({ __type: null })
+        sent = body.variables?.payload as Record<string, unknown>
+        return reply({ quoteCreate: { quote: { id: 'q1', quoteNumber: '7', title: 'T', jobberWebUri: '' }, userErrors: [] } })
+      })
+      const c = createLiveJobberClient(vi.fn(async () => 'a1'), http, vi.fn(async () => {}))
+      await c.createDraftQuote({ clientId: 'c1', title: 'Camera swap', message: 'Terms:\nNet 30', introduction: { title: 'Camera swap', body: 'Replace the camera.' }, lineItems: [] })
+      return sent!
+    }
+    it('fills an introduction input object with its title and body, and keeps the scope out of the message', async () => {
+      const sent = await push([{ name: 'introduction', type: { name: 'QuoteIntroductionAttributes', kind: 'INPUT_OBJECT' } }], { name: 'QuoteIntroductionAttributes', fields: ['title', 'body'] })
+      expect(sent.introduction).toEqual({ title: 'Camera swap', body: 'Replace the camera.' })
+      expect(sent.message).toBe('Terms:\nNet 30')
+    })
+    it('fills separate introduction title and body text fields', async () => {
+      const sent = await push([scalar('introductionTitle'), scalar('introductionBody')])
+      expect([sent.introductionTitle, sent.introductionBody, sent.message]).toEqual(['Camera swap', 'Replace the camera.', 'Terms:\nNet 30'])
+    })
+    it('puts the scope at the top of the message when Jobber has no introduction field', async () => {
+      const sent = await push([])
+      expect(sent.message).toBe('Scope of Work:\nReplace the camera.\n\nTerms:\nNet 30')
+    })
+  })
 })

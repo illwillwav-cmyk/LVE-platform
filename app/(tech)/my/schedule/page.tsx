@@ -24,8 +24,9 @@ export default function MySchedulePage() {
   return (
     <div className="flex flex-col gap-4 text-base">
       <h1 className="text-xl font-semibold">My schedule</h1>
-      {load.isError ? <LoadError phone what="your schedule" onRetry={() => load.refetch()} />
-        : !load.data ? <p className="text-muted-foreground">Loading…</p>
+      {/* A failed refresh over the copy kept on the phone still shows that copy, and says so. */}
+      {load.isError ? <LoadError phone saved={Boolean(load.data)} what="your schedule" onRetry={() => load.refetch()} /> : null}
+      {!load.data ? (load.isError ? null : <p className="text-muted-foreground">Loading…</p>)
         : days.size === 0 ? <p className="text-muted-foreground">Nothing scheduled in the next two weeks.</p>
         : [...days].map(([day, visits]) => (
           <section key={day} className="flex flex-col gap-2">

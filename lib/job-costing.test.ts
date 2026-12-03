@@ -71,7 +71,7 @@ describe('jobCost', () => {
     expect(cost.sections[1]).toMatchObject({ usedHours: 1, labourCents: 6000, hoursState: 'over' })
     // null + unknown section both land in "Not on a bid section" -> 2h * 6000 = 12000
     expect(cost.sections[2]).toMatchObject({ name: 'Not on a bid section', usedHours: 2, labourCents: 12000 })
-    expect(cost.bid).toEqual({ hours: 10, labourCents: 60000, materialCents: 21000, costCents: 81000 })
+    expect(cost.bid).toEqual({ hours: 10, labourCents: 60000, materialCents: 21000, costCents: 81000, overheadCents: 0 })
     expect(cost.actual).toEqual({ hours: 12, labourCents: 72000, materialCents: 18000, costCents: 90000 })
     expect(cost.hoursState).toBe('over')
     expect(cost.costState).toBe('over')
@@ -125,11 +125,12 @@ describe('jobCost', () => {
 describe('profitRow', () => {
   it('computes gross profit and margins in basis points', () => {
     const cost = jobCost(
-      [baseRow({ sell_cents: 100000, material_cost_cents: 30000, labour_cost_cents: 30000, labour_hours: 10 })],
+      [baseRow({ sell_cents: 100000, material_cost_cents: 30000, labour_cost_cents: 30000, labour_hours: 10, overhead_cents: 6000 })],
       [{ job_id: 'j1', section_id: 's1', hours: 8 }],
       { job_id: 'j1', material_cost_cents: 26000, uncosted_lines: 0 },
     )
-    // actual labour = 8 * 3000 = 24000, actual cost = 50000, profit = 50000 (5000 bp), bid profit = 40000 (4000 bp)
+    // actual labour = 8 * 3000 = 24000, actual cost = 50000, profit = 50000 (5000 bp), bid profit = 40000 (4000 bp).
+    // Overhead 6000 on a 60000 bid cost = 10%, so actual overhead 5000: net 4500 bp; bid net (100000 − 60000 − 6000) = 3400 bp.
     expect(profitRow(cost, '2026-11-28T17:00:00Z')).toEqual({
       jobId: 'j1',
       hasEstimate: true,
@@ -137,8 +138,11 @@ describe('profitRow', () => {
       bidCostCents: 60000,
       actualCostCents: 50000,
       profitCents: 50000,
+      actualOverheadCents: 5000,
       marginBp: 5000,
+      netMarginBp: 4500,
       bidMarginBp: 4000,
+      bidNetMarginBp: 3400,
       finishedAt: '2026-11-28T17:00:00Z',
     })
   })
@@ -148,6 +152,8 @@ describe('profitRow', () => {
     const pz = profitRow(zeroVal, null)
     expect(pz.marginBp).toBeNull()
     expect(pz.bidMarginBp).toBeNull()
+    expect(pz.netMarginBp).toBeNull()
+    expect(pz.bidNetMarginBp).toBeNull()
 
     const noEst = jobCost([], [], { job_id: 'j3', material_cost_cents: 2000, uncosted_lines: 0 }, 'j3')
     expect(profitRow(noEst, '2026-11-28T17:00:00Z')).toEqual({
@@ -157,8 +163,11 @@ describe('profitRow', () => {
       bidCostCents: null,
       actualCostCents: 2000,
       profitCents: null,
+      actualOverheadCents: null,
       marginBp: null,
+      netMarginBp: null,
       bidMarginBp: null,
+      bidNetMarginBp: null,
       finishedAt: '2026-11-28T17:00:00Z',
     })
   })
@@ -180,9 +189,21 @@ describe('profitTotals and costTiles', () => {
     const c = profitRow(jobCost([], [], { job_id: 'c', material_cost_cents: 5000, uncosted_lines: 0 }, 'c'), null) // no estimate
     // Only jobs with a value and a known cost add up, so value − actual cost = gross profit on the totals row.
     expect(profitTotals([a, b, c])).toEqual({
-      valueCents: 100000, bidCostCents: 80000, actualCostCents: 68000, profitCents: 32000, marginBp: 3200, leftOut: ['b', 'c'],
+      valueCents: 100000, bidCostCents: 80000, actualCostCents: 68000, actualOverheadCents: 0, profitCents: 32000,
+      marginBp: 3200, netMarginBp: 3200, leftOut: ['b', 'c'],
     })
     expect(profitTotals([]).marginBp).toBeNull()
+    expect(profitTotals([]).netMarginBp).toBeNull()
+  })
+
+  it('takes actual overhead at the estimate\'s overhead % for the net margin, value-weighted', () => {
+    const withOverhead = (id: string, overhead: number) => jobCost(
+      [baseRow({ job_id: id, section_id: `s-${id}`, labour_hours: 10, labour_cost_cents: 60000, material_cost_cents: 20000, overhead_cents: overhead, sell_cents: 100000 })],
+      [{ job_id: id, section_id: `s-${id}`, hours: 10 }], { job_id: id, material_cost_cents: 20000, uncosted_lines: 0 }, id)
+    const a = profitRow(withOverhead('a', 8000), null) // 10%: actual cost 80000, overhead 8000
+    const b = profitRow(withOverhead('b', 0), null) // no overhead: net = gross
+    expect(b.netMarginBp).toBe(b.marginBp)
+    expect(profitTotals([a, b])).toMatchObject({ actualOverheadCents: 8000, marginBp: 2000, netMarginBp: 1600 }) // (200000 − 160000 − 8000) ÷ 200000
   })
 
   it('tiles: active value and cost to date, over count, and the 90-day margin', () => {
@@ -208,6 +229,7 @@ describe('profitTotals and costTiles', () => {
       costUnknown: 2,
       overCount: 2, // run1 over its hours; run2 has 0 bid hours and 2 used
       marginBp: 2600, // (32000 + 20000) ÷ 200000
+      netMarginBp: 2600, // no overhead on these bids
     })
   })
 

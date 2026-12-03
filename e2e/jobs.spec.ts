@@ -97,9 +97,13 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   await jobLink.click()
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/)
   const jobUrl = page.url()
-  await page.getByRole('tab', { name: 'Scope' }).click()
+  // five groups of sections: Scope is under Plan, Materials under Money
+  const groups = page.getByRole('tablist', { name: 'Job' })
+  await groups.getByRole('tab', { name: 'Plan' }).click()
+  await page.getByRole('tablist', { name: 'Plan' }).getByRole('tab', { name: 'Scope' }).click()
   await expect(page.locator('tfoot td').nth(4)).toHaveText(acceptedValue)
-  await page.getByRole('tab', { name: 'Materials' }).click()
+  await groups.getByRole('tab', { name: 'Money' }).click()
+  await page.getByRole('tablist', { name: 'Money' }).getByRole('tab', { name: 'Materials' }).click()
   await expect(page.getByRole('row', { name: /Dome camera/ }).getByRole('cell').nth(3)).toHaveText('14')
 
   // 5. Tasks: quick-add from the keyboard, and the assignee filter in the URL
@@ -409,7 +413,7 @@ test('a tech works from the job without seeing a price', async ({ page, browser 
   await fits(page, 'job, board')
   for (const tab of ['overview', 'tasks', 'scope', 'materials', 'files', 'field-log']) {
     await page.goto(`${jobUrl}?tab=${tab}`)
-    await expect(page.getByRole('tab', { name: 'Field log' })).toBeVisible()
+    await expect(page.getByLabel('Section of the job')).toBeVisible()   // on a phone the groups are a select
     await fits(page, `job, ${tab}`)
   }
   for (const path of ['/jobs', '/tasks']) {
@@ -719,8 +723,7 @@ test("a tech's day on site: check in, material, photos, check out into the repor
   await expect(tech.getByText(/On site at J-1002/)).toBeVisible()
   await expect(homeCheckIn).toHaveCount(0)
   // The office's answer reaches Home on its own: no reload, inside the 15 s re-read
-  await page.goto('/requests') // an old link: the material roadblocks
-  await expect(page).toHaveURL(/\/roadblocks\?kind=material$/)
+  await page.goto('/roadblocks?kind=material')   // /requests is customer requests now (AGENTS.md 4u)
   await page.getByRole('list', { name: 'Roadblocks' }).locator(':scope > li').filter({ hasText: 'Dome camera' }).getByLabel('Status').selectOption('delivered')
   await expect(page.getByText('No open roadblocks.')).toBeVisible()
   await expect(myRequests.getByRole('listitem').filter({ hasText: 'Dome camera' })).toContainText('Delivered', { timeout: 20_000 })

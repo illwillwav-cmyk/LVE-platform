@@ -177,10 +177,10 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await expect(generalCard).toContainText('Updated to 8 by someone else')
   await expect(generalCard).toContainText('8 of 15 cables')
 
-  // 4. Six-slide Check-out
+  // 4. Seven-slide Check-out
   await tech.getByRole('button', { name: 'End my day', exact: true }).click()
   await expect(tech).toHaveURL(/\?sheet=checkout$/)
-  await expect(sheet).toContainText('Step 1 of 6')
+  await expect(sheet).toContainText('Step 1 of 7')
   await fits375(tech, 'Checkout slide 1')
 
   // Slide 1: mark Mount lobby domes Finished, General Started at 9 of 15
@@ -193,7 +193,7 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
 
   // Slide 2: Next is blocked until photo is added (Review focus 2)
   await sheet.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(sheet).toContainText('Step 2 of 6')
+  await expect(sheet).toContainText('Step 2 of 7')
   await fits375(tech, 'Checkout slide 2')
   await expect(sheet.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
   await expect(sheet).toContainText("Add a photo for 'Mount lobby domes'")
@@ -203,7 +203,7 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await expect(sheet).toHaveCount(0)
   await tech.reload()
   await tech.getByRole('button', { name: 'End my day', exact: true }).click()
-  await expect(sheet).toContainText('Step 2 of 6')
+  await expect(sheet).toContainText('Step 2 of 7')
   await expect(sheet.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
 
   // Add the required task photo -> Next unlocks
@@ -212,26 +212,32 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
 
   // Slide 3: No, all good
   await sheet.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(sheet).toContainText('Step 3 of 6')
+  await expect(sheet).toContainText('Step 3 of 7')
   await fits375(tech, 'Checkout slide 3')
   await sheet.getByRole('button', { name: 'No, all good', exact: true }).click()
 
   // Slide 4: pre-filled with "9 of 15 cables"
   await sheet.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(sheet).toContainText('Step 4 of 6')
+  await expect(sheet).toContainText('Step 4 of 7')
   await fits375(tech, 'Checkout slide 4')
   await expect(sheet.getByLabel('What got done')).toHaveValue(/9 of 15 cables/)
 
   // Slide 5: Leaving now
   await sheet.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(sheet).toContainText('Step 5 of 6')
+  await expect(sheet).toContainText('Step 5 of 7')
   await fits375(tech, 'Checkout slide 5')
   await sheet.getByRole('button', { name: 'Leaving now', exact: true }).click()
 
-  // Slide 6: Send and check out
+  // Slide 6: Devices today (nothing recorded; check-out still goes on)
   await sheet.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(sheet).toContainText('Step 6 of 6')
+  await expect(sheet).toContainText('Step 6 of 7')
+  await expect(sheet).toContainText('No devices recorded on this job today.')
   await fits375(tech, 'Checkout slide 6')
+
+  // Slide 7: Send and check out
+  await sheet.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(sheet).toContainText('Step 7 of 7')
+  await fits375(tech, 'Checkout slide 7')
   await sheet.getByRole('button', { name: 'Send and check out', exact: true }).click()
   await expect(sheet).toContainText('Checked out · report sent', { timeout: 20_000 })
   await expect(sheet).toContainText('Photos ✓')
@@ -263,6 +269,7 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await sheet.getByLabel('What got done').fill('Checked J-1002 wiring')
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 5
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 6
+  await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 7
 
   let abortedOnce = false
   const abortReportOnce = (r: Route) => {

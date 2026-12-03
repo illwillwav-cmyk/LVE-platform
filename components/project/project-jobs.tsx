@@ -17,6 +17,7 @@ function Cells({ m }: { m: Money }) {
       <td className="text-right">{formatHours(m.labourHours)}</td>
       <td className="text-right">{formatCents(m.costCents)}</td>
       <td className="text-right">{formatCents(m.sellCents)}</td>
+      <td className="text-right">{formatBp(m.grossMarginBp)}</td>
       <td className="text-right">{formatBp(m.marginBp)}</td>
     </>
   )
@@ -50,7 +51,7 @@ export function ProjectJobs({ projectId }: { projectId: string }) {
           <thead>
             <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
               <th className="py-1">Job</th><th>Title</th><th>Status</th><th className="text-right">Open tasks</th>
-              <th className="text-right">Hours</th><th className="text-right">Cost</th><th className="text-right">Sell</th><th className="text-right">Margin</th><th className="text-right">Complete</th>
+              <th className="text-right">Hours</th><th className="text-right">Cost</th><th className="text-right">Sell</th><th className="text-right">Gross margin</th><th className="text-right">Net margin</th><th className="text-right">Complete</th>
             </tr>
           </thead>
           <tbody>
@@ -63,7 +64,7 @@ export function ProjectJobs({ projectId }: { projectId: string }) {
               <td className="text-right whitespace-nowrap">{pct(percentComplete(live.flatMap((j) => j.progress)).percent)}</td>
             </tr>
             {cancelled.length > 0 && (
-              <tr><td colSpan={9} className="pt-3 text-muted-foreground">Cancelled (not in the total)</td></tr>
+              <tr><td colSpan={10} className="pt-3 text-muted-foreground">Cancelled (not in the total)</td></tr>
             )}
             {cancelled.map((j) => <Row key={j.id} j={j} cancelled />)}
           </tfoot>

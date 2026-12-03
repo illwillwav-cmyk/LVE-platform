@@ -21,7 +21,7 @@ export const example: EstimateData = {
   estimate: {
     id: 'e1', created_at: at, estimate_number: 1001, is_template: false, title: 'Test', customer_id: 'c1', property_id: null,
     estimator_id: 'u1', status: 'draft', bid_due_date: null, current_version_id: 'v1', accepted_alternate_ids: [],
-    accepted_at: null, value_cents: 0, is_project: false, parent_estimate_id: null, phase_no: null, jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null,
+    accepted_at: null, value_cents: 0, is_project: false, parent_estimate_id: null, phase_no: null, jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null, copied_from: null, reminders_on: true,
     customer: { name: 'C', company_name: '' }, property: null,
   },
   version: {

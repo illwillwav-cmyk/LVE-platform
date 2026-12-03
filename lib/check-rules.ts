@@ -34,7 +34,7 @@ export const STARTER_RULE_TEXT: Record<number, string> = {
   21: 'Line with hours but no labor class or rate.',
   22: 'Line costs nothing.',
   23: 'Sell below cost, line or estimate. Office only: results never reach a supervisor.',
-  24: 'Gross margin after overhead below the floor (default 20%). Office only: results never reach a supervisor.',
+  24: 'Net margin (after overhead) below the floor (default 20%). Office only: results never reach a supervisor.',
   25: 'Unit cost more than 3× above or below catalogue.',
   26: 'Cable line priced over $5/ft or quantity under 50 ft (per-box vs per-foot).',
   27: 'Unit cost more than 30% below catalogue. Note.',

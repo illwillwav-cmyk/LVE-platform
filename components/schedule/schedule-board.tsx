@@ -2,18 +2,19 @@
 
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar, ChevronLeft, ChevronRight, GripVertical, Plus } from 'lucide-react'
+import { Calendar, Camera, ChevronLeft, ChevronRight, GripVertical, Plus, SquareChartGantt } from 'lucide-react'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { VisitDialog, type CrewMember } from '@/components/schedule/visit-dialog'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
 import {
-  addDaysKey, combineLocalDateTime, createScheduleVisit, fetchActiveJobsForSchedule, fetchSchedules,
+  addDaysKey, calendarKey, combineLocalDateTime, createScheduleVisit, fetchActiveJobsForSchedule, fetchScheduledWalks, fetchSchedules,
   formatTimeRange, fromLocalDateKey, monthGridKeys, moveScheduleVisit, scheduleActiveJobsKey,
-  schedulesKey, scheduleStatusTone, toLocalDateKey, weekDayKeys,
-  type ScheduleJobInfo, type ScheduleVisit,
+  schedulesKey, scheduleStatusTone, toLocalDateKey, walkChipLabel, weekDayKeys,
+  type ScheduledWalk, type ScheduleJobInfo, type ScheduleVisit,
 } from '@/lib/schedule'
 import { createClient } from '@/lib/supabase/client'
 
@@ -61,6 +62,19 @@ function DraggableVisit({
         {!!visit.taskCount && <div className="truncate text-[11px] opacity-80">{visit.taskCount === 1 ? '1 task' : `${visit.taskCount} tasks`}</div>}
       </button>
     </div>
+  )
+}
+
+// A booked site walk: opens the walk. Moved by editing the walk, not dragged.
+function WalkChip({ walk, href, compact }: { walk: ScheduledWalk; href: string; compact?: boolean }) {
+  return (
+    <Link href={href} className="flex items-start gap-1 rounded border border-violet-300 bg-violet-50 px-1.5 py-1 text-xs text-violet-900 shadow-xs">
+      <Camera className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{walkChipLabel(walk)}</span>
+        {!compact && <span className="block truncate text-[11px] opacity-80">{formatTimeRange(walk.visit_starts_at, walk.visit_ends_at)}{walk.customer_name ? ` · ${walk.customer_name}` : ''}</span>}
+      </span>
+    </Link>
   )
 }
 
@@ -157,6 +171,14 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
     queryFn: () => fetchSchedules(createClient(), fromKey, toKey),
     refetchInterval: 30_000,
   })
+  const walksLoad = useQuery({
+    queryKey: ['schedules', 'walks', fromKey, toKey],
+    queryFn: () => fetchScheduledWalks(createClient(), fromKey, toKey),
+    refetchInterval: 30_000,
+  })
+  const walkHref = (id: string) => `${jobHrefPrefix === '/jobs' ? '/walks' : '/field/walks'}/${id}`
+  const walksFor = (dayKey: string, laneId: string | null | 'any') => (walksLoad.data ?? []).filter((w) =>
+    toLocalDateKey(new Date(w.visit_starts_at)) === dayKey && (laneId === 'any' || w.visit_assignee_id === laneId))
   const jobsLoad = useQuery({
     queryKey: scheduleActiveJobsKey,
     queryFn: () => fetchActiveJobsForSchedule(createClient()),
@@ -231,7 +253,7 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
     if (view === 'week') return setAnchor(addDaysKey(anchor, dir * 7))
     const d = fromLocalDateKey(anchor)
     d.setMonth(d.getMonth() + dir)
-    setAnchor(toLocalDateKey(d))
+    setAnchor(calendarKey(d))
   }
 
   const headerLabel = useMemo(() => {
@@ -291,6 +313,10 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
               </button>
             ))}
           </div>
+          <Link href="?view=gantt" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+            <SquareChartGantt className="mr-1 h-4 w-4" />
+            Gantt
+          </Link>
           <Button size="sm" onClick={() => setDialog({ open: true, visit: null, date: anchor })}>
             <Plus className="mr-1 h-4 w-4" />
             Schedule visit
@@ -335,6 +361,7 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
                             +
                           </button>
                         </div>
+                        {walksFor(dayKey, 'any').map((w) => <WalkChip key={w.id} walk={w} href={walkHref(w.id)} compact />)}
                         {dayVisits.map((v) => (
                           <button
                             key={v.id}
@@ -389,6 +416,7 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
                         isToday={dayKey === todayKey}
                         onAdd={() => setDialog({ open: true, visit: null, date: dayKey, assigneeId: lane.id })}
                       >
+                        {walksFor(dayKey, lane.id).map((w) => <WalkChip key={w.id} walk={w} href={walkHref(w.id)} />)}
                         {visitsFor(dayKey, lane.id).map((v) => (
                           <DraggableVisit
                             key={v.id}

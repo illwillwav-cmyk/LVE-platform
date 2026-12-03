@@ -9,6 +9,7 @@ import { meQuery } from '@/components/tech/check-in-card'
 import { PhotoInput } from '@/components/tech/photo-input'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { PHOENIX } from '@/lib/az-clock'
 import { profilesQuery } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
 import { deleteSiteFile, siteInfoKey, uploadSiteFile, uploadSitePhoto, type SiteFile } from '@/lib/sites'
@@ -38,7 +39,12 @@ function OfficeFiles({ propertyId, files, who }: { propertyId: string; files: Si
   const refresh = () => queryClient.invalidateQueries({ queryKey: siteInfoKey(propertyId) })
   const upload = useMutation({
     mutationKey: uploadKey,
-    mutationFn: (u: { kind: Kind; file: File }) => uploadSiteFile(createClient(), { propertyId, ...u }),
+    mutationFn: async (u: { kind: Kind; file: File }) => {
+      const row = await uploadSiteFile(createClient(), { propertyId, ...u })
+      // the server reads the words in a PDF or document once, for site search; the upload never waits on it
+      void fetch(`/api/site-files/${row.id}/text`, { method: 'POST' }).catch(() => {})
+      return row
+    },
     onError: (error, u) => void toast.error(`Could not upload ${u.file.name}: ${error.message}`),
     onSettled: refresh,
   })
@@ -86,7 +92,7 @@ function OfficeSection({ kind, title, hint, files, uploading, who, onUpload, onD
             <FileLink file={f} />
             <span className="whitespace-nowrap text-muted-foreground tabular-nums">{size(f.size_bytes)}</span>
             <span className="text-muted-foreground">{who(f.uploaded_by)}</span>
-            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString()}</span>
+            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
             <Button size="sm" variant="ghost" aria-label={`Delete ${f.file_name}`} onClick={() => onDelete(f)}>Delete</Button>
           </li>
         ))}

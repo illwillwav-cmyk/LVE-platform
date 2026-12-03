@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { hasPrice, PRICE_MESSAGE } from '@/lib/guide-text'
 import {
-  applyGuideEdit, discardDraft, fetchDraft, GUIDE_CATEGORIES, guideCardsKey, guideDraftKey, keepUnsaved, moveStep, OlderBaseError, parseTags, publishRevision,
+  applyGuideEdit, compareFolders, discardDraft, fetchDraft, fetchGuideCards, FOLDER_MAX, NO_FOLDER, parseFolder, GUIDE_CATEGORIES, guideCardsKey, guideDraftKey, keepUnsaved, moveStep, OlderBaseError, parseTags, publishRevision,
   saveGuideEdit, submitRevision, withdrawRevision, type GuideCategory, type GuideDraft, type GuideEdit,
 } from '@/lib/guides'
 import { optimisticMutationOptions, readOptimistic, useOptimisticData } from '@/lib/optimistic'
@@ -49,6 +49,43 @@ function Tags({ tags, onSave }: { tags: string[]; onSave: (tags: string[]) => vo
       <Input key={value} id={id} defaultValue={value} aria-describedby={`${id}hint`} onBlur={(e) => blur(e.currentTarget.value)}
         className="h-11 text-base md:text-base" />
       <p id={`${id}hint`} className="text-muted-foreground">Words, separated by commas. Up to 10. Visible to every tech. No prices.</p>
+      {problem && <p role="alert" className="text-destructive">{problem}</p>}
+    </div>
+  )
+}
+
+// The folders already in use (the live guides'), this version's own, and New folder… to type one.
+function Folder({ folder, onSave }: { folder: string | null; onSave: (folder: string | null) => void }) {
+  const id = useId()
+  const cards = useQuery({ queryKey: guideCardsKey, queryFn: () => fetchGuideCards(createClient()) })
+  const [typing, setTyping] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const names = [...new Set([...(cards.data ?? []).flatMap((c) => c.folder ?? []), ...(folder ? [folder] : [])])].sort(compareFolders)
+  const NEW = '\u0000new'
+  const save = (raw: string) => {
+    const parsed = parseFolder(raw)
+    setProblem(typeof parsed === 'string' ? parsed : null)
+    if (typeof parsed === 'string') return
+    setTyping(false)
+    if (parsed.folder !== folder) onSave(parsed.folder)
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-medium">Folder</label>
+      <select id={id} value={typing ? NEW : folder ?? ''} onChange={(e) => (e.target.value === NEW ? setTyping(true) : save(e.target.value))}
+        aria-describedby={`${id}hint`} className="h-11 rounded-lg border bg-transparent px-3 text-base">
+        <option value="">No folder (shows under {NO_FOLDER})</option>
+        {names.map((n) => <option key={n} value={n}>{n}</option>)}
+        <option value={NEW}>New folder…</option>
+      </select>
+      {typing && (
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(String(new FormData(e.currentTarget).get('folder') ?? '')) }}>
+          <Input name="folder" aria-label="New folder name" maxLength={FOLDER_MAX} autoFocus className="h-11 min-w-0 flex-1 text-base md:text-base" />
+          <Button type="submit" className={big}>Use folder</Button>
+          <Button type="button" variant="outline" className={big} onClick={() => { setTyping(false); setProblem(null) }}>Cancel</Button>
+        </form>
+      )}
+      <p id={`${id}hint`} className="text-muted-foreground">Where the guide is listed. Changing it goes for approval like any edit.</p>
       {problem && <p role="alert" className="text-destructive">{problem}</p>}
     </div>
   )
@@ -151,6 +188,7 @@ export function GuideEditor({ revisionId, userId, lead }: { revisionId: string; 
               {GUIDE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </div>
+          <Folder folder={draft.folder} onSave={(folder) => patch({ folder })} />
           <Tags tags={draft.tags} onSave={(tags) => patch({ tags })} />
           <TextBox label="Summary" value={draft.summary} onSave={(summary) => patch({ summary })} multiline />
           <TextBox label="Tools and materials" value={draft.tools} onSave={(tools) => patch({ tools })} multiline

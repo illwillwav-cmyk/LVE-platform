@@ -11,9 +11,10 @@ import { OnSiteBanner } from '@/components/tech/on-site-banner'
 import { QuickClockInCard } from '@/components/tech/quick-clock-in-card'
 import { TodayLists } from '@/components/tech/today-list'
 import { TechCard } from '@/components/tech/ui/card'
+import { fieldLogQuery } from '@/lib/field-log'
 import { fetchMyAllRequests, homeRequests, myAllRequestsKey } from '@/lib/material-requests'
 import { fetchJobPurchaseOrders, jobPosKey } from '@/lib/purchasing'
-import { fetchMyProblems, homeProblems, myRoadblocksKey } from '@/lib/roadblocks'
+import { fetchJobRoadblocks, fetchMyProblems, homeProblems, jobRoadblocksKey, myRoadblocksKey } from '@/lib/roadblocks'
 import { fetchMySchedules, mySchedulesKey } from '@/lib/schedule'
 import { createClient } from '@/lib/supabase/client'
 import { fetchMyJob, fetchMyJobs, myJobKey, myJobsKey } from '@/lib/tech'
@@ -59,6 +60,12 @@ export default function TechHomePage() {
         queryFn: () => fetchMyJob(db, job.id),
         staleTime: 5 * 60_000,
       })
+      void queryClient.prefetchQuery(fieldLogQuery(job.id))
+      void queryClient.prefetchQuery({
+        queryKey: jobRoadblocksKey(job.id),
+        queryFn: () => fetchJobRoadblocks(db, job.id),
+        staleTime: 15_000,
+      })
       void queryClient.prefetchQuery({
         queryKey: jobPosKey(job.id),
         queryFn: () => fetchJobPurchaseOrders(db, job.id),
@@ -79,6 +86,7 @@ export default function TechHomePage() {
         <MobilePermissionsCard compact />
         {me && open.data !== undefined ? <QuickClockInCard userId={me} openEntry={open.data} /> : null}
 
+        {grouped && jobs.isError ? <LoadError phone saved what="your jobs" onRetry={() => jobs.refetch()} /> : null}
         {!grouped ? (
           jobs.isError ? (
             <LoadError phone what="your jobs" onRetry={() => jobs.refetch()} />
@@ -94,6 +102,7 @@ export default function TechHomePage() {
             me={me}
             openEntry={open.data}
             now={now}
+            route={grouped.route}
           />
         )}
 

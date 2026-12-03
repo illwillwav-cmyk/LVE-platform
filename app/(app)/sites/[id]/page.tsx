@@ -9,21 +9,24 @@ import { JobberHistory, SiteJobberDetails } from '@/components/customer/jobber-d
 import { SiteDevices } from '@/components/site/site-devices'
 import { SiteFiles } from '@/components/site/site-files'
 import { SiteNotes } from '@/components/site/site-notes'
+import { SiteSearch } from '@/components/site/site-search'
+import { SiteLogins } from '@/components/vault/site-logins'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EditSiteDialog } from '@/components/customer/local-forms'
 import { NewJobButton } from '@/components/job/new-job-dialog'
+import { NewServiceCallButton } from '@/components/service/service-call-dialog'
 import { CUSTOMER_GONE, customerLabel, fetchSite, isLocal, SITE_GONE, siteAddress, siteKey, siteTimeline } from '@/lib/customers'
 import { fetchSiteJobberJobs, formatHours, jobHoursByJob, siteJobberHoursKey, siteJobberJobsKey } from '@/lib/jobber-jobs'
 import { formatCents } from '@/lib/money'
 import { createClient } from '@/lib/supabase/client'
 
-const TABS = ['History', 'Jobber', 'Notes', 'Files', 'Devices'] as const
+const TABS = ['History', 'Jobber', 'Notes', 'Files', 'Devices', 'Logins'] as const
 
 export default function SitePage({ params, searchParams }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; job?: string }>
+  searchParams: Promise<{ tab?: string; job?: string; device?: string }>
 }) {
   const { id } = use(params)
   const query = use(searchParams)
@@ -66,8 +69,10 @@ export default function SitePage({ params, searchParams }: {
             New estimate at this site
           </Button>
           <NewJobButton customerId={customer.id} propertyId={site.id} />
+          <NewServiceCallButton area="office" customerId={customer.id} propertyId={site.id} className="h-8 text-sm" />
         </div>
         <SiteJobberDetails site={site} />
+        <SiteSearch propertyId={site.id} customerId={customer.id} />
       </header>
       {/* The bar scrolls sideways inside itself on a phone; the page never does. */}
       <div className="overflow-x-auto">
@@ -106,7 +111,8 @@ export default function SitePage({ params, searchParams }: {
       {tab === 'jobber' && <JobberHistory by={{ propertyId: site.id }} />}
       {tab === 'notes' && <SiteNotes propertyId={site.id} canEdit customerId={customer.id} />}
       {tab === 'files' && <SiteFiles propertyId={site.id} canEdit customerId={customer.id} />}
-      {tab === 'devices' && <SiteDevices propertyId={site.id} customerId={customer.id} jobs={jobs} jobFilter={query.job ?? null} />}
+      {tab === 'logins' && <SiteLogins key={query.device ?? ''} propertyId={site.id} deviceId={query.device ?? null} canDelete />}
+      {tab === 'devices' && <SiteDevices propertyId={site.id} customerId={customer.id} jobs={jobs} jobFilter={query.job ?? null} deviceId={query.device ?? null} />}
     </div>
   )
 }

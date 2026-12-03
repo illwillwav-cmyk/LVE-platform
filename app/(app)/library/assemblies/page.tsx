@@ -6,6 +6,7 @@ import { defaultFilter } from 'cmdk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DataGrid, type GridColumn } from '@/components/data-grid'
 import { CatalogTabs } from '@/components/library/catalog-tabs'
+import { TagInput } from '@/components/library/tag-input'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -130,6 +131,11 @@ export default function AssembliesPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [ticked, setTicked] = useState<string[]>([])
+  // Tag chips filter the list: an assembly shows when it has every chosen tag.
+  const [tagFilter, setTagFilter] = useState<string[]>([])
+  // a chosen tag keeps its chip even when no assembly has it any more, so the filter can always be switched off
+  const allTags = useMemo(() => [...new Set([...(assemblies ?? []).flatMap((a) => a.tags), ...tagFilter])].sort(), [assemblies, tagFilter])
+  const shown = assemblies?.filter((a) => tagFilter.every((t) => a.tags.includes(t)))
   const selected = assemblies?.find((a) => a.id === selectedId)
   const lines = useMemo(() => [...(selected?.assembly_items ?? [])].sort((a, b) => a.sort_order - b.sort_order), [selected])
   const rows = useMemo<GridRow[]>(
@@ -169,6 +175,7 @@ export default function AssembliesPage() {
       description: '',
       is_active: true,
       device_type: null,
+      tags: [],
       assembly_items: [],
     }
     mutate({ kind: 'assembly', id: insert.id, patch: {}, insert })
@@ -215,7 +222,21 @@ export default function AssembliesPage() {
           <Button onClick={addAssembly} disabled={!assemblies} className="self-start">
             Add assembly
           </Button>
-          {assemblies?.map((a) => {
+          {allTags.length > 0 && (
+            <div role="group" aria-label="Filter by tag" className="flex flex-wrap gap-1.5">
+              {allTags.map((t) => {
+                const on = tagFilter.includes(t)
+                return (
+                  <Button key={t} size="sm" variant={on ? 'default' : 'outline'} aria-pressed={on} className="rounded-full max-md:min-h-11!"
+                    onClick={() => setTagFilter(on ? tagFilter.filter((x) => x !== t) : [...tagFilter, t])}>
+                    {t}
+                  </Button>
+                )
+              })}
+            </div>
+          )}
+          {shown?.length === 0 && assemblies?.length !== 0 && <p className="text-sm text-muted-foreground">No assembly has every chosen tag.</p>}
+          {shown?.map((a) => {
             const u = rollup(a.assembly_items)
             return (
               <div
@@ -240,6 +261,7 @@ export default function AssembliesPage() {
                     {formatUnitCost(u.unitCostCents)} · {formatHours(u.labourHoursPerUnit)} h
                   </span>
                 </div>
+                {a.tags.length > 0 && <p className="mt-1 text-sm text-muted-foreground">{a.tags.map((t) => `#${t}`).join(' ')}</p>}
               </div>
             )
           })}
@@ -264,6 +286,9 @@ export default function AssembliesPage() {
                   if (e.target.value !== selected.category) rename(selected, { category: e.target.value })
                 }}
               />
+              <div className="max-w-md text-sm">
+                <TagInput key={selected.id} tags={selected.tags} suggestions={allTags} onChange={(tags) => rename(selected, { tags })} />
+              </div>
               <label className="flex items-center gap-2 text-sm">
                 Device type
                 <select

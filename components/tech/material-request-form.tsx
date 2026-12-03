@@ -1,11 +1,12 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { PhotoInput, tooBig, usePhotoPost } from '@/components/tech/photo-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { fieldDraftKey, loadFieldDraft, saveFieldDraft } from '@/lib/field-draft'
 import { fromMaterial, myRequestsKey, requestsKey, retryRequestPhotos, submitRequest, type RequestInput } from '@/lib/material-requests'
 import { materialReason, reportRoadblock, roadblocksKey, type RoadblockInput } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
@@ -26,7 +27,10 @@ export function MaterialRequestForm({ jobId, userId, materials, tasks, open: sho
   const setOpen = (o: boolean) => (o || !onClose ? setOwnOpen(o) : onClose())
   // Made once and replaced only after the request is saved, so Send after a timeout retries the same request.
   const [id, setId] = useState(() => crypto.randomUUID())
-  const [blocks, setBlocks] = useState('')
+  // What was typed survives the sheet being closed or the app dropped; sending clears it (lib/field-draft.ts).
+  const draftKey = fieldDraftKey('request', userId, jobId)
+  const [draft] = useState(() => loadFieldDraft(draftKey))
+  const [blocks, setBlocks] = useState(draft.blocks ?? '')
   // The second save: the task's roadblock. Retry resends the same roadblock id.
   const block = useMutation({
     mutationFn: async (i: RoadblockInput) => {
@@ -39,12 +43,14 @@ export function MaterialRequestForm({ jobId, userId, materials, tasks, open: sho
       void queryClient.invalidateQueries({ queryKey: myJobsKey })
     },
   })
-  const [jobMaterialId, setJobMaterialId] = useState<string | null>(null)
-  const [description, setDescription] = useState('')
-  const [unit, setUnit] = useState('')
-  const [quantity, setQuantity] = useState('')
-  const [neededBy, setNeededBy] = useState('')
-  const [note, setNote] = useState('')
+  const [jobMaterialId, setJobMaterialId] = useState<string | null>(draft.jobMaterialId ?? null)
+  const [description, setDescription] = useState(draft.description ?? '')
+  const [unit, setUnit] = useState(draft.unit ?? '')
+  const [quantity, setQuantity] = useState(draft.quantity ?? '')
+  const [neededBy, setNeededBy] = useState(draft.neededBy ?? '')
+  const [note, setNote] = useState(draft.note ?? '')
+  useEffect(() => saveFieldDraft(draftKey, { jobMaterialId, description, unit, quantity, neededBy, note, blocks }),
+    [draftKey, jobMaterialId, description, unit, quantity, neededBy, note, blocks])
   const [files, setFiles] = useState<File[]>([])
   const { post, saved, problem, failedPhotos, retryPhotos } = usePhotoPost<RequestInput & { blocks: string | null }>(jobId, (i) => submitRequest(createClient(), userId, i), (i) => {
     void queryClient.invalidateQueries({ queryKey: myRequestsKey(jobId) })

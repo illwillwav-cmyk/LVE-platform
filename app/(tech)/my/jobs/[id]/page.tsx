@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ClipboardCheck, FileText, Navigation, PackagePlus, Phone } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, FileText, PackagePlus, Phone } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { usePathname, useRouter } from 'next/navigation'
@@ -12,21 +12,26 @@ import { MaterialsList } from '@/components/job/materials-list'
 import { LoadError } from '@/components/load-error'
 import { SiteFiles } from '@/components/site/site-files'
 import { SiteNotes } from '@/components/site/site-notes'
+import { SiteSearch } from '@/components/site/site-search'
+import { BeforeYouGo, DirectionsButton } from '@/components/tech/before-you-go'
 import { CheckInButton, CheckInCard, meQuery, useMyOpenEntry, useNow } from '@/components/tech/check-in-card'
 import { CheckoutFlow } from '@/components/tech/checkout/checkout-flow'
 import { DailyReportForm } from '@/components/tech/daily-report-form'
+import { CallDevice } from '@/components/tech/devices/call-device'
 import { JobDevices } from '@/components/tech/devices/job-devices'
 import { MaterialPickupCard } from '@/components/tech/material-pickup-card'
 import { MaterialRequestForm } from '@/components/tech/material-request-form'
 import { MyRequests } from '@/components/tech/my-requests'
 import { MyTaskCard } from '@/components/tech/my-task-card'
 import { NoteForm } from '@/components/tech/note-form'
+import { PartsUsed } from '@/components/tech/parts-used'
 import { PrintsSheet } from '@/components/tech/prints-sheet'
 import { RoadblockForm } from '@/components/tech/roadblock-form'
 import { RoadblockList } from '@/components/tech/roadblock-list'
 import { ScopeOfWork } from '@/components/tech/scope-of-work'
 import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
 import { TodayLists } from '@/components/tech/today-list'
+import { SiteLogins } from '@/components/vault/site-logins'
 import { ActionBar } from '@/components/tech/ui/action-bar'
 import { AppShell } from '@/components/tech/ui/app-shell'
 import { TechCard } from '@/components/tech/ui/card'
@@ -64,7 +69,7 @@ export default function MyJobPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ view?: string; sheet?: string }>
+  searchParams: Promise<{ view?: string; sheet?: string; device?: string }>
 }) {
   const { id } = use(params)
   const sp = use(searchParams)
@@ -90,11 +95,12 @@ export default function MyJobPage({
   const [today] = useState(localToday)
   const now = useNow()
   const load = useQuery({ queryKey: myJobKey(id), queryFn: () => fetchMyJob(createClient(), id), refetchInterval: 5 * 60_000 })
-  const log = useQuery({ ...fieldLogQuery(id), enabled: !!load.data })
+  // One wave with the job: row-level security gives these nothing for a job the tech can't see, and `load` shows that.
+  const log = useQuery(fieldLogQuery(id))
   const { data: me } = useQuery(meQuery)
   const open = useMyOpenEntry(me || undefined)
-  const time = useQuery({ queryKey: myTimeKey(id), queryFn: () => fetchMyTime(createClient(), id, me!), enabled: !!me && !!load.data })
-  const roadblocks = useQuery({ queryKey: jobRoadblocksKey(id), queryFn: () => fetchJobRoadblocks(createClient(), id), refetchInterval: 15_000, enabled: !!load.data })
+  const time = useQuery({ queryKey: myTimeKey(id), queryFn: () => fetchMyTime(createClient(), id, me!), enabled: !!me })
+  const roadblocks = useQuery({ queryKey: jobRoadblocksKey(id), queryFn: () => fetchJobRoadblocks(createClient(), id), refetchInterval: 15_000 })
 
   // Desktop left-column Today list data (already cached from /my).
   const allJobs = useQuery({ queryKey: myJobsKey, queryFn: () => fetchMyJobs(createClient()), staleTime: 30_000 })
@@ -224,6 +230,7 @@ export default function MyJobPage({
   return (
     <AppShell left={leftColumn} right={rightColumn}>
       <div className="flex flex-col gap-4 pb-64 text-base lg:pb-4 [&_button]:scroll-mb-60 [&_a]:scroll-mb-60">
+        {load.isError ? <LoadError phone saved what="the job" onRetry={() => load.refetch()} /> : null}
         <TechCard className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
@@ -246,22 +253,7 @@ export default function MyJobPage({
                 <FileText className="size-4" aria-hidden />
                 Prints
               </Button>
-              {job.site_address ? (
-                <Button
-                  variant="outline"
-                  className="h-11 gap-1.5 px-3 text-base"
-                  render={
-                    <a
-                      href={`https://maps.google.com/?q=${encodeURIComponent(job.site_address)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    />
-                  }
-                >
-                  <Navigation className="size-4" aria-hidden />
-                  Directions
-                </Button>
-              ) : null}
+              {job.site_address ? <DirectionsButton address={job.site_address} /> : null}
             </div>
           </div>
 
@@ -292,6 +284,7 @@ export default function MyJobPage({
 
         {tab === 'tasks' ? (
           <div className="flex flex-col gap-4">
+            <BeforeYouGo job={job} userId={me} onSite={checkedInHere} onAllNotes={() => showTab('site')} />
             <MaterialPickupCard jobId={id} />
 
             <Section title="My tasks">
@@ -346,13 +339,23 @@ export default function MyJobPage({
               )}
             </Section>
 
+            <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('parts')}>
+              <Boxes className="size-4" aria-hidden />
+              Log parts used
+            </Button>
+
             <div className="hidden lg:block">
               <ActionBar primary={primaryAction} />
             </div>
           </div>
         ) : null}
 
-        {tab === 'devices' ? <JobDevices jobId={id} propertyId={job.property_id} userId={me ?? null} /> : null}
+        {tab === 'devices' ? (
+          <div className="flex flex-col gap-4">
+            {job.device_id ? <CallDevice deviceId={job.device_id} /> : null}
+            <JobDevices jobId={id} propertyId={job.property_id} userId={me ?? null} />
+          </div>
+        ) : null}
 
         {tab === 'info' ? (
           <div className="flex flex-col gap-4">
@@ -481,12 +484,22 @@ export default function MyJobPage({
           <div className="flex flex-col gap-4">
             {job.property_id ? (
               <>
+                <Section title="Search this site">
+                  <TechCard>
+                    <SiteSearch propertyId={job.property_id} customerId={job.customer_id} jobId={id} />
+                  </TechCard>
+                </Section>
                 <Section title="Site notes">
                   <TechCard className="flex flex-col gap-2">
                     <p className="text-muted-foreground">
                       Stays with this address for every future job: gate codes, parking, where the panel is.
                     </p>
                     <SiteNotes propertyId={job.property_id} canEdit={false} customerId={job.customer_id} />
+                  </TechCard>
+                </Section>
+                <Section title="Logins" id="logins">
+                  <TechCard>
+                    <SiteLogins key={sp.device ?? ''} propertyId={job.property_id} deviceId={sp.device ?? null} />
                   </TechCard>
                 </Section>
                 <Section title="Other jobs at this site">
@@ -560,6 +573,16 @@ export default function MyJobPage({
       </TechSheet>
 
       <TechSheet
+        open={activeSheet === 'parts'}
+        onOpenChange={(o) => {
+          if (!o) closeSheet()
+        }}
+        title="Parts used"
+      >
+        {me ? <PartsUsed jobId={id} userId={me} materials={materials} /> : null}
+      </TechSheet>
+
+      <TechSheet
         open={activeSheet === 'switch'}
         onOpenChange={(o) => {
           if (!o) closeSheet()
@@ -603,6 +626,7 @@ export default function MyJobPage({
             if (!o) closeSheet()
           }}
           jobId={id}
+          propertyId={job.property_id}
           userId={me}
           tasks={tasks}
           materials={materials}

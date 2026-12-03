@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { fetchSupervisorBadges, supervisorBadgesKey } from '@/lib/field'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { lockVault } from '@/lib/vault'
 
 // Crew-safe (the guide pages render it too): no money import.
 const desktopPrimaryLinks = [
@@ -93,6 +94,7 @@ export function FieldHeader() {
   async function signOut() {
     setDrawerOpen(false)
     clearOfflineCache()
+    await lockVault()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

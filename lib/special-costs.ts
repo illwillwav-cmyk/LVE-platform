@@ -1,6 +1,7 @@
 // Office-only customer special costs (customer_item_costs). Never import from /my or /field (lib/tech.test.ts).
 // A PO line's special cost is chosen by the database (private.po_line_default_cost); this is the estimate side.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { phoenixDay } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import type { LineRow } from '@/lib/estimate-data'
 import { fetchAll } from '@/lib/paging'
@@ -13,9 +14,8 @@ export const specialCostsKey = ['customer-item-costs'] as const
 export const customerSpecialCostsKey = (customerId: string) => [...specialCostsKey, 'customer', customerId] as const
 export const itemSpecialCostsKey = (itemId: string) => [...specialCostsKey, 'item', itemId] as const
 
-const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit' })
 // YYYY-MM-DD in Phoenix, the day the database compares expires_on with.
-export const phoenixDay = (d: Date) => dayFmt.format(d)
+export { phoenixDay }
 
 // An expiry is the last day it counts: "expires today" still applies today.
 export const isExpired = (row: Pick<SpecialCostRow, 'expires_on'>, today: Date) =>

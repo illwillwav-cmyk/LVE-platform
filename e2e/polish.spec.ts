@@ -64,11 +64,11 @@ test('1. Setup list ticks as items are completed, hides with Not needed, and syn
   jobUrl = page.url()
   jobId = jobUrl.split('/').pop()!
 
-  // Overview shows "Get this job ready" and "Ready n of 6"
+  // Overview shows "Get this job ready" and "Ready n of 8"
   const card = page.getByRole('region', { name: 'Get this job ready' })
   await expect(card).toBeVisible()
-  const countText = await card.getByText(/^Ready \d of 6$/).textContent()
-  expect(countText).toMatch(/^Ready [0-5] of 6$/)
+  const countText = await card.getByText(/^Ready \d of 8$/).textContent()
+  expect(countText).toMatch(/^Ready [0-7] of 8$/)
   const ready0 = Number(countText!.split(' ')[1])
 
   // Office Home shows Set up job with that count
@@ -82,7 +82,7 @@ test('1. Setup list ticks as items are completed, hides with Not needed, and syn
   await page.getByLabel('Site contact').fill('Alex 480-555-0199')
   await page.getByLabel('Site contact').blur()
   await expect(card.getByText('Alex 480-555-0199')).toBeVisible()
-  await expect(card.getByText(`Ready ${ready0 + 1} of 6`)).toBeVisible()
+  await expect(card.getByText(`Ready ${ready0 + 1} of 8`)).toBeVisible()
 
   // Rename the General task (and assign Dev Tech for later scenarios)
   await page.goto(`${jobUrl}?tab=tasks`)
@@ -108,7 +108,7 @@ test('1. Setup list ticks as items are completed, hides with Not needed, and syn
   await expect(card.getByText('1 print uploaded')).toBeVisible()
   await expect(card.getByText(/No one is assigned yet/)).toHaveCount(0)   // Crew ticked by assigning Dev Tech
   await expect(card.getByText(/still called "General"/)).toHaveCount(0)   // Tasks ticked by the rename itself
-  await expect(card.getByText(`Ready ${ready0 + 4} of 6`)).toBeVisible()
+  await expect(card.getByText(`Ready ${ready0 + 4} of 8`)).toBeVisible()
 
   // Press "Not needed for this job" on every remaining line
   const notNeeded = card.getByRole('button', { name: 'Not needed for this job' })
@@ -184,9 +184,9 @@ test('3. Target margin sets material markup and hits exact margin with 10% overh
   await margin.fill('20%')
   await margin.blur()
 
-  // Material markup reads 25.00% and totals bar Margin reads 20.00%
+  // Material markup reads 25.00% and totals bar Net margin reads 20.00%
   await expect(page.getByLabel('Material markup')).toHaveValue('25.00%')
-  await expect(page.getByLabel('Estimate totals')).toContainText('Margin 20.00%')
+  await expect(page.getByLabel('Estimate totals')).toContainText('Net margin 20.00%')
 })
 
 test('4. Show more caps Customers at 100 rows and search finds past the cap without pressing', async ({ page }) => {

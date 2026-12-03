@@ -14,13 +14,19 @@ export async function getSessionRole() {
   const supabase = await createClient()
   // getUser, not getClaims: only the auth server knows a person's access was removed (banned) while their
   // token is still unexpired, and it then answers with an error, which is treated as signed out.
-  const { data } = await supabase.auth.getUser()
+  // The token's id (checked locally) lets the role lookup run alongside getUser: one round trip to the database's
+  // region instead of two. Nothing is returned unless getUser agrees it is the same, still-allowed person.
+  const sub = (await supabase.auth.getClaims()).data?.claims.sub
+  if (!sub) return null
+  const [{ data }, { data: profile, error }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from('profiles').select('role').eq('id', sub).maybeSingle(),
+  ])
   const userId = data?.user?.id
   // Someone still on the starting password the office gave them may only choose their own (the proxy sends their
   // pages to /auth/set-password); every helper here treats them as signed out, so actions and routes refuse them.
-  if (!userId || data.user?.app_metadata?.must_change_password) return null
+  if (!userId || userId !== sub || data.user?.app_metadata?.must_change_password) return null
   // A failed lookup must surface, not demote an office user to "no access"; a missing row is just no role.
-  const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
   if (error) throw new Error(`Profile lookup failed: ${error.message}`)
   return { supabase, userId, role: profile?.role ?? null }
 }

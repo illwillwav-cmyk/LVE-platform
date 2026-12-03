@@ -394,7 +394,8 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
 
       {/* Tabs + Search */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+        {/* Phones: two even rows of finger-sized tabs and a full-width filter. */}
+        <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
           {([
             ['warehouse', 'Warehouse'],
             ['tech_van', 'Tech Vans'],
@@ -405,6 +406,7 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
               key={id}
               size="sm"
               variant={tab === id ? 'default' : 'outline'}
+              className="max-sm:h-11 max-sm:text-base"
               onClick={() => setTab(id)}
             >
               {label}
@@ -413,7 +415,7 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
         </div>
         {tab !== 'activity' && (
           <Input
-            className="h-9 w-full sm:w-64"
+            className="h-9 w-full max-sm:h-11 max-sm:text-base sm:w-64"
             placeholder="Filter parts or bins…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -422,9 +424,34 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
       </div>
 
       {locationsLoad.isError || stockLoad.isError ? (
-        <LoadError what="inventory" onRetry={() => { locationsLoad.refetch(); stockLoad.refetch() }} />
-      ) : tab === 'activity' ? (
-        <div className="overflow-x-auto rounded-md border">
+        // A failed refresh over the copy kept on the phone (lib/offline-cache.ts) still shows that copy, and says so.
+        <LoadError phone={!canManage} saved={Boolean(locationsLoad.data && stockLoad.data)} what="inventory"
+          onRetry={() => { locationsLoad.refetch(); stockLoad.refetch() }} />
+      ) : null}
+      {(locationsLoad.isError || stockLoad.isError) && !(locationsLoad.data && stockLoad.data) ? null : tab === 'activity' ? (<>
+        {/* Phones: one card per move; the table from sm up. */}
+        <ul className="flex flex-col divide-y rounded-md border sm:hidden">
+          {(txLoad.data ?? []).map((tx) => {
+            const from = tx.from_location_id ? locMap.get(tx.from_location_id)?.name : null
+            const to = tx.to_location_id ? locMap.get(tx.to_location_id)?.name : null
+            return (
+              <li key={tx.id} className="flex flex-col gap-0.5 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 font-medium break-words">
+                    <Badge variant="outline" className="mr-2 capitalize">{tx.transaction_type}</Badge>
+                    {itemMap.get(tx.item_id)?.name ?? 'Item'}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{Number(tx.quantity)}</span>
+                </div>
+                <span className="text-sm break-words text-muted-foreground">
+                  {[new Date(tx.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+                    [from, to].filter(Boolean).join(' → '), tx.performed_by_name, tx.note].filter(Boolean).join(' · ')}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-md border sm:block">
           <table className="w-full text-sm [&_td]:px-3 [&_th]:px-3">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
@@ -459,7 +486,7 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
             </tbody>
           </table>
         </div>
-      ) : filteredLocations.length === 0 ? (
+      </>) : filteredLocations.length === 0 ? (
         <p className="rounded-md border p-6 text-sm text-muted-foreground">
           No {LOCATION_TYPE_LABELS[tab]} locations yet.
           {canManage && <> Click <strong>Add Van / Site</strong> to create one.</>}
@@ -486,8 +513,28 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
                 </div>
                 {locRows.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No stock currently recorded here.</p>
-                ) : (
-                  <div className="overflow-x-auto">
+                ) : (<>
+                  {/* Phones: one card per part (name, then on hand · min · bin · part #); the table from sm up. */}
+                  <ul className="flex flex-col divide-y sm:hidden">
+                    {locRows.map((row) => {
+                      const low = Number(row.min_quantity) > 0 && Number(row.quantity) <= Number(row.min_quantity)
+                      return (
+                        <li key={row.id} className={`flex flex-col gap-0.5 py-2 ${low ? 'bg-amber-50/70' : ''}`}>
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="min-w-0 font-medium break-words">
+                              {row.item?.name ?? 'Catalog Item'}
+                              {low && <Badge variant="outline" className="ml-2 border-amber-300 bg-amber-100 text-amber-900">Low</Badge>}
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums">{Number(row.quantity)} {row.item?.unit ?? ''}</span>
+                          </div>
+                          <span className="text-sm break-words text-muted-foreground">
+                            {[Number(row.min_quantity) ? `Min ${Number(row.min_quantity)}` : '', row.bin_location, row.item?.part_number].filter(Boolean).join(' · ') || 'No bin or part #'}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <div className="hidden overflow-x-auto sm:block">
                     <table className="w-full text-sm [&_td]:px-2 [&_th]:px-2">
                       <thead>
                         <tr className="border-b text-left text-xs text-muted-foreground">
@@ -517,7 +564,7 @@ export function InventoryBoard({ canManage }: { canManage: boolean }) {
                       </tbody>
                     </table>
                   </div>
-                )}
+                </>)}
               </section>
             )
           })}

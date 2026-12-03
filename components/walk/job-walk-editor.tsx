@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { WalkBooking } from '@/components/walk/walk-booking'
 import { CustomerPicker } from '@/components/customer-picker'
 import { FlowBar } from '@/components/flow-bar'
 import { useThumbUrl } from '@/components/job/field-log'
@@ -354,6 +355,8 @@ export function JobWalkEditor({
           </div>
         </div>
       </section>
+
+      <WalkBooking key={`${walk.visit_starts_at}-${walk.visit_ends_at}-${walk.visit_assignee_id}`} walk={walk} onSaved={invalidate} />
 
       {/* Camera & Site Photos Section */}
       <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-label="Site photos">

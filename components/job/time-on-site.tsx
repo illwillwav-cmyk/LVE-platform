@@ -10,6 +10,7 @@ import { jobTaskTitlesQuery, TimeEntryDialog, type EntryTarget } from '@/compone
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button } from '@/components/ui/button'
+import { azMidnight } from '@/lib/az-clock'
 import type { ReportRow } from '@/lib/field-log'
 import { createClient } from '@/lib/supabase/client'
 import { clock, dayName, dayRows, entryHours, fetchJobTime, hoursText, isStale, jobTimeKey, mapsLink, officeTag, type TimeEntry } from '@/lib/time'
@@ -97,7 +98,7 @@ export function TimeOnSite({ jobId, reports, readOnly, correct = true }: { jobId
               return (
                 <Fragment key={key}>
                   <tr className="border-b max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:rounded-md max-sm:border max-sm:p-3">
-                    <td className="py-1 whitespace-nowrap">{dayName(`${r.day}T00:00`)}</td>
+                    <td className="py-1 whitespace-nowrap">{dayName(azMidnight(r.day).toISOString())}</td>
                     <td className="break-words max-sm:text-right max-sm:font-medium">{r.userName}</td>
                     <td className="text-right tabular-nums max-sm:text-left max-sm:after:content-['_on_site']">{hoursText(r.onSite)}</td>
                     <td className="text-right tabular-nums max-sm:after:content-['_reported'] max-sm:empty:hidden">{r.reported !== null && hoursText(r.reported)}</td>

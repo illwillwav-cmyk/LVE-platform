@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(22);
 
 -- fixtures, as postgres: O = office, T and T2 = tech, S = supervisor
 insert into auth.users (id, email) values
@@ -42,7 +42,7 @@ select is_empty($$select table_name from information_schema.role_table_grants
                   where table_schema = 'public' and grantee = 'anon'$$, 'anon has no table privileges');
 -- the `not in` list is the allow-list of tables a tech may read; a later stage adds a table to it by name, and only one with no money columns
 select is_empty($$select tablename, policyname from pg_policies where schemaname = 'public'
-                  and tablename not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts')
+                  and tablename not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
                   and coalesce(qual,'') || coalesce(with_check,'') !~ '(is_office|version_editable|can_see_prices)'$$,
                 'every policy outside the allow-list is office-only');
 -- the supervisor's price arm reads and never writes
@@ -63,7 +63,7 @@ select is_empty($$select c.table_name::text, c.column_name::text from informatio
 -- a tech table may gain a column only by also editing this guard
 select is_empty($$select table_name::text, column_name::text from information_schema.columns
                   where table_schema = 'public'
-                    and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts')
+                    and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
                     and column_name ~ '(^|_)(cost|price|cents|markup|margin|sell|rate|value|total|tax|budget|overhead|amount|bp)(_|$)'
                     and (table_name, column_name) not in (('tasks', 'progress_total'))$$,
                 'no table a tech can read has a money-named column (progress_total is a task count, not money)');
@@ -79,12 +79,15 @@ select is_empty($$select relname from pg_class where relnamespace = 'public'::re
 select is_empty($$select tablename, policyname from pg_policies where schemaname = 'public'
                   and tablename = 'customer_item_costs' and coalesce(qual,'') || coalesce(with_check,'') !~ 'is_office'$$,
                 'customer special costs are office-only');
+select is_empty($$select tablename, policyname from pg_policies where schemaname = 'public'
+                  and tablename in ('customer_requests', 'proposal_emails') and coalesce(qual,'') || coalesce(with_check,'') !~ 'is_office'$$,
+                'customer requests and proposal emails are office-only');
 select results_eq($$select proname::text collate "default" from pg_proc where pronamespace = 'public'::regnamespace
                   and prosecdef order by 1$$,
-                  $$values ('clock_in_by_job_number'), ('confirm_material_fulfillment'), ('convert_job_walk_to_estimate'), ('generate_job_pos_from_bom'),
+                  $$values ('clock_in_by_job_number'), ('confirm_material_fulfillment'), ('convert_job_walk_to_estimate'), ('create_service_call'), ('generate_job_pos_from_bom'),
                           ('get_proposal_by_token'), ('house_standards'), ('import_jobber_job_details'), ('import_jobber_jobs'), ('job_bom'), ('job_budget'), ('list_crew_catalog_items'), ('mark_proposal_viewed'),
-                          ('record_inventory_transaction'), ('save_house_standards'), ('site_other_jobs'), ('site_summaries')$$,
-                  'the only security-definer functions in public are the proposal-link, supervisor bid read, house-standards, open-job clock-in, purchasing, job-walk, inventory, site other-jobs, office Sites list and Jobber job import ones');
+                          ('record_inventory_transaction'), ('save_house_standards'), ('service_call_site'), ('sign_proposal'), ('site_other_jobs'), ('site_summaries'), ('vault_events'), ('vault_revealed_by')$$,
+                  'the only security-definer functions in public are the proposal-link, supervisor bid read, house-standards, open-job clock-in, purchasing, job-walk, inventory, site other-jobs, office Sites list, Jobber job import, proposal signing, take-a-call and office vault-activity ones');
 
 select * from finish();
 rollback;

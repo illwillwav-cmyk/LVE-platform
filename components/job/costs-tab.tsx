@@ -60,7 +60,7 @@ export function CostsTab({ jobId }: { jobId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <h2 className="font-medium">Bid against actual</h2>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">{/* relative: the sr-only header text scrolls with the table, not the page */}
         <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
           <thead>
             <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
@@ -75,7 +75,7 @@ export function CostsTab({ jobId }: { jobId: string }) {
               const ls = s.labourCents === null || !bidRow ? null : budgetState(s.labourCents, s.bidLabourCents)
               return (
                 <tr key={s.sectionId ?? 'none'} className="border-b">
-                  <td className="py-1 break-words">{s.name}</td>
+                  <td className="py-1 break-words max-sm:min-w-40">{s.name}</td>
                   <td className="text-right">{bidRow ? formatHoursShort(s.bidHours) : dash}</td>
                   <td className="text-right">{formatHoursShort(s.usedHours)}</td>
                   <td className="text-right">{bidRow ? formatHoursShort(s.bidHours - s.usedHours) : dash}</td>

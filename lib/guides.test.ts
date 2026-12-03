@@ -4,7 +4,7 @@ import type { Database } from './database.types'
 import type { NoteRow, ReportRow } from './field-log'
 import { hasPrice, PRICE_MESSAGE } from './guide-text'
 import {
-  applyGuideEdit, canEditTip, groupRecurring, prefillFrom, publishRevision, OlderBaseError, recurringLabel, feedbackCounts, threadTips, tipsOnStep, filterGuides, validateReview, guideHistory, readState, taskGuides, submissionFacts, keepUnsaved, moveStep, parseGuideFilter, parseTags, revisionChanges, saveGuideEdit, startFromSource, uploadGuideFiles,
+  applyGuideEdit, canEditTip, compareFolders, groupByFolder, parseFolder, groupRecurring, prefillFrom, publishRevision, OlderBaseError, recurringLabel, feedbackCounts, threadTips, tipsOnStep, filterGuides, validateReview, guideHistory, readState, taskGuides, submissionFacts, keepUnsaved, moveStep, parseGuideFilter, parseTags, revisionChanges, saveGuideEdit, startFromSource, uploadGuideFiles,
   type GuideCard, type GuideComment, type GuideDraft, type GuideFile, type GuideEdit, type GuideRevision, type GuideStep, type RevisionParts,
 } from './guides'
 import type { JobFile } from './job-files'
@@ -19,7 +19,7 @@ it('a tag over 30 characters is refused with a message', () =>
   expect(parseTags(`ok ${'x'.repeat(31)}`)).toBe(`A tag can be at most 30 characters: ${'x'.repeat(31)}`))
 
 const parts = (over: Partial<RevisionParts> = {}): RevisionParts => ({
-  title: 'Cat6', category: 'cabling', tags: ['cat6'], summary: 'S', tools: 'crimper', done_looks_like: 'tested',
+  title: 'Cat6', category: 'cabling', folder: null, tags: ['cat6'], summary: 'S', tools: 'crimper', done_looks_like: 'tested',
   steps: [{ step_key: 'k1', body: 'one', photoPaths: [] }, { step_key: 'k2', body: 'two', photoPaths: [] }, { step_key: 'k3', body: 'three', photoPaths: ['p'] }],
   attachmentPaths: ['a.pdf'], ...over,
 })
@@ -50,7 +50,7 @@ it('a step keeps its number by step_key, so a moved step reads as Steps 2, 3', (
 })
 
 const card = (guideId: string, title: string, category: GuideCard['category'], tags: string[]): GuideCard =>
-  ({ guideId, revisionId: `r${guideId}`, title, category, tags, summary: '', authorName: 'Jo', approvedBy: 'Sam', publishedAt: '2026-11-15', underReview: false })
+  ({ guideId, revisionId: `r${guideId}`, title, category, folder: null, tags, summary: '', authorName: 'Jo', approvedBy: 'Sam', publishedAt: '2026-11-15', underReview: false })
 const cards = [card('1', 'Zip ties', 'cabling', ['cat6']), card('2', 'Aiming a camera', 'cameras', []), card('3', 'Bonding', 'cabling', ['ground'])]
 it('filters by category and tag; a search keeps its own order', () => {
   expect(filterGuides(cards, { category: null, tag: null, ids: null }).map((c) => c.guideId)).toEqual(['2', '3', '1'])
@@ -132,7 +132,7 @@ it('a failed edit stays for Retry until a newer edit writes the same field, or R
 it('applyGuideEdit is idempotent', () => {
   const d: GuideDraft = {
     id: 'r1', created_at: '', guide_id: 'g1', base_revision_id: null, author_id: 'u1', author_name: 'Jo', status: 'draft', title: 'T', summary: '',
-    tools: '', done_looks_like: '', category: 'company', tags: [], submitted_at: null, decided_at: null, published_at: null, decided_by_name: '',
+    tools: '', done_looks_like: '', category: 'company', folder: null, tags: [], submitted_at: null, decided_at: null, published_at: null, decided_by_name: '',
     decision_note: '', steps: [step('a', 1)], files: [],
   }
   const edits = [
@@ -165,7 +165,7 @@ it('a file that fails is handed back and the rest still go', async () => {
 
 const version = (id: string, over: Partial<GuideRevision> = {}): GuideRevision => ({
   id, created_at: '2026-11-01T00:00:00Z', guide_id: 'g1', base_revision_id: null, author_id: 'u1', author_name: 'Jordan', status: 'published',
-  title: 'Cat6', summary: 'S', tools: '', done_looks_like: '', category: 'cabling', tags: [], submitted_at: null, decided_at: null,
+  title: 'Cat6', summary: 'S', tools: '', done_looks_like: '', category: 'cabling', folder: null, tags: [], submitted_at: null, decided_at: null,
   published_at: '2026-11-14T10:00:00Z', decided_by_name: 'Sam', decision_note: '', ...over,
 })
 const sub = (base: string | null, over: Partial<GuideRevision> = {}) =>
@@ -338,4 +338,21 @@ it('publishing over a newer edit is refused with its own error until the lead sa
   error = null
   await publishRevision(pdb, 'r1', true)
   expect(sent).toEqual([{ p_revision_id: 'r1', p_over_newer: false }, { p_revision_id: 'r1', p_over_newer: true }])
+})
+
+it('folders: Company first, Other (no folder) last, the rest A–Z; items keep their order', () => {
+  const items = [{ id: 1, folder: 'unifi' }, { id: 2, folder: null }, { id: 3, folder: 'Company' }, { id: 4, folder: 'Aiphone intercoms' },
+    { id: 5, folder: 'UniFi' }, { id: 6, folder: 'Verkada' }, { id: 7, folder: 'Aiphone intercoms' }]
+  expect(groupByFolder(items).map((g) => [g.folder, g.items.map((i) => i.id)])).toEqual([
+    ['Company', [3]], ['Aiphone intercoms', [4, 7]], ['unifi', [1]], ['UniFi', [5]], ['Verkada', [6]], ['Other', [2]]])
+  expect(['Other', 'b', 'Company', 'A'].sort(compareFolders)).toEqual(['Company', 'A', 'b', 'Other'])
+  expect(groupByFolder([])).toEqual([])
+})
+it('a folder name is trimmed, empty means none, at most 60 characters, no price', () => {
+  expect(parseFolder('  UniFi ')).toEqual({ folder: 'UniFi' })
+  expect(parseFolder('   ')).toEqual({ folder: null })
+  expect(parseFolder('x'.repeat(60))).toEqual({ folder: 'x'.repeat(60) })
+  expect(parseFolder('x'.repeat(61))).toBe('A folder name can be at most 60 characters.')
+  expect(parseFolder('Kits $40')).toBe(PRICE_MESSAGE)
+  expect(revisionChanges(parts(), parts({ folder: 'UniFi' }))).toEqual(['Folder'])
 })

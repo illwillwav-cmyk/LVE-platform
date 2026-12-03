@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types'
+import type { QueryClient } from '@tanstack/react-query'
 import { fetchAll } from '@/lib/paging'
 import { createClient } from '@/lib/supabase/client'
 
@@ -41,8 +42,19 @@ export function catalogChanges(line: LineRow, item: ItemRow): CatalogPatch {
   return Object.fromEntries(catalogFields.filter((f) => line[f] !== item[f]).map((f) => [f, line[f]]))
 }
 
+// The catalogue, assemblies, labour classes and company settings change rarely and only from the office's own saves,
+// which update or invalidate them: kept fresh for 10 minutes so opening an estimate doesn't download them again.
+export const catalogueStaleTime = 10 * 60_000
+
+// Assemblies embed their items, so a catalogue change reloads both.
+export function invalidateCatalogue(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: ['items'] })
+  queryClient.invalidateQueries({ queryKey: ['assemblies'] })
+}
+
 export const itemsQuery = {
   queryKey: ['items'],
+  staleTime: catalogueStaleTime,
   queryFn: (): Promise<ItemRow[]> => {
     const db = createClient()
     return fetchAll((from, to) => db.from('items').select('*').order('name').order('id').range(from, to))
@@ -52,6 +64,7 @@ export const itemsQuery = {
 // Office only (RLS): the Company tab and the House standards tab's labour rates share this cache.
 export const companySettingsQuery = {
   queryKey: ['company-settings'],
+  staleTime: catalogueStaleTime,
   queryFn: async (): Promise<CompanySettingsRow> => {
     const { data, error } = await createClient().from('company_settings').select('*').single()
     if (error) throw error
@@ -66,6 +79,7 @@ export async function saveCompanySettings(patch: Partial<CompanySettingsRow>): P
 
 export const labourClassesQuery = {
   queryKey: ['labour-classes'],
+  staleTime: catalogueStaleTime,
   queryFn: async (): Promise<LabourClassRow[]> => {
     const { data, error } = await createClient().from('labour_classes').select('*').order('sort_order').order('name')
     if (error) throw error
@@ -78,6 +92,7 @@ export type AssemblyRow = Database['public']['Tables']['assemblies']['Row'] & { 
 
 export const assembliesQuery = {
   queryKey: ['assemblies'],
+  staleTime: catalogueStaleTime,
   queryFn: (): Promise<AssemblyRow[]> => {
     const db = createClient()
     return fetchAll((from, to) =>

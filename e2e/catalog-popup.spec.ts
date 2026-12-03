@@ -62,10 +62,8 @@ test('a line adds itself to the catalog, changes its catalog item, and a locked 
   await other.getByRole('dialog').getByLabel('Manufacturer').fill('Axis Communications')
   await other.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(other.getByText('Item saved')).toBeVisible()
-  // Coming back to the tab reloads the items under the open popup.
-  const refetched = page.waitForResponse((r) => r.url().includes('/rest/v1/items') && r.request().method() === 'GET')
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
-  await refetched
+  // The catalogue stays cached here (10 min), so the popup still shows "Axis"; its save sends only the fields changed
+  // here, so the other tab's manufacturer survives (checked below).
   await dialog.getByLabel('Part number').fill('CP-TEST-2')
   await dialog.getByLabel('Unit cost').fill('18')
   await dialog.getByLabel('Also use these values on this line').uncheck()

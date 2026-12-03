@@ -57,7 +57,9 @@ test("office prices an estimate, sends it, and the customer's view is tracked", 
   const viewWrite = view.waitForResponse((r) => r.url().endsWith('/viewed') && r.request().method() === 'POST')
   await view.goto(link)
   expect((await viewWrite).status()).toBe(204)
-  await expect(view.getByText('$4,047.16').first()).toBeVisible()
+  // The proposal's tax line is off by default (owner, Dec 1), so the customer sees the pre-tax total
+  await expect(view.getByText('$3,823.60').first()).toBeVisible()
+  await expect(view.getByText('$4,047.16')).toHaveCount(0)
   await expect(view.getByText('Total', { exact: false }).first()).toBeVisible()
   const html = await view.content()
   expect(html).not.toContain('189.50')

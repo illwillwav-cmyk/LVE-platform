@@ -123,4 +123,13 @@ describe('todayCards', () => {
     expect(out.tomorrow.map((c) => c.jobId)).toEqual(['j2'])
     expect(out.otherJobs.map((j) => j.id)).toEqual(['j1', 'j3'])
   })
+
+  it("lists today's route in visit order, one stop per job, whichever job is Now", () => {
+    const [j1, j2, j3, j4] = [makeJob('j1', 1001), makeJob('j2', 1002), makeJob('j3', 1003), makeJob('j4', 1004)]
+    const out = todayCards(
+      [makeVisit('v3', j3, 15, 16), makeVisit('v1', j1, 8, 9), makeVisit('v2', j2, 11, 12), makeVisit('v1b', j1, 13, 14), makeVisit('v4', j4, 9, 10, 1)],
+      [j1, j2, j3, j4], 'j3', NOW)
+    expect(out.now?.jobId).toBe('j3')
+    expect(out.route.map((c) => [c.jobId, c.address, c.current])).toEqual([['j1', '1001 Main St', false], ['j2', '1002 Main St', false], ['j3', '1003 Main St', true]])
+  })
 })

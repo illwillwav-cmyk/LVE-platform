@@ -19,30 +19,28 @@ import { ChangeOrdersTab } from '@/components/job/change-orders-tab'
 import { CloseoutTab } from '@/components/job/closeout-tab'
 import { CostsTab } from '@/components/job/costs-tab'
 import { FlowBar } from '@/components/flow-bar'
+import { ServiceCallLine } from '@/components/service/service-call-line'
 import { LoadError } from '@/components/load-error'
 import { Roadblocks } from '@/components/roadblock/roadblock-list'
 import { TaskViews } from '@/components/task/task-views'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { closeoutKey, formatDay, warrantyEnds } from '@/lib/closeout'
-import { jobFlow } from '@/lib/flow'
+import { jobFlow, serviceFlow } from '@/lib/flow'
+import { JOB_GROUPS, jobSection } from '@/lib/job-sections'
+import { jobPosKey } from '@/lib/purchasing'
 import { officeHomeKey } from '@/lib/home'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
 import { applyJobEdit, estimateJobKey, fetchJob, JOB_GONE, jobKey, saveJobEdit, type JobData, type JobEdit } from '@/lib/jobs'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import { createClient } from '@/lib/supabase/client'
 
-// Costs is office only: this page sits in the office layout, which sends anyone else away.
-const TABS = ['Overview', 'Plan', 'Tasks', 'Roadblocks', 'Scope', 'Change orders', 'Costs', 'Materials', 'Files', 'Field log', 'Closeout'] as const
-const slug = (t: string) => t.toLowerCase().replace(' ', '-')
-
 export default function JobPage({ params, searchParams }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; materials?: string }>
+  searchParams: Promise<{ tab?: string; materials?: string; visit?: string }>
 }) {
   const { id } = use(params)
   const query = use(searchParams)
-  const tab = TABS.map(slug).includes(query.tab ?? '') ? query.tab! : 'overview'
   const byTask = query.materials === 'task'
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -70,16 +68,35 @@ export default function JobPage({ params, searchParams }: {
     refetchInterval: 30_000,
     queryFn: async () => {
       const db = createClient()
-      const [estRes, walkRes, probRes] = await Promise.all([
+      const [estRes, walkRes, probRes, visitRes, taskCrewRes] = await Promise.all([
         estId ? db.from('estimates').select('estimate_number, jobber_quote_url').eq('id', estId).maybeSingle() : { data: null },
         estId ? db.from('job_walks').select('id').eq('converted_estimate_id', estId).maybeSingle() : { data: null },
         db.from('roadblocks').select('id', { count: 'exact', head: true }).eq('job_id', id).eq('kind', 'problem').eq('status', 'open'),
+        db.from('job_schedules').select('id, job_schedule_assignees(user_id)').eq('job_id', id).neq('status', 'cancelled'),
+        db.from('task_assignees').select('user_id', { count: 'exact', head: true }).eq('job_id', id),
       ])
+      // Unknown (a failed read) leaves the next step as Close out rather than guessing.
+      const plan = visitRes.error || taskCrewRes.error ? null : {
+        hasVisit: visitRes.data.length > 0,
+        hasCrew: visitRes.data.some((v) => v.job_schedule_assignees.length > 0) || (taskCrewRes.count ?? 0) > 0,
+      }
       return {
         est: estRes.data ?? null,
         walk: walkRes.data ?? null,
         openProblems: probRes.count ?? 0,
+        plan,
       }
+    },
+  })
+  // Material lines not covered, and a check-in (job_flow_counts). Under the PO key, so a new PO or a status change moves
+  // the next step on.
+  const counts = useQuery({
+    queryKey: [...jobPosKey(id), 'flow-counts'],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('job_flow_counts', { p_job_id: id })
+      if (error) throw error
+      return data[0] ?? null   // none: the job isn't active
     },
   })
   const office = useMemo(() => profiles?.filter((p) => p.role === 'office'), [profiles])
@@ -118,16 +135,30 @@ export default function JobPage({ params, searchParams }: {
   const { job } = data
   const cancelled = job.status === 'cancelled'
   const go = (q: Record<string, string>) => router.replace(`/jobs/${id}?${new URLSearchParams(q)}`, { scroll: false })
+  // null while either read is loading or failed: no next step is guessed, and the setup card shows the error
+  const plan = flowMeta.data?.plan && counts.isSuccess
+    ? { ...flowMeta.data.plan, unordered: counts.data?.unordered_count ?? 0, hasCheckin: counts.data?.has_checkin ?? false } : null
+  const planRetry = flowMeta.isError || counts.isError || (flowMeta.isSuccess && !flowMeta.data.plan)
+    ? () => { flowMeta.refetch(); counts.refetch() } : undefined
   const flow = jobFlow(
-    { id: job.id, status: job.status, estimate_id: job.estimate_id, job_number: job.job_number, phase_no: job.phase_no },
+    { id: job.id, status: job.status, estimate_id: job.estimate_id, job_number: job.job_number, phase_no: job.phase_no,
+      customer_id: job.customer_id, property_id: job.property_id, setup_hidden: job.setup_hidden },
     flowMeta.data?.walk ?? null,
     flowMeta.data?.est ?? null,
     flowMeta.data?.openProblems ?? 0,
+    plan,
   )
+  const callFlow = job.kind === 'service' ? serviceFlow(job, flowMeta.data?.plan?.hasVisit ?? null) : null
+  const groups = JOB_GROUPS.filter((g) => job.kind === 'install' || g.id !== 'closeout')
+  const { group, section: tab } = jobSection(query.tab, groups)   // a service job has no Closeout: ?tab=closeout lands on Overview
 
   return (
     <div className="flex flex-col gap-3">
-      <FlowBar flow={flow} />
+      {/* a service call has no walk, estimate or Jobber quote: only its next step */}
+      {job.kind === 'install' && <FlowBar flow={flow} />}
+      {callFlow?.next && !cancelled && (
+        <FlowBar flow={callFlow} onAction={(a) => mutate({ type: 'job.update', patch: a === 'complete' ? { status: 'complete' } : { service_billing: 'invoiced' } })} />
+      )}
       <header className="flex flex-wrap items-center gap-3">
         <span className="font-mono text-sm text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
         <h1 className="min-w-0 text-lg font-semibold break-words">{job.title}</h1>
@@ -139,20 +170,36 @@ export default function JobPage({ params, searchParams }: {
           <Link className="text-sm underline" href={`/estimates/${job.project_estimate_id}`}>Phase {job.phase_no} of project {job.project.title}</Link>
         )}
         <JobDevicesLine job={job} />
+        {job.kind === 'service' && <ServiceCallLine job={job} />}
       </header>
       {cancelled && <p role="status" className="rounded-md border bg-muted px-3 py-2 text-sm">This job is cancelled. Nothing on it can be changed.</p>}
       <ProgressStrip jobId={id} unscheduledHref={`/jobs/${id}?tab=plan#unscheduled`} />
-      {/* The bar scrolls sideways inside itself on a phone; the page never does. */}
-      <div className="overflow-x-auto">
-        <Tabs value={tab} onValueChange={(v) => go({ tab: v })}>
-          <TabsList>
-            {TABS.map((t) => <TabsTrigger key={t} value={slug(t)}>{t}</TabsTrigger>)}
+      {/* Groups: tabs from 768 px, a select below. Sections: a row that scrolls sideways inside itself, never the page. */}
+      <label className="flex flex-col gap-1 text-sm font-medium md:hidden">
+        Section of the job
+        <select className="h-11 rounded-md border bg-background px-2 text-base" value={group.id} onChange={(e) => go({ tab: jobSection(e.target.value, groups).section })}>
+          {groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+        </select>
+      </label>
+      <div className="max-md:hidden">
+        <Tabs value={group.id} onValueChange={(v) => go({ tab: jobSection(v, groups).section })}>
+          <TabsList aria-label="Job">
+            {groups.map((g) => <TabsTrigger key={g.id} value={g.id}>{g.label}</TabsTrigger>)}
           </TabsList>
         </Tabs>
       </div>
+      {group.sections.length > 1 && (
+        <div className="overflow-x-auto">
+          <Tabs value={tab} onValueChange={(v) => go({ tab: v })}>
+            <TabsList variant="line" aria-label={group.label} className="max-md:h-auto!">
+              {group.sections.map(([s, label]) => <TabsTrigger key={s} value={s} className="max-md:h-11! max-md:px-3">{label}</TabsTrigger>)}
+            </TabsList>
+          </Tabs>
+        </div>
+      )}
 
-      {tab === 'overview' && <OverviewTab data={data} office={office} edit={mutate} onGoTab={(t) => go({ tab: t })} />}
-      {tab === 'plan' && <PlanTab jobId={id} readOnly={job.status !== 'active'} jobHrefPrefix="/jobs" />}
+      {tab === 'overview' && <OverviewTab data={data} office={office} edit={mutate} onGoTab={go} plan={plan} planRetry={planRetry} />}
+      {tab === 'plan' && <PlanTab jobId={id} readOnly={job.status !== 'active'} jobHrefPrefix="/jobs" newVisit={query.visit === 'new'} />}
       {tab === 'scope' && <ScopeTab jobId={id} baseline={data.baseline} hasEstimate={!!job.estimate_id} />}
       {tab === 'change-orders' && <ChangeOrdersTab data={data} />}
       {tab === 'costs' && <CostsTab jobId={id} />}
@@ -178,7 +225,7 @@ export default function JobPage({ params, searchParams }: {
       )}
       {tab === 'files' && <FilesTab jobId={id} readOnly={cancelled} />}
       {tab === 'field-log' && <FieldLog jobId={id} readOnly={cancelled} />}
-      {tab === 'closeout' && <CloseoutTab jobId={id} />}
+      {tab === 'closeout' && job.kind === 'install' && <CloseoutTab jobId={id} />}
     </div>
   )
 }

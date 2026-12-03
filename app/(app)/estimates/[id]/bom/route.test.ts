@@ -9,7 +9,10 @@ const state = vi.hoisted(() => ({
   bom: { data: null as unknown, error: null as { code: string } | null },
 }))
 const sessionDb = vi.hoisted(() => ({
-  auth: { getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }) },
+  auth: {
+    getClaims: async () => ({ data: state.role ? { claims: { sub: 'u1' } } : null }),
+    getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }),
+  },
   rpc: async (...args: unknown[]) => (state.rpcs.push(args), state.bom),
   from: (table: string) => (state.tables.push(table), {
     select: () => ({

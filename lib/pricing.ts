@@ -27,7 +27,8 @@ export interface Money {
   materialSellCents: number; labourSellCents: number;
   costCents: number;        // material + labour, before overhead
   sellCents: number;        // before tax
-  marginBp: number | null;  // (sell − cost − overhead) ÷ sell; null when sell is 0
+  marginBp: number | null;  // net margin: (sell − cost − overhead) ÷ sell; null when sell is 0
+  grossMarginBp: number | null;  // (sell − cost) ÷ sell, before overhead; null when sell is 0
 }
 export interface LineTotals extends Money { id: string; materialQty: number; labourQty: number; missingRate: boolean; zeroCost: boolean }
 export interface SectionTotals extends Money { id: string; isAlternate: boolean; lines: LineTotals[] }
@@ -63,6 +64,10 @@ export function assemblyUnit(components: ComponentInput[]): { unitCostCents: num
   }
 }
 
+// A length line's feet: the run plus every drop. Pricing, checks and Save as assembly all read it from here.
+export const lengthFeet = (quantity: number, runCount: number | null, dropPerRun: number | null) =>
+  quantity + (runCount ?? 0) * (dropPerRun ?? 0)
+
 export function priceLine(line: LineInput, s: EstimateSettings): LineTotals {
   let missingRate = false
   const rate = (classId: string | null, hours: number): number => {
@@ -84,7 +89,7 @@ export function priceLine(line: LineInput, s: EstimateSettings): LineTotals {
     labourCostCents = roundCents(line.quantity * d * line.components.reduce(
       (a, c) => a + c.quantityPer * c.labourHoursPerUnit * rate(c.labourClassId, c.labourHoursPerUnit), 0))
   } else {
-    if (line.measure === 'length') labourQty = line.quantity + (line.runCount ?? 0) * (line.dropPerRun ?? 0)
+    if (line.measure === 'length') labourQty = lengthFeet(line.quantity, line.runCount, line.dropPerRun)
     materialQty = round4((labourQty * (10000 + waste)) / 10000)
     materialCostCents = roundCents(materialQty * line.unitCostCents)
     labourHours = labourQty * line.labourHoursPerUnit * d
@@ -103,7 +108,7 @@ export function priceLine(line: LineInput, s: EstimateSettings): LineTotals {
     zeroCost: line.quantity !== 0 && costCents === 0,
     materialCostCents, labourCostCents, labourHours: round4(labourHours), overheadCents,
     materialSellCents, labourSellCents, costCents, sellCents,
-    marginBp: marginBp(sellCents, costCents + overheadCents),
+    marginBp: marginBp(sellCents, costCents + overheadCents), grossMarginBp: marginBp(sellCents, costCents),
   }
 }
 
@@ -125,7 +130,7 @@ export function sumMoney(parts: Money[]): Money {
     materialCostCents: t('materialCostCents'), labourCostCents: t('labourCostCents'),
     labourHours: round4(t('labourHours')), overheadCents,
     materialSellCents: t('materialSellCents'), labourSellCents: t('labourSellCents'),
-    costCents, sellCents, marginBp: marginBp(sellCents, costCents + overheadCents),
+    costCents, sellCents, marginBp: marginBp(sellCents, costCents + overheadCents), grossMarginBp: marginBp(sellCents, costCents),
   }
 }
 

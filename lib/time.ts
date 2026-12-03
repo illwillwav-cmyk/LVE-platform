@@ -1,6 +1,7 @@
-// Crew-safe: time on site as a tech's screens read and write it. Imports lib/paging and types only.
+// Crew-safe: time on site as a tech's screens read and write it. Imports lib/paging, lib/az-clock and types only.
 // No money, no rate, anywhere in this file.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { addCalendarDays, azMidnight, PHOENIX, phoenixDay } from './az-clock'
 import type { Database } from './database.types'
 import type { ReportRow } from './field-log'
 import { fetchAll } from './paging'
@@ -17,11 +18,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const round2 = (n: number) => Math.round(n * 100) / 100
 const ms = (iso: string) => new Date(iso).getTime()
 
-// 'YYYY-MM-DD' on this device's calendar.
-export const localDay = (iso: string): string => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+// 'YYYY-MM-DD' on Arizona's calendar, whatever zone this device is in.
+export const localDay = (iso: string): string => phoenixDay(new Date(iso))
 
 // Still open and started more than 16 hours ago: a forgotten check-out.
 export function isStale(e: Span, now: Date): boolean {
@@ -282,9 +280,11 @@ export type TimeChange = Database['public']['Tables']['time_entry_changes']['Row
 export const jobTimeKey = (jobId: string) => ['time', 'job', jobId] as const
 export const dayTimeKey = (day: string) => ['time', 'day', day] as const
 
-// '7:02 am' and 'Tue 12 Nov', on this device's clock and calendar (\s: some locales put a narrow space before am)
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s/g, ' ')
-export const dayName = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
+// '7:02 am' and 'Tue 12 Nov', on Arizona's clock and calendar (\s: some locales put a narrow space before am)
+export const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { timeZone: PHOENIX, hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s/g, ' ')
+export const dayName = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { timeZone: PHOENIX, weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 // '4.5 h': hours are never printed through lib/money
 export const hoursText = (h: number) => `${round2(h)} h`
 
@@ -294,13 +294,12 @@ export async function fetchJobTime(db: SupabaseClient<Database>, jobId: string):
 }
 
 export type DayEntry = TimeEntry & { job: { id: string; job_number: number; phase_no: number | null; title: string } }
-// entries: every entry that started on that local day, all techs, all jobs, plus one still on site from before that
+// entries: every entry that started on that Arizona day, all techs, all jobs, plus one still on site from before that
 // day (checked in at 10 pm, still there at 1 am). notCheckedOut: every stale entry (no end, over 16 h) that started
 // before that day, however long ago, so a forgotten check-out stays in the office's face.
 export async function fetchDayTime(db: SupabaseClient<Database>, day: string, now = new Date()): Promise<{ entries: DayEntry[]; notCheckedOut: DayEntry[] }> {
-  const from = new Date(`${day}T00:00`)   // no zone = this device's midnight
-  const to = new Date(from)
-  to.setDate(to.getDate() + 1)
+  const from = azMidnight(day)   // Arizona's midnight, whatever zone this device is in
+  const to = azMidnight(addCalendarDays(day, 1))
   const all = () => db.from('time_entries').select('*, job:jobs(id, job_number, phase_no, title)').order('started_at').order('id')
   const [entries, earlier] = await Promise.all([
     fetchAll((a, b) => all().gte('started_at', from.toISOString()).lt('started_at', to.toISOString()).range(a, b)),

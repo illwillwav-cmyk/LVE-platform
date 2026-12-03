@@ -3,7 +3,7 @@ import { noticeLine, unreadBadge, unreadLabel, type Area, type NoticeRow } from 
 
 const base: NoticeRow = {
   id: 'n1', created_at: '2026-11-15T10:00:00Z', recipient_id: null, to_leads: true, kind: 'roadblock_raised', detail: '',
-  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null,
+  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null,
   job: { id: 'j1', job_number: 1001, phase_no: null },
   roadblock: { reason: 'No power at the head end', task: { title: 'Pull cable' } },
   request: null, revision: null, review: null,
@@ -12,6 +12,8 @@ const resolved: NoticeRow = { ...base, kind: 'roadblock_resolved', actor_name: '
   roadblock: { reason: 'No power at the head end', task: null } }
 const request: NoticeRow = { ...base, kind: 'request_status', detail: 'delivered', actor_name: 'Sam', to_leads: false, recipient_id: 'u-t',
   roadblock_id: null, roadblock: null, material_request_id: 'm1', request: { description: 'RJ45 jacks', status_note: '' } }
+
+const assigned: NoticeRow = { ...base, kind: 'call_assigned', actor_name: 'Sam', to_leads: false, recipient_id: 'u-t', roadblock_id: null, roadblock: null }
 
 it('writes each kind for each area', () => {
   const cases: [NoticeRow, Area, string, string][] = [
@@ -24,6 +26,8 @@ it('writes each kind for each area', () => {
     [request, 'office', 'Your request for RJ45 jacks on J-1001 is Delivered', '/jobs/j1?tab=materials'],
     [request, 'field', 'Your request for RJ45 jacks on J-1001 is Delivered', '/field/jobs/j1#roadblocks'],
     [request, 'tech', 'Your request for RJ45 jacks on J-1001 is Delivered', '/my/jobs/j1#roadblocks'],
+    [assigned, 'tech', 'Sam put you on service call J-1001', '/my/jobs/j1'],
+    [assigned, 'field', 'Sam put you on service call J-1001', '/field/jobs/j1'],
   ]
   for (const [n, area, text, href] of cases) expect(noticeLine(n, area), `${n.kind} in ${area}`).toEqual({ text, href })
   expect(noticeLine({ ...base, roadblock: { reason: 'No power', task: null } }, 'office').text).toBe('Ann reported a roadblock on J-1001: No power')
@@ -93,4 +97,22 @@ it('writes the review kinds for each area', () => {
   }
   for (const n of [{ ...requested, review: null }, { ...requested, revision: null }, { ...closed('updated'), review: null }])
     expect(noticeLine(n, 'tech')).toEqual({ text: 'No longer available', href: null })
+})
+
+it('says who signed which proposal, to the office only', () => {
+  const signed: NoticeRow = { ...base, kind: 'proposal_signed', actor_id: null, actor_name: '', to_leads: false, recipient_id: 'u-o', job_id: null, job: null,
+    roadblock_id: null, roadblock: null, proposal_signature_id: 's1',
+    signature: { signer_name: 'Jane Doe', proposal_number: 'E-1001 v1', proposal: { version: { estimate_id: 'e1' } } } }
+  expect(noticeLine(signed, 'office')).toEqual({ text: 'Signed by customer: Jane Doe signed proposal E-1001 v1', href: '/estimates/e1?accept=1' })   // opens the Accept dialog
+  expect(noticeLine(signed, 'field').href).toBeNull()
+  expect(noticeLine({ ...signed, signature: null }, 'office').href).toBeNull()
+})
+
+it('tells the estimator a follow-up went out, office only', () => {
+  const n: NoticeRow = { ...base, kind: 'proposal_reminder', actor_id: null, actor_name: '', to_leads: false, recipient_id: 'u-o', job_id: null, job: null,
+    roadblock_id: null, roadblock: null, proposal_email_id: 'm1',
+    followUp: { estimate_id: 'e1', to_email: 'jane@example.com', estimate: { title: 'Lobby cameras' } } }
+  expect(noticeLine(n, 'office')).toEqual({ text: 'Follow-up emailed to jane@example.com: Lobby cameras', href: '/estimates/e1?tab=proposal' })
+  expect(noticeLine(n, 'tech').href).toBeNull()
+  expect(noticeLine({ ...n, followUp: null }, 'office').href).toBeNull()
 })

@@ -93,6 +93,8 @@ test('Sites lists, filters, groups and maps the sites', async ({ page }) => {
   await expect(page.locator('path.site-pin')).toHaveCount(1)
   await expect(page.getByRole('link', { name: 'OpenStreetMap' })).toBeVisible()
   await page.locator('path.site-pin').click()
+  // Leaflet fades a closed popup out over 200 ms, so for a moment there can be two: wait for the one that stays.
+  await expect(page.locator('.leaflet-popup')).toHaveCount(1)
   await expect(page.locator('.leaflet-popup').getByRole('link', { name: 'SCP Plant' })).toHaveAttribute('href', `/sites/${ids.plant}`)
   // A filter redraws only the pins: still one map, at the zoom the user chose.
   await page.locator('.leaflet-control-zoom-out').click()
@@ -108,6 +110,7 @@ test('Sites lists, filters, groups and maps the sites', async ({ page }) => {
   // The popup's link stays in the app (the Next router): no full page load.
   await page.evaluate(() => { (window as unknown as { scpMarker: boolean }).scpMarker = true })
   await page.locator('path.site-pin').click()
+  await expect(page.locator('.leaflet-popup')).toHaveCount(1)
   await page.locator('.leaflet-popup').getByRole('link', { name: 'SCP Plant' }).click()
   await expect(page).toHaveURL(new RegExp(`/sites/${ids.plant}$`))
   expect(await page.evaluate(() => (window as unknown as { scpMarker?: boolean }).scpMarker)).toBe(true)

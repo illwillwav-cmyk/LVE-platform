@@ -2,6 +2,7 @@
 
 import { randomBytes, randomInt } from 'node:crypto'
 import { ForbiddenError, requireOffice, type Role } from '@/lib/auth'
+import { phoenixToday } from '@/lib/az-clock'
 import type { Json } from '@/lib/database.types'
 import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
 import { priceEstimate } from '@/lib/pricing'
@@ -96,10 +97,10 @@ export async function setAccess(userId: string, restore: boolean): Promise<Resul
   return { ok: true }
 }
 
-// The date printed on the proposal is the sender's (the server may be in another time zone). Trusted only if it
-// is YYYY-MM-DD and within a day of the server's date; otherwise the server's date.
+// The date printed on the proposal is the sender's. Trusted only if it is YYYY-MM-DD and within a day of today in
+// Arizona; otherwise today in Arizona (the server's own clock is UTC).
 function proposalDate(sent: string | undefined): string {
-  const server = new Date().toLocaleDateString('en-CA')
+  const server = phoenixToday()
   const ok = !!sent && /^\d{4}-\d{2}-\d{2}$/.test(sent) && Math.abs(Date.parse(sent) - Date.parse(server)) <= 86_400_000
   return ok ? sent : server
 }

@@ -90,7 +90,12 @@ export function asProgramming<T extends { device_type: LineRow['device_type']; i
 
 const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order
 
-export function toPricingInput(d: EstimateData): { sections: SectionInput[]; settings: EstimateSettings } {
+// Reads only what pricing needs, so a batch read (lib/dashboard.ts) can price versions it hasn't fully loaded.
+export type PricingData = Pick<EstimateData, 'version' | 'isCurrent' | 'rates' | 'sections' | 'lines' | 'components'> & {
+  estimate: Pick<EstimateRow, 'accepted_alternate_ids'>
+}
+
+export function toPricingInput(d: PricingData): { sections: SectionInput[]; settings: EstimateSettings } {
   const v = d.version
   return {
     settings: {

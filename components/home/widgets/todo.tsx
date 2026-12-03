@@ -1,28 +1,36 @@
 'use client'
 // Office home widget: To do ("Needs you today"), moved from app/(app)/page.tsx.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
+import { useOfficeHome } from '@/components/home/widgets/use-office-home'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { agoLabel, fetchOfficeHome, HOME_CAP, officeHomeKey, officeHomeRows, type HomeRow, type HomeRowKind } from '@/lib/home'
+import { agoLabel, HOME_CAP, officeHomeKey, officeHomeRows, type HomeRow, type HomeRowKind } from '@/lib/home'
 import { requestsKey, setRequestStatus } from '@/lib/material-requests'
+import { markStaleAfterSave } from '@/lib/offline-cache'
+import { jobKey } from '@/lib/jobs'
 import { roadblocksKey } from '@/lib/roadblocks'
+import { setServiceBilling } from '@/lib/service-calls'
 import { createClient } from '@/lib/supabase/client'
 
 const KIND_LABELS: Record<HomeRowKind, string> = {
+  signed: 'Signed, ready to accept',
+  request: 'New request',
   problem: 'Problem',
   material: 'Material',
   review: 'Review',
   checkout: 'Forgot to check out',
   setup: 'Set up job',
+  service_call: 'Call to schedule',
   bid_due: 'Bid due',
   follow_up: 'Follow up',
   catalog: 'Catalog',
   over_budget: 'Over budget',
+  to_invoice: 'To invoice',
 }
 
 export function TodoWidget() {
@@ -31,11 +39,7 @@ export function TodoWidget() {
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
   const now = useNow()   // ticks every 30 s, so rows age and turn overdue without a reload
 
-  const needsQuery = useQuery({
-    queryKey: officeHomeKey,
-    queryFn: () => fetchOfficeHome(createClient()),
-    refetchInterval: 30_000,
-  })
+  const needsQuery = useOfficeHome((d) => d)
 
   const markOrdered = useMutation({
     mutationFn: (id: string) => setRequestStatus(createClient(), id, 'ordered', ''),
@@ -55,6 +59,7 @@ export function TodoWidget() {
           onClick: () => {
             setRequestStatus(createClient(), id, 'requested', '')
               .then(() => {
+                void markStaleAfterSave(queryClient)   // an Undo is no useMutation: mark the other screens stale too
                 setHiddenIds((prev) => prev.filter((x) => x !== id))
                 queryClient.invalidateQueries({ queryKey: officeHomeKey })
                 queryClient.invalidateQueries({ queryKey: requestsKey })
@@ -73,8 +78,41 @@ export function TodoWidget() {
     },
   })
 
+  // Same 8-second Undo as Mark ordered: the call goes back to To invoice and its row comes back.
+  const markInvoiced = useMutation({
+    mutationFn: (id: string) => setServiceBilling(createClient(), id, 'invoiced'),
+    onMutate: (id) => {
+      setHiddenIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+      setTimeout(() => setHiddenIds((prev) => prev.filter((x) => x !== id)), 10_000)
+    },
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: officeHomeKey })
+      queryClient.invalidateQueries({ queryKey: jobKey(id) })
+      toast('Marked invoiced', {
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            setServiceBilling(createClient(), id, 'to_invoice')
+              .then(() => {
+                void markStaleAfterSave(queryClient)   // an Undo is no useMutation: mark the other screens stale too
+                setHiddenIds((prev) => prev.filter((x) => x !== id))
+                queryClient.invalidateQueries({ queryKey: officeHomeKey })
+                queryClient.invalidateQueries({ queryKey: jobKey(id) })
+              })
+              .catch(() => toast.error('Couldn’t undo — set Billing on the job'))
+          },
+        },
+      })
+    },
+    onError: (_err, id) => {
+      setHiddenIds((prev) => prev.filter((x) => x !== id))
+      toast.error('Couldn’t mark invoiced')
+    },
+  })
+
   const allRows: HomeRow[] = needsQuery.data
-    ? officeHomeRows(needsQuery.data, now).filter((r) => !(r.kind === 'material' && hiddenIds.includes(r.id)))
+    ? officeHomeRows(needsQuery.data, now).filter((r) => !((r.kind === 'material' || r.kind === 'to_invoice') && hiddenIds.includes(r.id)))
     : []
   const visibleRows = showAll ? allRows : allRows.slice(0, HOME_CAP)
 
@@ -111,7 +149,7 @@ export function TodoWidget() {
                   {KIND_LABELS[row.kind]}
                 </span>
                 <span className="min-w-0 font-medium break-words">{row.label}</span>
-                <span className="min-w-0 flex-1 text-sm text-muted-foreground break-words">{row.detail}</span>
+                <span className="min-w-0 flex-1 basis-32 text-sm text-muted-foreground break-words">{row.detail}</span>
                 {row.at && row.kind !== 'bid_due' && (
                   <span className="shrink-0 text-xs text-muted-foreground">{agoLabel(row.at, now)}</span>
                 )}
@@ -127,12 +165,22 @@ export function TodoWidget() {
                   >
                     Mark ordered
                   </Button>
+                ) : row.action === 'Mark invoiced' ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                    disabled={markInvoiced.isPending}
+                    onClick={() => markInvoiced.mutate(row.id)}
+                  >
+                    Mark invoiced
+                  </Button>
                 ) : (
                   <Link
                     href={row.href}
                     className={buttonVariants({
                       size: 'sm',
-                      variant: row.urgent ? 'default' : 'outline',
+                      variant: row.urgent || row.kind === 'signed' ? 'default' : 'outline',
                       className: 'min-h-11 w-full sm:min-h-8 sm:w-auto',
                     })}
                   >

@@ -9,6 +9,7 @@ import { DataGrid, type GridColumn } from '@/components/data-grid'
 import { AddLineBox, type AddRequest, type Library } from '@/components/estimate/add-line-box'
 import { AssemblyContentsDialog } from '@/components/estimate/assembly-contents-dialog'
 import { CatalogItemDialog } from '@/components/estimate/catalog-item-dialog'
+import { useLive } from '@/components/estimate/estimate-live'
 import type { Checks } from '@/components/estimate/use-checks'
 import { Button } from '@/components/ui/button'
 import type { ComponentRow, EstimateData, EstimateEdit, LineRow } from '@/lib/estimate-data'
@@ -26,6 +27,8 @@ type GridRow = LineRow & {
   hint: { text: string; feet: number } | null // the house-standard cable quantity, offered under the Qty
   // What a blank override cell falls back to, shown in grey.
   fallback: { className: string; rate: string; materialMarkup: string; labourMarkup: string; waste: string; difficulty: string }
+  editor: { name: string; color: string } | null // someone else is editing this line now
+  updatedBy: string | null // someone else changed it while it was being edited here
 }
 
 type Actions = { move: (id: string, dir: -1 | 1) => void; remove: (id: string) => void; contents: (id: string) => void; catalog: (id: string) => void; openTakeoff: (id: string) => void; setQuantity: (id: string, quantity: number) => void; readOnly: boolean }
@@ -65,11 +68,15 @@ function QuantityCell(p: CustomCellRendererProps<GridRow>) {
 function DescriptionCell(p: CustomCellRendererProps<GridRow>) {
   const a = useContext(ActionsContext)
   const d = p.data
-  if (!a || !d || d.isAssembly) return <>{p.value}</>
+  const who = d?.editor
+    ? <span className="shrink-0 rounded px-1 text-[11px] font-medium text-white" style={{ backgroundColor: d.editor.color }}>{d.editor.name}</span>
+    : d?.updatedBy ? <span role="status" className="shrink-0 rounded border px-1 text-[11px] text-muted-foreground">Updated by {d.updatedBy}</span> : null
+  if (!a || !d || d.isAssembly) return who ? <span className="flex h-full items-center justify-between gap-2"><span className="truncate">{p.value}</span>{who}</span> : <>{p.value}</>
   const label = d.item_id ? 'Catalog item' : 'Add to catalog'
   return (
     <span className="flex h-full items-center justify-between gap-2">
       <span className="truncate">{p.value}</span>
+      {who}
       {d.special && <span className="ml-auto shrink-0 rounded border px-1 text-[11px] text-muted-foreground">Special cost</span>}
       {/* A small icon so the description keeps the room; the name shows on hover and to screen readers. */}
       <Button size="icon-xs" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={label} title={label} onClick={() => a.catalog(d.id)}>
@@ -155,7 +162,9 @@ function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
   const classNames = Object.fromEntries([['', 'Default'], ...classes.map((c) => [c.id, c.name])])
   const columns: GridColumn<GridRow>[] = [
     { colId: 'warning', headerName: '', width: 44, editable: false, valueGetter: (p) => warning(p.data), cellRenderer: Warning },
-    { field: 'description', headerName: 'Description', minWidth: 220, flex: 1, pinOnPhone: true, cellRenderer: DescriptionCell, equals: () => false },
+    { field: 'description', headerName: 'Description', minWidth: 220, flex: 1, pinOnPhone: true, cellRenderer: DescriptionCell, equals: () => false,
+      // The left edge of the line someone else is editing, in their colour (AG Grid keeps a style until it is overwritten).
+      cellStyle: (p) => ({ boxShadow: p.data?.editor ? `inset 4px 0 0 ${p.data.editor.color}` : 'none' }) },
     // The line's totals sit beside the description so they are in view without scrolling to the far right.
     { colId: 'line_cost', headerName: 'Line cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.costCents },
     { colId: 'line_sell', headerName: 'Line sell', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.sellCents },
@@ -183,7 +192,8 @@ function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
     { headerName: 'Material cost', kind: 'money', width: 120, editable: false, valueGetter: (p) => p.data?.t.materialCostCents },
     { colId: 'line_hours', headerName: 'Labor hrs', kind: 'number', width: 100, editable: false, valueGetter: (p) => p.data?.t.labourHours, valueFormatter: hours },
     { headerName: 'Labor cost', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.labourCostCents },
-    { headerName: 'Margin', kind: 'percent', width: 90, editable: false, valueGetter: (p) => p.data?.t.marginBp },
+    { headerName: 'Gross margin', kind: 'percent', width: 110, editable: false, valueGetter: (p) => p.data?.t.grossMarginBp },
+    { headerName: 'Net margin', kind: 'percent', width: 100, editable: false, valueGetter: (p) => p.data?.t.marginBp },
     // 232: an assembly's Contents button and three 40px touch-sized icon buttons, inside the cell's padding.
     { headerName: '', width: 232, editable: false, cellRenderer: RowActions },
   ]
@@ -193,7 +203,7 @@ function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
 const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order
 const nullable = new Set(['labour_class_id'])
 
-export function SectionGrid({ sectionId, data, totals, classes, library, readOnly, edit, onOpenTakeoff, checks, addRequest, focus: focusRequest }: {
+export function SectionGrid({ sectionId, data, totals, classes, library, readOnly, edit, onOpenTakeoff, checks, addRequest, focus: focusRequest, onTick }: {
   sectionId: string
   library: Library // for AddLineBox, and the Special cost tag
   data: EstimateData
@@ -205,8 +215,10 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
   checks?: Pick<Checks, 'byLine' | 'hint'>
   addRequest?: AddRequest | null // a check's Fix for this section
   focus?: { lineId: string; col: string; n: number } | null // a change of n focuses that cell, when the line is in this section
+  onTick?: (lineIds: string[]) => void // row checkboxes, for Save as assembly (shown on a locked version too: it changes no line)
 }) {
   const columns = useMemo(() => buildColumns(classes), [classes])
+  const live = useLive()
   const lines = useMemo(() => data.lines.filter((l) => l.section_id === sectionId).sort(bySort), [data.lines, sectionId])
   const componentsOf = (lineId: string, all: ComponentRow[]) => all.filter((c) => c.line_id === lineId).sort(bySort)
 
@@ -243,9 +255,14 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
           waste: formatBp(l.measure === 'length' ? v.cable_waste_bp : v.material_waste_bp),
           difficulty: String(v.labour_difficulty),
         },
+        editor: (() => {
+          const p = live?.others.find((o) => o.lineId === l.id)
+          return p ? { name: p.name.split(/\s+/)[0], color: p.color } : null
+        })(),
+        updatedBy: live?.updatedBy[l.id] ?? null,
       }
     })
-  }, [lines, data.components, data.marks, data.rates, data.version, totals, classes, checks, library.specialCosts])
+  }, [lines, data.components, data.marks, data.rates, data.version, totals, classes, checks, library.specialCosts, live?.others, live?.updatedBy])
 
   const grid = useRef<AgGridReact<GridRow>>(null)
   const [focus, setFocus] = useState<{ id: string; col: string } | null>(null)
@@ -321,6 +338,8 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
           rows={rows}
           columns={columns}
           readOnly={readOnly}
+          onSelectionChange={onTick}
+          onEditingChange={live?.setEditing}
           onCellEdit={(row, field, value) =>
             edit({ type: 'line.update', id: row.id, patch: { [field]: nullable.has(field) ? value || null : value } })
           }

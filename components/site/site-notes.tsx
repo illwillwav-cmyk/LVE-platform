@@ -82,7 +82,7 @@ export function SiteNotes({ propertyId, canEdit, customerId }: { propertyId: str
 function Note({ note, canEdit, onSave, onDelete }: { note: SiteNote; canEdit: boolean; onSave: (text: string) => void; onDelete: () => void }) {
   const [typed, setTyped] = useState<string>()   // for the price warning while typing; left, the saved text speaks
   return (
-    <li className="flex flex-col gap-1 border-b py-2">
+    <li id={`note-${note.id}`} className="flex scroll-mt-20 flex-col gap-1 border-b py-2 target:bg-muted">
       <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <span className="font-medium text-foreground">{note.author_name}</span>
         <span>{new Date(note.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
@@ -103,7 +103,7 @@ function Note({ note, canEdit, onSave, onDelete }: { note: SiteNote; canEdit: bo
 // Read only: it lives in Jobber, so there is no Edit or Delete here.
 function JobberNote({ note }: { note: JobberNoteRow }) {
   return (
-    <li className="flex flex-col gap-1 border-b py-2">
+    <li id={`note-${note.id}`} className="flex scroll-mt-20 flex-col gap-1 border-b py-2 target:bg-muted">
       <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <span className="font-medium text-foreground">{note.author_name}</span>
         <span>{new Date(note.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>

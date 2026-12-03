@@ -1,6 +1,7 @@
 // Crew-safe scheduling helpers and queries for Office (/schedule), Supervisors (/field/schedule), and Techs (/my).
 // Zero money, pricing, or cost imports — 100% Tech-Wall safe.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { addCalendarDays, azMidnight, PHOENIX, phoenixDay, phoenixHhmm, phoenixTime, phoenixToday } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 
 export type ScheduleRow = Database['public']['Tables']['job_schedules']['Row']
@@ -34,29 +35,31 @@ export function scheduleStatusTone(status: string): string {
   return SCHEDULE_STATUSES.find((s) => s.value === status)?.tone ?? 'border-sky-300 bg-sky-50 text-sky-900'
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
+// Day keys are Arizona days (lib/az-clock.ts): the day this moment falls on in Phoenix.
 export function toLocalDateKey(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return phoenixDay(d)
 }
 
+// For calendar arithmetic and labels only (day of month, month): the key's date at this device's midnight, read back
+// with getDate()/getMonth(). Never send it to the database; azMidnight(key) is the moment the day starts.
 export function fromLocalDateKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y, m - 1, d, 0, 0, 0, 0)
 }
 
+// The key of a fromLocalDateKey date after calendar arithmetic on it (setMonth): its own date fields, no zone change.
+export function calendarKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function addDaysKey(key: string, days: number): string {
-  const d = fromLocalDateKey(key)
-  d.setDate(d.getDate() + days)
-  return toLocalDateKey(d)
+  return addCalendarDays(key, days)
 }
 
 // Monday-first week start
 export function startOfWeekKey(key: string): string {
-  const d = fromLocalDateKey(key)
-  const dow = (d.getDay() + 6) % 7 // Mon=0 .. Sun=6
-  d.setDate(d.getDate() - dow)
-  return toLocalDateKey(d)
+  const dow = (fromLocalDateKey(key).getDay() + 6) % 7 // Mon=0 .. Sun=6
+  return addCalendarDays(key, -dow)
 }
 
 export function weekDayKeys(anchorKey: string): string[] {
@@ -65,29 +68,26 @@ export function weekDayKeys(anchorKey: string): string[] {
 }
 
 export function monthGridKeys(anchorKey: string): string[] {
-  const d = fromLocalDateKey(anchorKey)
-  const first = new Date(d.getFullYear(), d.getMonth(), 1)
-  const start = startOfWeekKey(toLocalDateKey(first))
+  const start = startOfWeekKey(`${anchorKey.slice(0, 8)}01`)
   return Array.from({ length: 42 }, (_, i) => addDaysKey(start, i))
 }
 
 export function formatShortTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s+/g, '')
+  return new Date(iso).toLocaleTimeString([], { timeZone: PHOENIX, hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s+/g, '')
 }
 
 export function formatTimeRange(startAt: string, endAt: string): string {
   return `${formatShortTime(startAt)}–${formatShortTime(endAt)}`
 }
 
+// The visit dialog's date and time fields are Arizona time.
 export function localTimeInput(iso: string): string {
-  const d = new Date(iso)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return phoenixHhmm(new Date(iso))
 }
 
 export function combineLocalDateTime(dateKey: string, hhmm: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number)
   const [hh, mm] = hhmm.split(':').map(Number)
-  return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0).toISOString()
+  return phoenixTime(dateKey, hh || 0, mm || 0).toISOString()
 }
 
 export const schedulesKey = (fromKey: string, toKey: string) => ['schedules', fromKey, toKey] as const
@@ -99,8 +99,8 @@ export async function fetchSchedules(
   fromKey: string,
   toKey: string,
 ): Promise<ScheduleVisit[]> {
-  const fromIso = fromLocalDateKey(fromKey).toISOString()
-  const toIso = fromLocalDateKey(addDaysKey(toKey, 1)).toISOString()
+  const fromIso = azMidnight(fromKey).toISOString()
+  const toIso = azMidnight(addDaysKey(toKey, 1)).toISOString()
   const { data: rows, error } = await db
     .from('job_schedules')
     .select('*, job:jobs(id, job_number, phase_no, title, customer_name, site_address, status), job_schedule_tasks(task_id)')
@@ -133,7 +133,7 @@ export async function fetchSchedules(
 }
 
 export async function fetchMySchedules(db: SupabaseClient<Database>, userId: string): Promise<ScheduleVisit[]> {
-  const startOfToday = fromLocalDateKey(toLocalDateKey(new Date())).toISOString()
+  const startOfToday = azMidnight(phoenixToday()).toISOString()
   const { data: links, error: lErr } = await db
     .from('job_schedule_assignees')
     .select('schedule_id')
@@ -253,8 +253,9 @@ export async function moveScheduleVisit(
 ): Promise<void> {
   const oldStart = new Date(visit.starts_at)
   const durationMs = Math.max(30 * 60_000, new Date(visit.ends_at).getTime() - oldStart.getTime())
-  const base = fromLocalDateKey(targetDayKey)
-  const newStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(), oldStart.getHours(), oldStart.getMinutes(), 0, 0)
+  // Same Arizona wall time on the new day.
+  const [hh, mm] = phoenixHhmm(oldStart).split(':').map(Number)
+  const newStart = phoenixTime(targetDayKey, hh, mm)
   const newEnd = new Date(newStart.getTime() + durationMs)
 
   const { error } = await db
@@ -282,4 +283,28 @@ export async function moveScheduleVisit(
 export async function deleteScheduleVisit(db: SupabaseClient<Database>, id: string): Promise<void> {
   const { error } = await db.from('job_schedules').delete().eq('id', id)
   if (error) throw error
+}
+
+// A walk booked on the schedule (customer requests → Start walk). Office and supervisors read walks; a tech reads none.
+export interface ScheduledWalk {
+  id: string
+  title: string
+  site_address: string
+  customer_name: string
+  visit_starts_at: string
+  visit_ends_at: string
+  visit_assignee_id: string | null
+}
+
+export const walkChipLabel = (w: Pick<ScheduledWalk, 'site_address' | 'customer_name' | 'title'>): string =>
+  `Walk: ${w.site_address || w.customer_name || w.title || 'site'}`
+
+export async function fetchScheduledWalks(db: SupabaseClient<Database>, fromKey: string, toKey: string): Promise<ScheduledWalk[]> {
+  const { data, error } = await db.from('job_walks')
+    .select('id, title, site_address, customer_name, visit_starts_at, visit_ends_at, visit_assignee_id')
+    .lt('visit_starts_at', azMidnight(addDaysKey(toKey, 1)).toISOString())
+    .gt('visit_ends_at', azMidnight(fromKey).toISOString())
+    .order('visit_starts_at')
+  if (error) throw error
+  return data as ScheduledWalk[]
 }

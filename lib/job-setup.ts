@@ -3,14 +3,17 @@ import type { Database } from './database.types'
 
 export type TaskStatus = Database['public']['Enums']['task_status']
 
-export type SetupKey = 'site_address' | 'site_contact' | 'scope' | 'tasks' | 'crew' | 'prints'
-export const SETUP_KEYS: SetupKey[] = ['site_address', 'site_contact', 'scope', 'tasks', 'crew', 'prints']
+export type SetupKey = 'site_address' | 'site_contact' | 'scope' | 'material' | 'visit' | 'tasks' | 'crew' | 'prints'
+export const SETUP_KEYS: SetupKey[] = ['site_address', 'site_contact', 'scope', 'material', 'visit', 'tasks', 'crew', 'prints']
 export const STARTER_TASK_NAMES = ['general']
 
 export interface SetupInput {
   job: { site_address: string; site_contact: string; scope_of_work: string; setup_hidden: string[] }
   tasks: { title: string; status: TaskStatus; assigneeCount: number }[]
   printCount: number
+  unordered: number   // job_flow_counts.unordered_count
+  hasVisit: boolean   // a visit (not cancelled) on the schedule
+  hasCheckin?: boolean   // someone has checked in: work has started, so Material and First visit are past
 }
 
 export interface SetupLine {
@@ -27,6 +30,7 @@ export function setupLines(i: SetupInput): SetupLine[] {
   const openTasks = i.tasks.filter((t) => t.status !== 'done')
   const starterCount = openTasks.filter((t) => STARTER_TASK_NAMES.includes(t.title.trim().toLowerCase())).length
   const assignedCount = openTasks.filter((t) => t.assigneeCount > 0).length
+  const started = i.hasVisit || !!i.hasCheckin
 
   return [
     {
@@ -52,6 +56,22 @@ export function setupLines(i: SetupInput): SetupLine[] {
       hidden: hiddenSet.has('scope'),
       hint: 'What the crew reads first. Never put prices here.',
       action: 'Write scope',
+    },
+    {
+      key: 'material',
+      label: 'Material',
+      done: i.unordered === 0 || started,
+      hidden: hiddenSet.has('material'),
+      hint: i.unordered === 1 ? '1 item not ordered.' : `${i.unordered} items not ordered.`,
+      action: 'Order material',
+    },
+    {
+      key: 'visit',
+      label: 'First visit',
+      done: started,
+      hidden: hiddenSet.has('visit'),
+      hint: 'Nothing is on the schedule yet.',
+      action: 'Schedule first visit',
     },
     {
       key: 'tasks',
@@ -82,9 +102,9 @@ export function setupLines(i: SetupInput): SetupLine[] {
   ]
 }
 
-export function setupProgress(i: SetupInput): { ready: number; total: 6; complete: boolean } {
+export function setupProgress(i: SetupInput): { ready: number; total: number; complete: boolean } {
   const lines = setupLines(i)
   const ready = lines.filter((l) => l.done || l.hidden).length
-  const complete = ready === 6 || i.job.setup_hidden.includes('all')
-  return { ready, total: 6, complete }
+  const complete = ready === lines.length || i.job.setup_hidden.includes('all')
+  return { ready, total: lines.length, complete }
 }

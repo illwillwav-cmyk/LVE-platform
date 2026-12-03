@@ -6,7 +6,7 @@ import type { ComponentRow, EstimateData, LineRow, SectionRow } from '@/lib/esti
 import type { HouseStandards } from '@/lib/house-standards'
 import type { ItemRow } from '@/lib/library'
 import { formatBp, formatCents, formatUnitCost } from '@/lib/money'
-import { sumMoney, type EstimateTotals, type LineTotals, type SectionTotals } from '@/lib/pricing'
+import { lengthFeet, sumMoney, type EstimateTotals, type LineTotals, type SectionTotals } from '@/lib/pricing'
 import { polylineLength } from '@/lib/takeoff/quantity'
 
 export type CatalogueFacts = Pick<ItemRow, 'id' | 'name' | 'unit_cost_cents' | 'device_type' | 'ports' | 'poe_watts' | 'poe_draw_w'
@@ -39,7 +39,7 @@ function units(d: EstimateData, totals: EstimateTotals | null, sectionIds: strin
       type: c.device_type ?? 'other', cable: c.cable_kind, qty: c.quantity_per * l.quantity, itemId: c.item_id, lineId: l.id, sectionId: l.section_id,
     }))
     // Length lines count their pre-waste feet; a sibling has no totals here, so the same sum is made directly.
-    const qty = l.measure === 'length' ? labourQty.get(l.id) ?? l.quantity + (l.run_count ?? 0) * (l.drop_per_run ?? 0) : l.quantity
+    const qty = l.measure === 'length' ? labourQty.get(l.id) ?? lengthFeet(l.quantity, l.run_count, l.drop_per_run) : l.quantity
     return [{ type: l.device_type ?? 'other', cable: l.cable_kind, qty, itemId: l.item_id, lineId: l.id, sectionId: l.section_id }]
   })
 }
@@ -342,7 +342,7 @@ export function runChecks(i: CheckInput): CheckResult[] {
     ],
     24: [['estimate', (s) => {
       const m = money(s).marginBp
-      return m !== null && m < std.margin_floor_bp ? [{ message: `Margin ${formatBp(m)} is below the ${formatBp(std.margin_floor_bp)} floor`,
+      return m !== null && m < std.margin_floor_bp ? [{ message: `Net margin ${formatBp(m)} is below the ${formatBp(std.margin_floor_bp)} floor`,
         shortfall: std.margin_floor_bp - m, fix: null }] : []
     }]],
     25: [['section', (s, rule) => {

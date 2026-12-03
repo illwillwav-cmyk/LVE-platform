@@ -393,7 +393,7 @@ describe('rules 20-27', () => {
   })
 
   it('rule 24', () => {
-    expect(fires(24, [dev('camera', 1, { unit_cost_cents: 100, material_markup_bp: 1000 })])).toEqual(['Margin 9.09% is below the 20.00% floor'])
+    expect(fires(24, [dev('camera', 1, { unit_cost_cents: 100, material_markup_bp: 1000 })])).toEqual(['Net margin 9.09% is below the 20.00% floor'])
     expect(fires(24, [dev('camera', 1, { unit_cost_cents: 100 })])).toEqual([])
     expect(fires(24, [])).toEqual([])
   })

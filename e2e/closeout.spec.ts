@@ -74,9 +74,12 @@ test('a job is closed out: punch list, as-builts, test and aim, the customer sig
   const jobUrl = await acceptJob(page, 'Closeout job', 'J-1001')
   const jobPath = new URL(jobUrl).pathname
 
-  // 1. The flow bar's Close out job opens the Closeout tab: four open rows, and Complete job is disabled
+  // 1. With the dome camera not ordered yet the flow bar says Order material (lib/flow.test.ts covers the steps after it;
+  // e2e/office-flow.spec.ts walks them). The Closeout tab: four open rows, and Complete job is disabled
   await page.goto(jobUrl)
-  await page.getByRole('link', { name: 'Close out job' }).click()
+  await expect(page.getByRole('link', { name: 'Order material' })).toBeVisible()
+  await expect(page.getByTestId('next-reason')).toHaveText('1 item not ordered.')
+  await page.goto(`${jobUrl}?tab=closeout`)
   await expect(page).toHaveURL(/\?tab=closeout$/)
   const checklist = page.getByRole('main').getByRole('list').filter({ hasText: 'Customer walkthrough' }).first()
   const row = (label: string) => checklist.getByRole('listitem').filter({ hasText: label })

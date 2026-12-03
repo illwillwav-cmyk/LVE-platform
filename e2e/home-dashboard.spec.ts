@@ -11,7 +11,7 @@ test.afterAll(() => execSync('npm run db:dev', { stdio: 'inherit' }))
 const sql = (q: string) =>
   execSync('docker exec -i supabase_db_lv-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q', { input: q })
 
-const ids = { customer: crypto.randomUUID(), job: crypto.randomUUID(), section: crypto.randomUUID(), task: crypto.randomUUID(), visit: crypto.randomUUID(), project: crypto.randomUUID() }
+const ids = { customer: crypto.randomUUID(), job: crypto.randomUUID(), done: crypto.randomUUID(), section: crypto.randomUUID(), task: crypto.randomUUID(), visit: crypto.randomUUID(), project: crypto.randomUUID() }
 // A second office person, made for this run only; the password never leaves the test.
 const second = { email: `dash-b-${Date.now()}@example.test`, password: crypto.randomUUID() }
 
@@ -30,7 +30,7 @@ const az = (dayOffset: number, hhmm: string) => {
 const wednesday = new Date(az(2, '12:00')).toISOString().slice(0, 10)
 
 const order = (page: Page) => page.locator('[data-widget]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-widget')}:${e.getAttribute('data-size')}`))
-const DEFAULT = ['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'week:m']
+const DEFAULT = ['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'margins:m', 'week:m']
 
 test.beforeAll(async () => {
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -42,6 +42,7 @@ test.beforeAll(async () => {
   // J-96001: 40 bid hours at $50/h, value $4,000, billed $300. Dev Tech: 14 h on Mon, Tue and Wed (42 h, overtime),
   // 8 h last Tuesday; a visit on Wednesday at 11:30 pm. A sent estimate ($1,500) and one accepted today ($2,500);
   // a phased project whose phase 1 was accepted today ($1,000) and phase 2 is sent ($500).
+  // J-96002, finished 30 days ago: value $1,000, bid 10 h at $80/h with $80 overhead (10%), all 10 h used.
   sql(`
     set session_replication_role = replica;
     insert into public.customers (id, name) values ('${ids.customer}', 'Dash Customer');
@@ -57,6 +58,12 @@ test.beforeAll(async () => {
       where p.full_name = 'Dev Tech';
     insert into public.job_schedules (id, job_id, title, starts_at, ends_at) values ('${ids.visit}', '${ids.job}', 'Late pull', '${az(2, '23:30')}', '${az(3, '01:30')}');
     insert into public.job_schedule_assignees (schedule_id, job_id, user_id) select '${ids.visit}', '${ids.job}', id from public.profiles where full_name = 'Dev Tech';
+    insert into public.jobs (id, job_number, customer_id, title, status) values ('${ids.done}', 96002, '${ids.customer}', 'Dash done', 'complete');
+    insert into public.job_baseline (job_id, section_id, section_name, sort_order, is_alternate, material_cost_cents, labour_cost_cents,
+      overhead_cents, material_sell_cents, labour_sell_cents, sell_cents, labour_hours)
+      values ('${ids.done}', '${ids.section}', 'Cameras', 1, false, 0, 80000, 8000, 0, 100000, 100000, 10);
+    insert into public.time_entries (job_id, user_id, started_at, ended_at)
+      select '${ids.done}', id, now() - interval '30 days 10 hours', now() - interval '30 days' from public.profiles where full_name = 'Dev Tech';
     insert into public.job_billed (job_id, billed_cents, as_of) values ('${ids.job}', 30000, current_date);
     insert into public.estimates (customer_id, estimator_id, estimate_number, title, status, value_cents, accepted_at)
       select '${ids.customer}', p.id, n, t, s::public.estimate_status, v, a from public.profiles p,
@@ -100,6 +107,15 @@ test('each widget shows the seeded job\'s figures', async ({ page }) => {
   await expect(money).toContainText('Work in progress$4,000.00')
   await expect(money).toContainText('Billed$300.00')
   await expect(money).toContainText('Earned, not billed (per job)$3,700.00')
+
+  // J-96002: gross (1,000 − 800) ÷ 1,000; net takes off 10% overhead on the actual 800: under the 20% floor, so red.
+  // The seeded quotes have no version to price, so those rows have no margin.
+  const margins = page.getByRole('region', { name: 'Margins' })
+  const done = margins.locator('[data-margins="Finished jobs, last 90 days"]')
+  await expect(done).toHaveText(/20\.00%\s*12\.00%/)
+  await expect(done.locator('td').nth(1)).toHaveClass(/text-destructive/)
+  await expect(margins.locator('[data-margins="Open quotes"]')).toHaveText(/—\s*—/)
+
   // the link lands on the same figure under the WIP total
   await money.getByRole('link', { name: 'Earned, not billed (per job)' }).click()
   await expect(page.getByTestId('wip-unbilled')).toHaveText('Earned, not billed across jobs: $3,700.00')

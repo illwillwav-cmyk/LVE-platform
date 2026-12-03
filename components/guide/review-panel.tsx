@@ -4,8 +4,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { FolderGroups } from '@/components/guide/folder-groups'
 import { GuideView } from '@/components/guide/guide-view'
 import { LoadError } from '@/components/load-error'
+import { meQuery } from '@/components/tech/check-in-card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { decline, fetchDraft, fetchSubmissions, guideCardsKey, guideDraftKey, publishRevision, sendBack, submissionsKey, type Submission }
@@ -71,24 +73,29 @@ export function ReviewPanel({ submission: s, onDone }: { submission: Submission;
 
 export function ReviewQueue() {
   const [open, setOpen] = useState<string | null>(null)
+  const { data: me } = useQuery(meQuery)
   const list = useQuery({ queryKey: submissionsKey, queryFn: () => fetchSubmissions(createClient()), refetchInterval: 15_000 })
   if (list.isError) return <LoadError phone what="the guides waiting for approval" onRetry={() => list.refetch()} />
   if (!list.data) return <p className="text-muted-foreground">Loading…</p>
   if (list.data.length === 0) return <p className="text-muted-foreground">Nothing is waiting for approval.</p>
   return (
-    <ul className="flex flex-col">
-      {list.data.map((s) => (
-        <li key={s.revisionId} className="flex flex-col gap-2 border-b py-2">
-          <button type="button" aria-expanded={open === s.revisionId} onClick={() => setOpen(open === s.revisionId ? null : s.revisionId)}
-            className="flex min-h-11 flex-col items-start rounded-md px-2 py-1 text-left hover:bg-muted">
-            <span className="text-lg font-semibold break-words">{s.title}</span>
-            <span className="text-muted-foreground">
-              {s.authorName} · {s.isNew ? 'new guide' : 'an edit'} · sent {day(s.submittedAt)}{s.olderBase ? ' · written against an older version' : ''}
-            </span>
-          </button>
-          {open === s.revisionId && <ReviewPanel submission={s} onDone={() => setOpen(null)} />}
-        </li>
-      ))}
-    </ul>
+    <FolderGroups items={list.data} storageKey={me ? `lve.guide.review-folders.${me}` : null} label="Folders waiting for approval" openByDefault>
+      {(items) => (
+        <ul className="flex flex-col">
+          {items.map((s) => (
+            <li key={s.revisionId} className="flex flex-col gap-2 border-b py-2">
+              <button type="button" aria-expanded={open === s.revisionId} onClick={() => setOpen(open === s.revisionId ? null : s.revisionId)}
+                className="flex min-h-11 flex-col items-start rounded-md px-2 py-1 text-left hover:bg-muted">
+                <span className="text-lg font-semibold break-words">{s.title}</span>
+                <span className="text-muted-foreground">
+                  {s.authorName} · {s.isNew ? 'new guide' : 'an edit'} · sent {day(s.submittedAt)}{s.olderBase ? ' · written against an older version' : ''}
+                </span>
+              </button>
+              {open === s.revisionId && <ReviewPanel submission={s} onDone={() => setOpen(null)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </FolderGroups>
   )
 }

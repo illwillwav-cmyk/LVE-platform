@@ -582,15 +582,32 @@ test('tech screens at 360px: one-line header, 44px controls, 16px text', async (
   await expect(nav.getByRole('status')).toContainText('Saved')
   await expect(page.getByRole('button', { name: 'Start' })).toHaveAttribute('aria-pressed', 'true')
 
-  // A load that fails: the message and its Retry are phone-sized too.
+  // A load that fails: the job and the list stay readable from the copy saved on the phone (offline cache), with a
+  // "could not refresh" message and its Retry, phone-sized too.
   await page.route('**/rest/v1/jobs*', (route) => route.fulfill({ status: 500, json: { message: 'the test broke this' } }))
   await page.reload()
   await expect(page.getByRole('alert').getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('alert').filter({ hasText: 'Showing the saved copy: could not refresh the job.' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'This job' })).toBeVisible()
   await fitsAPhone(page, 'my job, load failed')
   await page.goto('/my')
   await expect(page.getByRole('alert').getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('alert').filter({ hasText: 'Showing the saved copy: could not refresh your jobs.' })).toBeVisible()
   await fitsAPhone(page, 'my jobs, load failed')
   await page.unrouteAll()
+  // My schedule and Stock say the same over their saved copy.
+  for (const [path, table, what] of [['/my/schedule', 'job_schedule_assignees', 'your schedule'], ['/my/inventory', 'inventory_stock', 'inventory']]) {
+    const loaded = page.waitForResponse((r) => r.url().includes(`/rest/v1/${table}`) && r.ok())
+    await page.goto(path)
+    await loaded
+    await page.waitForTimeout(1_000)   // the offline cache writes 600 ms after the last change
+    await page.route(`**/rest/v1/${table}*`, (route) => route.fulfill({ status: 500, json: { message: 'the test broke this' } }))
+    await page.reload()
+    await expect(page.getByRole('alert').filter({ hasText: `Showing the saved copy: could not refresh ${what}.` })).toBeVisible({ timeout: 20_000 })
+    // shortcut: Stock is the office's InventoryBoard, not yet phone-sized (14px tabs), so only My schedule is size-checked.
+    if (path === '/my/schedule') await fitsAPhone(page, `${what}, load failed`)
+    await page.unrouteAll()
+  }
   await guidePages(page, fitsAPhone, 'tech')
   await tech.close()
 })

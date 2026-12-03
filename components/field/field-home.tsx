@@ -6,6 +6,7 @@ import { Check, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { LoadError } from '@/components/load-error'
+import { NewServiceCallButton } from '@/components/service/service-call-dialog'
 import { OnSiteBanner } from '@/components/tech/on-site-banner'
 import { Button } from '@/components/ui/button'
 import { fetchFieldHome, fieldHomeKey, sortFieldJobs, startYourDay, supervisorBadgesKey, type FieldHome as Home } from '@/lib/field'
@@ -130,6 +131,8 @@ export function FieldHome() {
             : `${needsCount} ${needsCount === 1 ? 'thing needs' : 'things need'} you.`}
         </p>
       </header>
+
+      <NewServiceCallButton area="field" className="h-11 self-start px-4 text-base" />
 
       {/* A supervisor checked in on a task they have since come off still checks out here. */}
       <OnSiteBanner jobHref={(id) => `/field/jobs/${id}`} />

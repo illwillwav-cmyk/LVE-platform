@@ -5,6 +5,16 @@ import type { QueryClient } from '@tanstack/react-query'
 
 const STORAGE_KEY = 'lve-offline-cache-v1'
 const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 hours
+// The app's query defaults (components/providers.tsx). Loaded data is kept as long as this cache so a tech's job stays
+// readable in a dead zone; it counts as fresh for a minute, so a tab switch or a return to a screen doesn't reload it.
+export const queryDefaults = { gcTime: MAX_AGE_MS, staleTime: 60_000 }
+// Any save marks every loaded screen stale except the catalogue's (its saves invalidate it themselves), without
+// reloading what is on screen: the next screen opened reloads, as it did before the minute of freshness. Only screens
+// opened with no save in between are served from the cache.
+const SAVES_INVALIDATE_THEMSELVES = new Set(['items', 'assemblies', 'labour-classes', 'company-settings', 'suppliers'])
+export function markStaleAfterSave(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ refetchType: 'none', predicate: (q) => !SAVES_INVALIDATE_THEMSELVES.has(String(q.queryKey[0])) })
+}
 const MAX_BYTES = 2_500_000 // ~2.5 MB soft cap so localStorage never overflows
 
 // Only crew-safe query key prefixes are persisted to localStorage.
@@ -43,9 +53,13 @@ interface StoredPayload {
   entries: StoredEntry[]
 }
 
+// The vault's reads (logins, activity, notes to review) never reach the phone's storage, even if one is added above.
+// Revealed passwords are never in a query at all: screens keep them in component state for 30 seconds.
+export const NEVER_PERSIST = /^vault/
+
 export function shouldPersistKey(queryKey: readonly unknown[]): boolean {
   const head = queryKey[0]
-  return typeof head === 'string' && PERSIST_PREFIXES.has(head)
+  return typeof head === 'string' && !NEVER_PERSIST.test(head) && PERSIST_PREFIXES.has(head)
 }
 
 // The one pending save (only one cache is attached at a time) and whether saving is off: signing out clears the

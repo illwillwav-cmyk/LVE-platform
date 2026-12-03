@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { fetchNotices, fetchUnreadCount, markRead, noticeLine, notificationsKey, unreadBadge, unreadKey, unreadLabel, type Area }
   from '@/lib/notifications'
+import { PHOENIX } from '@/lib/az-clock'
 import { createClient } from '@/lib/supabase/client'
 
 type Notices = Awaited<ReturnType<typeof fetchNotices>>
@@ -71,7 +72,7 @@ export function NotificationBell({ area }: { area: Area }) {
                         if (line.href) router.push(line.href)
                       }}>
                       <span>{line.text}</span>
-                      <span className="font-normal text-muted-foreground">{new Date(n.created_at).toLocaleString()}</span>
+                      <span className="font-normal text-muted-foreground">{new Date(n.created_at).toLocaleString([], { timeZone: PHOENIX })}</span>
                     </button>
                   </li>
                 )

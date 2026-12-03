@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
+import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -25,15 +26,16 @@ const labels: Record<string, string> = {
   default_exclusions: 'Default exclusions',
   default_terms: 'Default terms',
   price_check_days: 'Price check, days',
+  proposal_email_message: 'Proposal email message',
 }
 const textFields = ['company_name', 'address', 'phone', 'email'] as const
 // Markup, overhead and waste live on the House standards tab.
 const percentFields = ['default_tax_bp'] as const
-const longTextFields = ['default_inclusions', 'default_exclusions', 'default_terms'] as const
+const longTextFields = ['default_inclusions', 'default_exclusions', 'default_terms', 'proposal_email_message'] as const
 
 const apply = (d: Settings, e: Edit): Settings => ({ ...d, ...e })
 
-export function CompanyTab() {
+export function CompanyTab({ emailReady }: { emailReady: boolean }) {
   const queryClient = useQueryClient()
   const load = useQuery(companySettingsQuery)
   const { data: classes } = useQuery(labourClassesQuery)
@@ -133,6 +135,9 @@ export function CompanyTab() {
           <Textarea id={f} key={settings[f]} defaultValue={settings[f]} onBlur={(e) => save(f, e.target.value)} />
         </div>
       ))}
+      <p role="status" className="text-sm sm:col-span-2">
+        {emailReady ? 'Email is set up: proposals can be emailed from LVE.' : <>Email isn’t set up yet, so proposals go out by Copy link. <Link className="underline" href="/settings/email-setup">Setup notes</Link></>}
+      </p>
     </div>
   )
 }

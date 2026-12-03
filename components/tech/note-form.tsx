@@ -1,9 +1,10 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { photoCount, PhotoInput, tooBig, usePhotoPost } from '@/components/tech/photo-input'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { fieldDraftKey, loadFieldDraft, saveFieldDraft } from '@/lib/field-draft'
 import { postNote, type NoteInput } from '@/lib/field-log'
 import { createClient } from '@/lib/supabase/client'
 
@@ -11,7 +12,10 @@ export function NoteForm({ jobId, userId }: { jobId: string; userId: string }) {
   const uid = useId()
   // Made once and replaced only after the note is saved, so Post after a timeout retries the same note.
   const [id, setId] = useState(() => crypto.randomUUID())
-  const [body, setBody] = useState('')
+  // What was typed survives the sheet being closed or the app dropped; sending clears it (lib/field-draft.ts).
+  const draftKey = fieldDraftKey('note', userId, jobId)
+  const [body, setBody] = useState(() => loadFieldDraft(draftKey).body ?? '')
+  useEffect(() => saveFieldDraft(draftKey, { body }), [draftKey, body])
   const [files, setFiles] = useState<File[]>([])
   const { post, problem, failedPhotos, retryPhotos } = usePhotoPost<NoteInput>(jobId, (i) => postNote(createClient(), userId, i), (i) => {
     if (i.id !== id) return   // a photo retry of an earlier note: what is being typed now stays

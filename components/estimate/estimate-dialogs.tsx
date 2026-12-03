@@ -1,6 +1,8 @@
 'use client'
 
-import { CustomerPicker } from '@/components/customer-picker'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { CustomerPicker, customersQuery } from '@/components/customer-picker'
 import { acceptanceText } from '@/components/estimate/accept-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -97,6 +99,45 @@ export function CustomerDialog({
         <CustomerPicker value={{ customerId, propertyId }} onChange={onChange} />
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// Create similar quote: the same lines for another customer and site. Starts empty; a site is required when the customer has one.
+export function SimilarQuoteDialog({ title, pending, onClose, onCreate }: {
+  title: string
+  pending: boolean
+  onClose: () => void
+  onCreate: (v: { customerId: string; propertyId: string | null; title: string }) => void
+}) {
+  const [place, setPlace] = useState<{ customerId: string | null; propertyId: string | null }>({ customerId: null, propertyId: null })
+  const [name, setName] = useState(title)
+  const { data: customers } = useQuery(customersQuery)
+  const hasSites = !!customers?.find((c) => c.id === place.customerId)?.properties.length
+  const ready = !!place.customerId && (!hasSites || !!place.propertyId) && !!name.trim() && !pending
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Create similar quote</DialogTitle>
+        </DialogHeader>
+        <p className="text-muted-foreground">
+          Every line and section comes over, with today&apos;s catalogue costs (or this customer&apos;s special costs). Plans, marks and files don&apos;t.
+        </p>
+        <CustomerPicker value={place} onChange={(v) => setPlace({ customerId: v.customerId, propertyId: v.propertyId })} />
+        {place.customerId && hasSites && !place.propertyId && <p className="text-sm text-muted-foreground">Choose a site.</p>}
+        <label className="flex flex-col gap-1">
+          Title
+          <Input className="max-md:min-h-11!" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <DialogFooter>
+          <Button variant="outline" className="max-md:min-h-11!" onClick={onClose}>Cancel</Button>
+          <Button className="max-md:min-h-11!" disabled={!ready}
+            onClick={() => onCreate({ customerId: place.customerId!, propertyId: place.propertyId, title: name.trim() })}>
+            {pending ? 'Creating…' : 'Create quote'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

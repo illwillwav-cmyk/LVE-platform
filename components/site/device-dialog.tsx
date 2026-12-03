@@ -2,6 +2,7 @@
 
 // The office's device dialog on the site Devices tab: every field, its photos and config files, and its history.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Link from 'next/link'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useSiteInfo } from '@/components/site/site-notes'
@@ -231,6 +232,7 @@ function Body({ device, replaces, propertyId, customerId, siteDevices, events, j
               </select>
             </div>
             {text('login_ref', 'Where the login is kept', { autoComplete: 'off', placeholder: 'Never type a password here' })}
+            {device && <Link href={`/sites/${propertyId}?tab=logins&device=${device.id}`} className="inline-flex h-11 items-center self-start underline">Login for this device</Link>}
           </>)}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1">

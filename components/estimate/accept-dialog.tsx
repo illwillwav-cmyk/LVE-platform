@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -14,6 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import {
   acceptedValueCents, applyEdit, estimateKey, fetchEstimateData, toPricingInput, type EstimateData, type EstimateEdit, type EstimateRow,
 } from '@/lib/estimate-data'
+import { PHOENIX } from '@/lib/az-clock'
+import { fetchProposalSignature, signatureKey } from '@/lib/e-signing'
 import { buildJobPayload, crewTextWarnings, samePayload } from '@/lib/job-baseline'
 import { jobLabel } from '@/lib/job-common'
 import { fetchNextJobNumber, fetchProjectJobNumber, jobNumberInput, jobNumberRefusal, jobNumberWarning } from '@/lib/job-number'
@@ -77,7 +79,7 @@ export const loadCurrent = (queryClient: QueryClient, estimateId: string) =>
 // What leaving Accepted (status menu or Revise) clears, in words: "the acceptance of 13/11/2026 with Option A".
 export function acceptanceText(d: EstimateData) {
   const names = d.sections.filter((s) => d.estimate.accepted_alternate_ids.includes(s.id)).map((s) => s.name)
-  return `the acceptance of ${new Date(d.estimate.accepted_at!).toLocaleDateString()}${names.length ? ` with ${names.join(', ')}` : ' with no alternates'}`
+  return `the acceptance of ${new Date(d.estimate.accepted_at!).toLocaleDateString([], { timeZone: PHOENIX })}${names.length ? ` with ${names.join(', ')}` : ' with no alternates'}`
 }
 
 export const refresh = (queryClient: QueryClient, estimateId: string) =>
@@ -281,7 +283,7 @@ export function AcceptDialog({ estimateId, open, onClose }: { estimateId: string
   useEffect(() => {
     if (open) loadCurrent(queryClient, estimateId).catch(() => {}) // a failed load is toasted by the query cache
   }, [open, queryClient, estimateId])
-  const [ids, setIds] = useState<string[]>([])
+  const [picked, setPicked] = useState<string[] | null>(null)   // null: as signed (or none), until a box is changed
   const alternates = useMemo(() => {
     if (!data) return []
     const { sections, settings } = toPricingInput(data)
@@ -292,12 +294,22 @@ export function AcceptDialog({ estimateId, open, onClose }: { estimateId: string
       .map((s) => ({ id: s.id, name: s.name, sellCents: priced.find((p) => p.id === s.id)!.sellCents }))
   }, [data])
 
+  // Opens with the alternates the customer chose when they signed this version's proposal, if they did.
+  const versionId = data?.estimate.current_version_id ?? ''
+  // only a sent (so locked) version can have been signed; the ticks wait for the answer so they never change under you
+  const { data: signature, isLoading: signatureLoading } = useQuery({
+    queryKey: signatureKey(versionId), queryFn: () => fetchProposalSignature(createClient(), versionId),
+    enabled: open && !!versionId && !!data?.version.locked_at,
+  })
+  const ids = picked ?? signature?.accepted_alternate_ids.filter((id) => alternates.some((a) => a.id === id)) ?? []
+
   const est = data?.estimate
   const jobNumber = useJobNumber(open, est?.parent_estimate_id ? { id: est.parent_estimate_id, fixedText: (n) => `This phase will be job ${jobLabel(n, est.phase_no)}.` } : null,
     { customerId: est?.customer_id ?? null, propertyId: est?.property_id })
   const scope = useProposalScope(data?.estimate.current_version_id, open)
   const close = () => {
     jobNumber.reset()
+    setPicked(null)
     onClose()
   }
 
@@ -330,7 +342,6 @@ export function AcceptDialog({ estimateId, open, onClose }: { estimateId: string
       }
     },
     onSuccess: () => {
-      setIds([])
       close()
     },
     onError: async (error, variables) => {
@@ -354,17 +365,18 @@ export function AcceptDialog({ estimateId, open, onClose }: { estimateId: string
         <DialogHeader>
           <DialogTitle>Mark accepted</DialogTitle>
         </DialogHeader>
-        {!data ? (
+        {!data || signatureLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <div className="flex flex-col gap-2 text-sm">
+            {signature && <p>Signed by customer {signature.signer_name}: their choices are ticked.</p>}
             {alternates.length === 0 && <p className="text-muted-foreground">This estimate has no alternates.</p>}
             {alternates.map((a) => (
               <label key={a.id} className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={ids.includes(a.id)}
-                  onChange={(e) => setIds((cur) => (e.target.checked ? [...cur, a.id] : cur.filter((x) => x !== a.id)))}
+                  onChange={(e) => setPicked(e.target.checked ? [...ids, a.id] : ids.filter((x) => x !== a.id))}
                 />
                 <span>{a.name}</span>
                 <span className="ml-auto tabular-nums">{formatCents(a.sellCents)}</span>
@@ -383,7 +395,7 @@ export function AcceptDialog({ estimateId, open, onClose }: { estimateId: string
         )}
         <DialogFooter>
           <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button disabled={!data || accept.isPending || jobNumber.value === null} onClick={markAccepted}>Mark accepted</Button>
+          <Button disabled={!data || signatureLoading || accept.isPending || jobNumber.value === null} onClick={markAccepted}>Mark accepted</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -25,7 +25,7 @@ const d: EstimateData = {
   estimate: {
     id: 'e1', created_at: at, estimate_number: 1001, is_template: false, title: 'Test', customer_id: 'c1', property_id: null,
     estimator_id: 'u1', status: 'draft', bid_due_date: null, current_version_id: 'v1', accepted_alternate_ids: [],
-    accepted_at: null, value_cents: 0, is_project: false, parent_estimate_id: null, phase_no: null, jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null,
+    accepted_at: null, value_cents: 0, is_project: false, parent_estimate_id: null, phase_no: null, jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null, copied_from: null, reminders_on: true,
     customer: { name: 'C', company_name: '' }, property: null,
   },
   version: {
@@ -62,8 +62,8 @@ describe('estimate workbook', () => {
     expect(findRow(s, 'Estimate')[2]).toBe('E-1001 (v1)')
     expect(findRow(s, 'Estimate')[6]).toBe('J-1001')
     const sumHead = findRowNum(s, 'Section')
-    expect(s.getRow(sumHead).values).toEqual([, 'Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
-    expect(s.getRow(sumHead + 1).values).toEqual([, 'CCTV', 2538.55, 1395, 31, 393.36, 5931.88, 0.2706])
+    expect(s.getRow(sumHead).values).toEqual([, 'Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Gross margin', 'Net margin'])
+    expect(s.getRow(sumHead + 1).values).toEqual([, 'CCTV', 2538.55, 1395, 31, 393.36, 5931.88, 0.3369, 0.2706])
     expect(s.getRow(sumHead + 1).getCell(6).numFmt).toBe('$#,##0.00')
     expect(s.getRow(sumHead + 1).getCell(7).numFmt).toBe('0.00%')
     expect(findRow(s, 'Base total')[6]).toBe(5931.88)
@@ -73,7 +73,7 @@ describe('estimate workbook', () => {
 
     const l = wb.getWorksheet('Lines')!
     const lineHead = findRowNum(l, 'Section')
-    expect(l.getRow(lineHead).values).toEqual([, 'Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
+    expect(l.getRow(lineHead).values).toEqual([, 'Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Gross margin', 'Net margin', 'Waste %', 'Difficulty'])
     expect(l.rowCount - lineHead).toBe(3)
     expect(l.getRow(lineHead + 1).getCell(10).value).toBe(4588.32)
   })
@@ -86,11 +86,11 @@ describe('estimate workbook', () => {
     }
     const l = (await load(x)).getWorksheet('Lines')!
     const head = findRowNum(l, 'Section')
-    const cells = (offset: number) => [l.getRow(head + offset).getCell(12).value, l.getRow(head + offset).getCell(13).value]
+    const cells = (offset: number) => [l.getRow(head + offset).getCell(13).value, l.getRow(head + offset).getCell(14).value]
     expect(cells(1)).toEqual([0.05, 1.25]) // count line: the bid's material waste
     expect(cells(2)).toEqual([0.1, 1.25]) // length line: the bid's cable waste
     expect(cells(3)).toEqual([0.025, 2]) // its own overrides
-    expect(l.getRow(head + 1).getCell(12).numFmt).toBe('0.00%')
+    expect(l.getRow(head + 1).getCell(13).numFmt).toBe('0.00%')
   })
 
   it('has no formulas, and keeps user text starting = + - @ as text', async () => {

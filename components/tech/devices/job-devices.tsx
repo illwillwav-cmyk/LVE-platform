@@ -6,13 +6,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Plus } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DeviceSheet } from '@/components/tech/devices/device-sheet'
+import { DeviceWizard, type JobDevicesData } from '@/components/tech/devices/device-wizard'
 import { TechCard } from '@/components/tech/ui/card'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { deviceKeys, expectedDevices, fetchJobDevices, type Device, type ExpectedGroup } from '@/lib/devices'
 import { createClient } from '@/lib/supabase/client'
 
-type JobDevicesData = Awaited<ReturnType<typeof fetchJobDevices>>
 const SHEET_KEYS = ['sheet', 'slot', 'device', 'switch']
 
 const groupTitle = (g: ExpectedGroup) => {
@@ -92,11 +92,15 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
 
   return (
     <div className="flex flex-col gap-4 text-base">
+      <Button type="button" className="h-12 w-full gap-1.5 text-base" onClick={() => go({ sheet: 'wizard' }, true)}>
+        <Plus className="size-5" aria-hidden />
+        Add device
+      </Button>
       {expected > 0 ? <p className="text-lg font-semibold">{recorded} of {expected} recorded</p> : null}
       {groups.length === 0 && extra.length === 0 ? (
         <TechCard>
           <p className="text-muted-foreground">
-            Nothing on this job&apos;s material list needs recording. Use Add a device not on the list for anything you install.
+            Nothing on this job&apos;s material list needs recording. Use Add device for anything you install.
           </p>
         </TechCard>
       ) : null}
@@ -136,11 +140,6 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
         </TechCard>
       ) : null}
 
-      <Button type="button" variant="outline" className="h-11 w-full gap-1.5 text-base" onClick={() => go({ sheet: 'device' }, true)}>
-        <Plus className="size-4" aria-hidden />
-        Add a device not on the list
-      </Button>
-
       {atSite.length > 0 ? (
         <details className="rounded-xl border bg-card">
           <summary className="flex h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold">
@@ -158,6 +157,10 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
             ))}
           </ul>
         </details>
+      ) : null}
+
+      {searchParams.get('sheet') === 'wizard' && userId ? (
+        <DeviceWizard open onClose={close} jobId={jobId} propertyId={propertyId} userId={userId} data={load.data} />
       ) : null}
 
       {sheetOpen && userId && (slotKey ? slot && !slot.recorded : deviceId ? editing && canEdit(editing) : true) ? (

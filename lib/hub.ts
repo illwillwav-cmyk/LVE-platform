@@ -1,5 +1,6 @@
 // Project hub rules: percent complete, milestones, visits linked to tasks. Crew-safe: no money, pricing or cost imports.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { PHOENIX } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import type { ScheduleRow } from '@/lib/schedule'
 
@@ -117,4 +118,4 @@ export const dayText = (key: string) => {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
 }
 export const visitText = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(',', '')
+  new Date(iso).toLocaleString('en-US', { timeZone: PHOENIX, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(',', '')

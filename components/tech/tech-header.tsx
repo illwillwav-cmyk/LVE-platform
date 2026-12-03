@@ -8,6 +8,7 @@ import { SaveStatus } from '@/components/save-status'
 import { Button } from '@/components/ui/button'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { lockVault } from '@/lib/vault'
 
 const tabs = [
   { href: '/my', label: 'My Jobs', icon: Briefcase, exact: true },
@@ -28,6 +29,7 @@ export function TechHeader() {
 
   async function signOut() {
     clearOfflineCache()
+    await lockVault()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

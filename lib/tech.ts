@@ -1,5 +1,6 @@
 // Crew-safe: what a tech's own screens load. Imports only crew-safe modules and types, never a money module.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { phoenixToday } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import { uploadPhotos } from '@/lib/field-log'
 import { fetchTaskGuideRows, taskGuides, type TaskGuide } from '@/lib/guides'
@@ -16,12 +17,15 @@ export const myJobsKey = ['my', 'jobs'] as const
 export const myJobKey = (id: string) => ['my', 'job', id] as const
 
 // Row-level security decides what comes back: a tech gets the jobs they are on and only their own tasks.
+// The tasks are also filtered to this tech's own, the same rows RLS gives a tech, so the database starts from the tech's
+// assignments (task_assignees_user_id_job_id_idx) instead of checking every open task in the company.
 export async function fetchMyJobs(db: SupabaseClient<Database>): Promise<MyJobCard[]> {
+  const me = (await db.auth.getClaims()).data?.claims.sub ?? ''
   const [jobs, tasks] = await Promise.all([
     fetchAll((from, to) => db.from('jobs').select('id, job_number, phase_no, title, customer_name, site_address, site_contact, status')
       .eq('status', 'active').order('id').range(from, to)),
-    fetchAll((from, to) => db.from('tasks').select('id, job_id, title, status, priority, due_date, sort_order')
-      .neq('status', 'done').order('id').range(from, to)),
+    fetchAll((from, to) => db.from('tasks').select('id, job_id, title, status, priority, due_date, sort_order, task_assignees!inner(user_id)')
+      .eq('task_assignees.user_id', me).neq('status', 'done').order('id').range(from, to)),
   ])
   return myJobCards(jobs, tasks, localToday())
 }
@@ -33,11 +37,8 @@ export async function fetchJobNumber(db: SupabaseClient<Database>, id: string): 
   return data
 }
 
-// YYYY-MM-DD on the reader's own calendar.
-export function localToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+// YYYY-MM-DD on Arizona's calendar, whatever zone the phone is set to.
+export const localToday = phoenixToday
 
 // Active jobs, newest number first. Each job's open tasks: overdue first, then by due date (no date last), then sort_order.
 export function myJobCards(jobs: (Pick<JobRow, 'id' | 'job_number' | 'phase_no' | 'title' | 'customer_name' | 'site_address' | 'status'> & { site_contact?: string })[],
@@ -67,13 +68,21 @@ export function myTaskList(cards: MyJobCard[], today: string): MyTaskRow[] {
 
 // `files` are the prints; `taskPhotos` the photos on this job's tasks that the tech may see (the tasks they are on);
 // `taskGuides` the guides on those tasks, by task id, with this tech's reads.
-export interface MyJob { job: JobRow; tasks: TaskRow[];
+// What the tech's job screen shows of the job, by name: never `*`, so a service call's billing word and the job it is
+// a warranty call for (office business) stay off the phone and out of its offline cache.
+export const MY_JOB_COLUMNS = 'id, job_number, phase_no, title, status, customer_id, customer_name, site_address, site_contact, property_id, details, scope_of_work, device_id'
+// The device a call is about, as the tech's Devices tab shows it: no warranty date.
+export const CALL_DEVICE_COLUMNS = 'id, label, location, manufacturer, model, serial, ip, installed_on'
+export type MyJobRow = Pick<JobRow, 'id' | 'job_number' | 'phase_no' | 'title' | 'status' | 'customer_id' | 'customer_name' | 'site_address'
+  | 'site_contact' | 'property_id' | 'details' | 'scope_of_work' | 'device_id'>
+
+export interface MyJob { job: MyJobRow; tasks: TaskRow[];
   materials: Database['public']['Tables']['job_materials']['Row'][]; files: JobFile[]; taskPhotos: JobFile[]
   taskGuides: Record<string, TaskGuide[]>; taskLineItems: Record<string, TaskLineItem[]> }
 
 // null when row-level security returns no job: not assigned, taken off it, or the job is cancelled.
 export async function fetchMyJob(db: SupabaseClient<Database>, id: string): Promise<MyJob | null> {
-  const { data: job, error } = await db.from('jobs').select('*').eq('id', id).maybeSingle()
+  const { data: job, error } = await db.from('jobs').select(MY_JOB_COLUMNS).eq('id', id).maybeSingle()
   if (error) throw error
   if (!job) return null
   const me = (await db.auth.getClaims()).data?.claims.sub ?? ''

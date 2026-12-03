@@ -3,7 +3,7 @@ import { dirname, join, normalize } from 'node:path'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import type { Database } from '@/lib/database.types'
-import { canSendForReview, fetchJobNumber, myJobCards, myTaskList, setMyTaskStatus, setTaskProgress, type MyJobCard } from '@/lib/tech'
+import { CALL_DEVICE_COLUMNS, canSendForReview, fetchJobNumber, fetchMyJob, MY_JOB_COLUMNS, myJobCards, myTaskList, setMyTaskStatus, setTaskProgress, type MyJobCard } from '@/lib/tech'
 
 const today = '2026-11-14'
 const j = (job_number: number, status: 'active' | 'complete' | 'cancelled') =>
@@ -151,26 +151,27 @@ async function importWalk(roots: string[]): Promise<string[]> {
 }
 
 // Review Focus 1, the bundle half: nothing a tech screen loads, directly or through another file, knows about money
+// (or about a service call's billing and warranty words: lib/service-calls)
 it('no tech screen reaches a money module through any chain of imports', async () => {
   const reached = await importWalk(['app/(tech)', 'components/tech', 'app/(guide)', 'components/guide'])
   expect(reached).toEqual(expect.arrayContaining(['lib/tech.ts', 'lib/tasks.ts', 'lib/job-common.ts', 'lib/job-materials.ts', 'lib/job-files.ts',
     'lib/field-log.ts', 'lib/daily-report.ts', 'lib/time.ts', 'lib/material-requests.ts', 'lib/roadblocks.ts',
     'lib/guides.ts', 'lib/guide-text.ts', 'lib/notifications.ts', 'lib/sites.ts']))
-  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf)\.tsx?$/.test(f))).toEqual([])
+  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf|service-calls)\.tsx?$/.test(f))).toEqual([])
 })
 
 // Slice 4: the hub rules and the two hub components the supervisor's field page loads know nothing about money
 it('the project hub reaches no money module', async () => {
   const reached = await importWalk(['lib/hub.ts', 'components/job/progress-strip.tsx', 'components/job/plan-tab.tsx'])
   expect(reached).toContain('lib/hub.ts')
-  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|project)\.tsx?$/.test(f))).toEqual([])
+  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|project)\.tsx?$/.test(f))).toEqual([])
 })
 
 // Slice 6: the closeout rules and components, shared by the office, supervisor and tech screens, know nothing about money
 it('closeout reaches no money module', async () => {
   const reached = await importWalk(['lib/closeout.ts', 'components/closeout'])
   expect(reached).toEqual(expect.arrayContaining(['lib/closeout.ts', 'components/closeout/closeout-checklist.tsx']))
-  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|project)\.tsx?$/.test(f))).toEqual([])
+  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|project)\.tsx?$/.test(f))).toEqual([])
 })
 
 it('no field or crew file reaches lib/job-costing.ts', async () => {
@@ -188,4 +189,17 @@ describe('fetchJobNumber', () => {
   }) as unknown as SupabaseClient<Database>
   it('reads the number of a job the tech can still see, Complete or not', async () => expect(await fetchJobNumber(jobsDb({ job_number: 1003, phase_no: 2 }), 'job-1003')).toEqual({ job_number: 1003, phase_no: 2 }))
   it('is null for a job the tech can no longer see', async () => expect(await fetchJobNumber(jobsDb(null), 'job-1003')).toBeNull())
+})
+
+// The tech's phone keeps the job (offline cache): no billing word, warranty-for job or warranty date reaches it.
+describe('what a tech screen reads', () => {
+  const office = /\*|service_billing|warranty|price|cost|sell|margin|budget|contract|amount|cents/
+  it('the job: named columns, none of them billing or warranty', async () => {
+    let cols = ''
+    const db = { from: () => ({ select: (c: string) => { cols = c; return { eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) } } }) }
+    expect(await fetchMyJob(db as never, 'job-1')).toBeNull()
+    expect(cols).toBe(MY_JOB_COLUMNS)
+    expect(cols).not.toMatch(office)
+  })
+  it('the device a call is about: no warranty date', () => expect(CALL_DEVICE_COLUMNS).not.toMatch(office))
 })

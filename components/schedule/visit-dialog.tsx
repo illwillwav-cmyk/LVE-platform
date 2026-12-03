@@ -82,6 +82,7 @@ export function VisitDialog({
     queryClient.invalidateQueries({ queryKey: ['schedules'] })
     queryClient.invalidateQueries({ queryKey: ['my', 'schedules'] })
     queryClient.invalidateQueries({ queryKey: ['job', jobId, 'hub'] })
+    queryClient.invalidateQueries({ queryKey: ['job-flow-meta', jobId] })   // the flow bar moves past Schedule first visit / Assign crew now
   }
 
   const save = useMutation({

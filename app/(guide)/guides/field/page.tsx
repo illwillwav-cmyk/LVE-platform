@@ -3,6 +3,7 @@ import { FieldQueue } from '@/components/guide/field-queue'
 import { Recurring } from '@/components/guide/recurring'
 import { OpenReviews } from '@/components/guide/review-list'
 import { ReviewQueue } from '@/components/guide/review-panel'
+import { StepPhotoQueue } from '@/components/guide/step-photos'
 import { getSessionRole } from '@/lib/auth'
 
 // From the field: what the crew learns, for the office and supervisors only; anyone else goes back to the library.
@@ -15,6 +16,10 @@ export default async function FieldPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Waiting for approval</h2>
         <ReviewQueue />
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Step photos</h2>
+        <StepPhotoQueue />
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Review requests</h2>

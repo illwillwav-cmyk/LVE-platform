@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fetchAllPurchaseOrders } from './purchasing'
+import { fetchAllPurchaseOrders, fetchJobPurchaseOrders } from './purchasing'
 
 describe('fetchAllPurchaseOrders', () => {
   it('pages past 1,000 rows and reads item_count from the embedded count', async () => {
@@ -31,5 +31,23 @@ describe('fetchAllPurchaseOrders', () => {
     expect(selected).toContain('job_purchase_order_items(count)')
     expect(rows[3].item_count).toBe(3)
     expect(rows[1004].item_count).toBe(1004 % 7)
+  })
+})
+
+describe('fetchJobPurchaseOrders', () => {
+  it('reads every PO line of a big job, past the 1000-row page', async () => {
+    const items = Array.from({ length: 1001 }, (_, i) => ({ id: `i${i}`, po_id: 'po1' }))
+    // a query that ends in .range() pages; one that is awaited without it returns PostgREST's first 1000 rows
+    const query = (rows: object[]) => {
+      const q = {
+        select: () => q, eq: () => q, order: () => q,
+        range: (from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }),
+        then: (ok: (r: { data: object[]; error: null }) => unknown) => Promise.resolve({ data: rows.slice(0, 1000), error: null }).then(ok),
+      }
+      return q
+    }
+    const db = { from: (t: string) => query(t === 'job_purchase_orders' ? [{ id: 'po1' }] : items) }
+    const pos = await fetchJobPurchaseOrders(db as unknown as Parameters<typeof fetchJobPurchaseOrders>[0], 'j1')
+    expect(pos[0].items).toHaveLength(1001)
   })
 })

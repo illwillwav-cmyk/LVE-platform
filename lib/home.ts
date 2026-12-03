@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { addCalendarDays, phoenixDay } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import { jobLabel } from '@/lib/job-common'
 import { fetchJobCosts, type JobCost } from '@/lib/job-costing'
@@ -7,7 +8,7 @@ import { formatCents, formatHoursShort } from '@/lib/money'
 import { fetchAll } from '@/lib/paging'
 import { elapsedLabel, isStale } from '@/lib/time'
 
-export type HomeRowKind = 'problem' | 'material' | 'review' | 'checkout' | 'setup' | 'bid_due' | 'follow_up' | 'catalog' | 'over_budget'
+export type HomeRowKind = 'signed' | 'request' | 'problem' | 'material' | 'review' | 'checkout' | 'setup' | 'service_call' | 'bid_due' | 'follow_up' | 'catalog' | 'over_budget' | 'to_invoice'
 
 export interface HomeRow {
   kind: HomeRowKind
@@ -17,7 +18,16 @@ export interface HomeRow {
   detail: string
   at: string | null
   href: string
-  action: 'Open' | 'Mark ordered' | 'Review' | 'Fix time' | 'Finish setup' | 'Open estimate' | 'Review items' | 'Open costs'
+  action: 'Accept' | 'Open' | 'Mark ordered' | 'Review' | 'Fix time' | 'Finish setup' | 'Open estimate' | 'Review items' | 'Open costs' | 'Schedule visit' | 'Mark invoiced'
+}
+
+// A service call that is open (for Call to schedule) or complete and still To invoice.
+export interface HomeServiceJobRow extends HomeJobRef {
+  created_at: string
+  completed_at: string | null
+  customer_name: string
+  service_billing: string | null
+  visitStatuses: string[]
 }
 
 export interface HomeJobRef {
@@ -89,6 +99,13 @@ export interface HomeProposalRow {
   sent_at: string | null
 }
 
+// A proposal signed on its link: Signed, ready to accept while its estimate is still open on that version.
+export interface HomeSignatureRow {
+  version_id: string
+  signer_name: string
+  signed_at: string
+}
+
 export interface HomeProfileRow {
   id: string
   full_name: string
@@ -103,6 +120,9 @@ export interface HomeSetupJobRow extends HomeJobRef {
   setup_hidden: string[]
   tasks: { title: string; status: Database['public']['Enums']['task_status']; assigneeCount: number }[]
   printCount: number
+  unordered: number
+  hasVisit: boolean
+  hasCheckin?: boolean
 }
 
 export interface HomeCatalogLineRow {
@@ -123,21 +143,27 @@ export interface OfficeHomeInput {
   catalogLines: HomeCatalogLineRow[]
   costJobs: HomeJobRef[] // active jobs, for the Over budget row
   costs: Map<string, JobCost>
+  serviceJobs?: HomeServiceJobRow[]
+  signatures?: HomeSignatureRow[]
+  newRequests?: HomeRequestRow[]
+}
+
+// A customer request still New: someone called and nobody has picked it up yet.
+export interface HomeRequestRow {
+  id: string
+  request_number: number
+  who: string
+  what_for: string
+  created_at: string
 }
 
 export const HOME_CAP = 10
 export const officeHomeKey = ['home', 'office'] as const
 
-const KIND_ORDER: HomeRowKind[] = ['problem', 'material', 'review', 'checkout', 'setup', 'bid_due', 'follow_up', 'catalog', 'over_budget']
+const KIND_ORDER: HomeRowKind[] = ['signed', 'request', 'problem', 'material', 'review', 'checkout', 'setup', 'service_call', 'bid_due', 'follow_up', 'catalog', 'over_budget', 'to_invoice']
 const PHOENIX_TZ = 'America/Phoenix'
 const DAY_MS = 86_400_000
-
-const phoenixDayFmt = new Intl.DateTimeFormat('en-CA', {
-  timeZone: PHOENIX_TZ,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+export { addCalendarDays, phoenixDay }
 
 const phoenixClockFmt = new Intl.DateTimeFormat('en-US', {
   timeZone: PHOENIX_TZ,
@@ -152,18 +178,8 @@ const shortWeekdayFmt = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
 })
 
-export function phoenixDay(d: Date): string {
-  return phoenixDayFmt.format(d)
-}
-
 export function phoenixClock(iso: string): string {
   return phoenixClockFmt.format(new Date(iso))
-}
-
-export function addCalendarDays(yyyyMmDd: string, deltaDays: number): string {
-  const [y, m, day] = yyyyMmDd.split('-').map(Number)
-  const d = new Date(Date.UTC(y, m - 1, day + deltaDays))
-  return d.toISOString().slice(0, 10)
 }
 
 export function mondayOfPhoenixWeek(now: Date): string {
@@ -291,6 +307,9 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
       },
       tasks: job.tasks,
       printCount: job.printCount,
+      unordered: job.unordered,
+      hasVisit: job.hasVisit,
+      hasCheckin: job.hasCheckin,
     })
     if (p.complete) continue
     rows.push({
@@ -298,7 +317,7 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
       id: job.id,
       urgent: false,
       label: jobRowLabel(job),
-      detail: `Ready ${p.ready} of 6`,
+      detail: `Ready ${p.ready} of ${p.total}`,
       at: job.created_at,
       href: `/jobs/${job.id}`,
       action: 'Finish setup',
@@ -310,8 +329,19 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
   const decidedProjects = new Set(input.estimates
     .filter((e) => e.parent_estimate_id && ['accepted', 'declined', 'expired'].includes(e.status))
     .map((e) => e.parent_estimate_id!))
+  const signedByVersion = new Map((input.signatures ?? []).map((s) => [s.version_id, s]))
   for (const est of input.estimates) {
     if (est.is_template || est.parent_estimate_id !== null) continue
+
+    // Signed on its link and not yet accepted: one click opens the Accept dialog with the customer's choices ticked.
+    const signed = (est.status === 'sent' || est.status === 'viewed') && est.current_version_id ? signedByVersion.get(est.current_version_id) : undefined
+    if (signed) {
+      rows.push({
+        kind: 'signed', id: est.id, urgent: false, label: estRowLabel(est), detail: `signed by ${signed.signer_name}`,
+        at: signed.signed_at, href: `/estimates/${est.id}?accept=1`, action: 'Accept',
+      })
+      continue   // never also Follow up
+    }
 
     if (est.status === 'draft' && est.bid_due_date && est.bid_due_date <= weekAhead) {
       const overdue = est.bid_due_date < today
@@ -398,6 +428,24 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
     })
   }
 
+  // 10 & 11. Service calls: one with no live visit is Call to schedule; a complete one still To invoice is To invoice.
+  // Warranty, No charge and Invoiced calls never show.
+  for (const j of input.serviceJobs ?? []) {
+    const label = j.customer_name ? `${jobLabel(j.job_number, j.phase_no)} ${j.customer_name}` : jobLabel(j.job_number, j.phase_no)
+    if (j.status === 'active' && !j.visitStatuses.some((v) => v !== 'cancelled')) {
+      rows.push({ kind: 'service_call', id: j.id, urgent: false, label, detail: j.title, at: j.created_at,
+        href: `/jobs/${j.id}?tab=plan&visit=new`, action: 'Schedule visit' })
+    } else if (j.status === 'complete' && j.service_billing === 'to_invoice') {
+      rows.push({ kind: 'to_invoice', id: j.id, urgent: false, label, detail: j.title, at: j.completed_at,
+        href: `/jobs/${j.id}`, action: 'Mark invoiced' })
+    }
+  }
+
+  for (const r of input.newRequests ?? []) {
+    rows.push({ kind: 'request', id: r.id, urgent: false, label: `R-${r.request_number} ${r.who}`, detail: r.what_for,
+      at: r.created_at, href: `/requests?open=${r.id}`, action: 'Open' })
+  }
+
   return rows.sort((a, b) => {
     if (a.urgent !== b.urgent) return a.urgent ? -1 : 1
     const ka = KIND_ORDER.indexOf(a.kind)
@@ -426,6 +474,10 @@ export function onSiteNow(
     }))
 }
 
+// Sent, not yet accepted: what Open estimates adds up. A project row is only a heading.
+export const isOpenBid = (e: Pick<HomeEstimateRow, 'is_template' | 'is_project' | 'status'>) =>
+  !e.is_template && !e.is_project && (e.status === 'sent' || e.status === 'viewed')
+
 export function thisWeek(
   estimates: HomeEstimateRow[],
   now: Date,
@@ -436,10 +488,9 @@ export function thisWeek(
 
   for (const est of estimates) {
     // Like the Estimates tiles: phases and stand-alone estimates count; a project row is only a heading (value 0).
-    if (est.is_template || est.is_project) continue
-    if (est.status === 'sent' || est.status === 'viewed') {
+    if (isOpenBid(est)) {
       openBidsCents += est.value_cents
-    } else if (est.status === 'accepted' && est.accepted_at && phoenixDay(new Date(est.accepted_at)) >= monday) {
+    } else if (!est.is_template && !est.is_project && est.status === 'accepted' && est.accepted_at && phoenixDay(new Date(est.accepted_at)) >= monday) {
       wonThisWeekCents += est.value_cents
     }
   }
@@ -448,7 +499,7 @@ export function thisWeek(
 }
 
 export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<OfficeHomeInput> {
-  const [problems, requests, rawReviewTasks, openEntries, estimates, proposals, profiles, rawSetupJobs, rawCatalogLines, [costJobs, costs]] = await Promise.all([
+  const [problems, requests, rawReviewTasks, openEntries, estimates, proposals, profiles, rawSetupJobs, rawCatalogLines, [costJobs, costs], rawServiceJobs, rawSignatures, flowCounts, newRequests] = await Promise.all([
     fetchAll((from, to) =>
       db
         .from('roadblocks')
@@ -513,8 +564,10 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     fetchAll((from, to) =>
       db
         .from('jobs')
-        .select('id, job_number, phase_no, title, status, created_at, site_address, site_contact, scope_of_work, setup_hidden, tasks(title, status, task_assignees(user_id)), job_files(kind)')
+        .select(`id, job_number, phase_no, title, status, created_at, site_address, site_contact, scope_of_work, setup_hidden,
+          tasks(title, status, task_assignees(user_id)), job_files(kind)`)
         .eq('status', 'active')
+        .eq('kind', 'install')   // a service call has no setup list
         .not('setup_hidden', 'cs', '{all}')   // jobs from before slice 10 never show the list
         .eq('job_files.kind', 'print')
         .order('id')
@@ -534,6 +587,24 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     fetchAll((from, to) =>
       db.from('jobs').select('id, job_number, phase_no, title, status').eq('status', 'active').order('id').range(from, to),
     ).then(async (jobs) => [jobs, await fetchJobCosts(db, jobs.map((j) => j.id))] as const),
+    fetchAll((from, to) =>
+      db.from('jobs').select('id, job_number, phase_no, title, status, created_at, completed_at, customer_name, service_billing, job_schedules(status)')
+        .eq('kind', 'service').or('status.eq.active,service_billing.eq.to_invoice').order('id').range(from, to),
+    ),
+    fetchAll((from, to) =>
+      // Only proposals sent in the last 180 days whose estimate is still waiting for its answer: the list never grows.
+      db.from('proposal_signatures')
+        .select('id, signer_name, signed_at, proposal:proposals!inner(version_id, sent_at, version:estimate_versions!inner(estimate:estimates!estimate_versions_estimate_id_fkey!inner(status)))')
+        .gte('proposal.sent_at', new Date(Date.now() - 180 * DAY_MS).toISOString())
+        .in('proposal.version.estimate.status', ['sent', 'viewed'])
+        .order('id').range(from, to),
+    ),
+    // Per active job: material lines not covered, a visit, a check-in. Counted in the database, not line by line here.
+    fetchAll((from, to) => db.rpc('job_flow_counts').order('job_id').range(from, to)),
+    fetchAll((from, to) =>
+      db.from('customer_requests').select('id, request_number, contact_name, what_for, created_at, customer:customers(name, company_name)')
+        .eq('status', 'new').order('created_at').order('id').range(from, to),
+    ),
   ])
 
   const reviewTasks: HomeReviewTaskRow[] = rawReviewTasks.map(({ task_assignees, ...rest }) => ({
@@ -541,10 +612,14 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     assigneeIds: task_assignees.map((a) => a.user_id),
   }))
 
+  const countsByJob = new Map(flowCounts.map((c) => [c.job_id, c]))
   const setupJobs: HomeSetupJobRow[] = rawSetupJobs.map(({ tasks, job_files, ...rest }) => ({
     ...rest,
     tasks: tasks.map((t) => ({ title: t.title, status: t.status, assigneeCount: t.task_assignees.length })),
     printCount: job_files.length,
+    unordered: countsByJob.get(rest.id)?.unordered_count ?? 0,
+    hasVisit: countsByJob.get(rest.id)?.has_visit ?? false,
+    hasCheckin: countsByJob.get(rest.id)?.has_checkin ?? false,
   }))
 
   const catalogLines: HomeCatalogLineRow[] = rawCatalogLines.map(({ item_id, version_id, created_at }) => ({
@@ -565,5 +640,9 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     catalogLines,
     costJobs,
     costs,
+    signatures: rawSignatures.map((r) => ({ version_id: r.proposal.version_id, signer_name: r.signer_name, signed_at: r.signed_at })),
+    newRequests: newRequests.map((r) => ({ id: r.id, request_number: r.request_number, what_for: r.what_for, created_at: r.created_at,
+      who: r.customer?.company_name || r.customer?.name || r.contact_name || 'Unknown caller' })),
+    serviceJobs: rawServiceJobs.map(({ job_schedules, ...j }) => ({ ...j, visitStatuses: job_schedules.map((v) => v.status) })),
   }
 }

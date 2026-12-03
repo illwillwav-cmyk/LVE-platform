@@ -19,7 +19,7 @@ describe('parseLayout', () => {
 
 describe('default layout', () => {
   it('is the spec order and sizes', () =>
-    expect(serializeLayout(DEFAULT_LAYOUT)).toEqual(['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'week:m']))
+    expect(serializeLayout(DEFAULT_LAYOUT)).toEqual(['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'margins:m', 'week:m']))
   it('shows every widget at an allowed size', () => {
     expect(hiddenWidgets(DEFAULT_LAYOUT)).toEqual([])
     for (const w of DEFAULT_LAYOUT) expect(WIDGETS[w.id].sizes).toContain(w.size)

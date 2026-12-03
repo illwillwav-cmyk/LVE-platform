@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer'
+import { arizonaTime, signatureRecordRows, type SignatureRow } from '@/lib/e-signing'
 import { formatCents } from '@/lib/money'
-import { details, formatUnitPrice, showOf, totalLabel, type ProposalSection, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
+import { details, formatUnitPrice, showOf, siteLine, totalLabel, alternatesNote, type ProposalSection, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
 
 // Along with lib/po-pdf.tsx and lib/device-schedule-pdf.tsx, one of the three files that import @react-pdf/renderer. It draws a ProposalSnapshot and nothing else, in the order ProposalView does.
 const st = StyleSheet.create({
@@ -94,7 +95,7 @@ const table = (sections: ProposalSection[], c: Cols, repeatHeader: boolean) => (
 const block = (title: string, body: string) =>
   body.trim() ? <View key={title}><Text style={st.h2}>{title}</Text><Text>{body}</Text></View> : null
 
-const alternates = (sections: ProposalSection[], show: ProposalShow) => {
+const alternates = (sections: ProposalSection[], show: ProposalShow, note: boolean) => {
   if (!sections.length) return null
   const altPriced = show.alternates === 'priced'
   return (
@@ -107,7 +108,7 @@ const alternates = (sections: ProposalSection[], show: ProposalShow) => {
         price: altPriced,
         totalsPosition: show.sectionTotalsPosition,
       }, false)}
-      {altPriced && <Text style={st.small}>Alternates are priced before tax.</Text>}
+      {altPriced && note && <Text style={st.small}>Alternates are priced before tax.</Text>}
     </View>
   )
 }
@@ -127,7 +128,24 @@ export function companyHeader(company: ProposalSnapshot['company']) {
   )
 }
 
-export function proposalPdfDocument(s: ProposalSnapshot) {
+// A signed copy: the customer's signature row and their drawn signature (null when they typed their name).
+export interface Signed { sig: SignatureRow; png: Buffer | null }
+
+const signedBlock = ({ sig, png }: Signed) => (
+  <View wrap={false}>
+    <Text style={st.h2}>Acceptance</Text>
+    <Text style={{ marginTop: 14 }}>{[sig.signer_name, sig.signer_title, sig.signer_company].filter(Boolean).join(', ')}</Text>
+    <Text style={[st.sign, { marginTop: 2 }]}>Accepted by (print name)</Text>
+    {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop */}
+    {png ? <Image src={{ data: png, format: 'png' }} style={{ width: 200, height: 60, objectFit: 'contain', marginTop: 10 }} />
+      : <Text style={{ fontFamily: 'Helvetica-Oblique', fontSize: 18, marginTop: 14 }}>{sig.signer_name}</Text>}
+    <Text style={[st.sign, { marginTop: 2 }]}>{sig.typed ? 'Signature (typed name)' : 'Signature'}</Text>
+    <Text style={{ marginTop: 14 }}>{arizonaTime(sig.signed_at)}</Text>
+    <Text style={[st.sign, { marginTop: 2 }]}>Date</Text>
+  </View>
+)
+
+export function proposalPdfDocument(s: ProposalSnapshot, signed?: Signed) {
   const show = showOf(s)
   return (
     <Document title={`Proposal ${s.number}`} author={s.company.name}>
@@ -144,9 +162,8 @@ export function proposalPdfDocument(s: ProposalSnapshot) {
         </View>
 
         <Text style={{ color: '#525252' }}>Prepared for</Text>
-        <Text style={st.bold}>{s.customer.name}</Text>
-        {s.customer.companyName ? <Text>{s.customer.companyName}</Text> : null}
-        {s.customer.siteAddress ? <Text>{`Site: ${s.customer.siteAddress}`}</Text> : null}
+        <Text style={st.bold}>{s.customer.companyName || s.customer.name}</Text>
+        {siteLine(s.customer) ? <Text>{`Site: ${siteLine(s.customer)}`}</Text> : null}
 
         <Text style={[st.h1, { marginTop: 14 }]}>{s.title}</Text>
         {/* The scope of work is always the first block under the header; one sent before the switches keeps its old heading. */}
@@ -162,7 +179,7 @@ export function proposalPdfDocument(s: ProposalSnapshot) {
               price: show.sectionTotals || show.linePrices,
               totalsPosition: show.sectionTotalsPosition,
             }, false)}
-            {alternates(ph.alternates, show)}
+            {alternates(ph.alternates, show, alternatesNote(s))}
             <View style={[st.totals, st.tot, st.bold]} wrap={false}><Text>{`Phase ${ph.phaseNo} total`}</Text><Text>{formatCents(ph.totalCents)}</Text></View>
           </View>
         )) : (
@@ -180,17 +197,17 @@ export function proposalPdfDocument(s: ProposalSnapshot) {
         <View style={st.totals} wrap={false}>
           {s.subtotalCents !== null && <View style={st.tot}><Text>Subtotal</Text><Text>{formatCents(s.subtotalCents)}</Text></View>}
           {s.taxCents !== null && <View style={st.tot}><Text>Tax</Text><Text>{formatCents(s.taxCents)}</Text></View>}
-          <View style={[st.tot, st.bold]}><Text>{totalLabel(show)}</Text><Text>{formatCents(s.totalCents)}</Text></View>
+          <View style={[st.tot, st.bold]}><Text>{totalLabel(s)}</Text><Text>{formatCents(s.totalCents)}</Text></View>
           {details(s) ? <Text style={st.small}>{details(s)}</Text> : null}
         </View>
 
-        {alternates(s.alternates, show)}
+        {alternates(s.alternates, show, alternatesNote(s))}
 
         {block('Inclusions', s.inclusions)}
         {block('Exclusions', s.exclusions)}
         {block('Terms', s.terms)}
 
-        {show.signature && (
+        {signed ? signedBlock(signed) : show.signature && (
           <View wrap={false}>
             <Text style={st.h2}>Acceptance</Text>
             {['Accepted by (print name)', 'Signature', 'Date'].map((label) => <Text key={label} style={st.sign}>{label}</Text>)}
@@ -199,8 +216,20 @@ export function proposalPdfDocument(s: ProposalSnapshot) {
 
         <Text fixed style={st.foot} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
       </Page>
+      {signed && (
+        <Page size="LETTER" style={st.page}>
+          <Text style={st.h1}>Signature record</Text>
+          {signatureRecordRows(signed.sig, s).map(([label, value]) => (
+            <View key={label} style={st.row} wrap={false}>
+              <Text style={{ width: 170, flexShrink: 0, fontFamily: 'Helvetica-Bold' }}>{label}</Text>
+              <Text style={{ flex: 1, minWidth: 0 }}>{value}</Text>
+            </View>
+          ))}
+          <Text style={[st.small, { marginTop: 10 }]}>The SHA-256 is of the proposal snapshot exactly as stored when it was sent (its JSON text in the database), taken when it was signed.</Text>
+        </Page>
+      )}
     </Document>
   )
 }
 
-export const renderProposalPdf = (s: ProposalSnapshot): Promise<Buffer> => renderToBuffer(proposalPdfDocument(s))
+export const renderProposalPdf = (s: ProposalSnapshot, signed?: Signed): Promise<Buffer> => renderToBuffer(proposalPdfDocument(s, signed))

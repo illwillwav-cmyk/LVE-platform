@@ -3,10 +3,10 @@
 import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { elapsedLabel, leftAtProblem, localDay, MAX_ENTRY_HOURS, type TimeEntry } from '@/lib/time'
+import { fromPhoenixInput, phoenixInput } from '@/lib/az-clock'
+import { elapsedLabel, leftAtProblem, MAX_ENTRY_HOURS, type TimeEntry } from '@/lib/time'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const localInput = (d: Date) => `${localDay(d.toISOString())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const localInput = phoenixInput   // the field is Arizona time, whatever zone the phone is in
 
 export function SlideTime({
   openEntry,
@@ -32,7 +32,7 @@ export function SlideTime({
 
   const start = new Date(openEntry.started_at)
   const latest = new Date(Math.min(now.getTime(), start.getTime() + MAX_ENTRY_HOURS * 3_600_000))
-  const problem = earlier && leftAt ? leftAtProblem(openEntry, new Date(leftAt), now) : null
+  const problem = earlier && leftAt ? leftAtProblem(openEntry, fromPhoenixInput(leftAt), now) : null
 
   return (
     <div className="flex flex-col gap-4 text-base">

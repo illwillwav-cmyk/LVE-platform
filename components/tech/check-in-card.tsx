@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { fromPhoenixInput, phoenixInput } from '@/lib/az-clock'
+import { PHOENIX } from '@/lib/az-clock'
 import { jobLabel } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
 import type { TaskRow } from '@/lib/tasks'
@@ -12,14 +14,13 @@ import { fetchJobNumber } from '@/lib/tech'
 import { AlreadyCheckedIn, captureLocation, checkIn, checkOut, checkOutTap, CLOCK_WRONG, elapsedLabel, fetchMyOpenEntry, fetchMyTime, hoursOn, isStale,
   keptCheckIn, leftAtProblem, localDay, MAX_ENTRY_HOURS, myOpenEntryKey, myTimeKey, officeTag, setEntryTask, TIME_MUTATION, type TimeEntry } from '@/lib/time'
 
-const pad = (n: number) => String(n).padStart(2, '0')
 // '7:02 am' and 'Tue 12 Nov', on this device's clock and calendar
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { timeZone: PHOENIX, hour: 'numeric', minute: '2-digit' }).toLowerCase()
 export const dayName = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 // '4 h 30 min' for a number of hours
 const hoursLabel = (hours: number) => elapsedLabel(new Date(0).toISOString(), new Date(Math.round(hours * 60) * 60_000))
 // what <input type="datetime-local"> reads and writes: local time to the minute
-const localInput = (d: Date) => `${localDay(d.toISOString())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const localInput = phoenixInput   // the field is Arizona time, whatever zone the phone is in
 
 // The job a tech is checked in at, read from the job itself: one the office marked Complete keeps its name and its link.
 // `mine` is false only when the tech can no longer see it (taken off it, or it was cancelled). Undefined while loading.
@@ -97,10 +98,10 @@ export function LeftAtPicker({ entry, message, onSaved }: { entry: TimeEntry; me
   const start = new Date(entry.started_at)
   const latest = new Date(Math.min(now.getTime(), start.getTime() + MAX_ENTRY_HOURS * 3_600_000))
   // Checked against the clock at that moment, before anything is sent.
-  const check = (v: string) => { const p = v ? leftAtProblem(entry, new Date(v), new Date()) : null; setProblem(p); return p }
+  const check = (v: string) => { const p = v ? leftAtProblem(entry, fromPhoenixInput(v), new Date()) : null; setProblem(p); return p }
 
   return (
-    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (value && !check(value)) save.mutate(new Date(value)) }}>
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (value && !check(value)) save.mutate(fromPhoenixInput(value)) }}>
       {message && <p role="alert" className="break-words text-destructive">{message}</p>}
       <label htmlFor={`${uid}left`} className="font-medium">When did you leave?</label>
       <Input id={`${uid}left`} type="datetime-local" value={value} min={localInput(start)} max={localInput(latest)} className="h-11 md:text-base"

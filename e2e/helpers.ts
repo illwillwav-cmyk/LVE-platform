@@ -58,3 +58,10 @@ export async function expectCellLocked(page: Page, cell: Locator) {
   await page.waitForTimeout(300)
   await expect(cell).toHaveText(before)
 }
+
+// The field guide lists published guides in folders, closed until opened; opens one (no folder = "Other") if closed.
+export async function openGuideFolder(page: Page, folder = 'Other') {
+  const details = page.locator(`details[data-folder="${folder}"]`)
+  if (await details.evaluate((d: HTMLDetailsElement) => !d.open)) await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
+}

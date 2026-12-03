@@ -98,6 +98,7 @@ export async function recordInventoryTransaction(
     binLocation?: string
     minQuantity?: number
     note?: string
+    requestId?: string   // one per submission: the same key again records nothing more
   },
 ): Promise<InventoryTxRow> {
   const { data, error } = await db.rpc('record_inventory_transaction', {
@@ -110,10 +111,16 @@ export async function recordInventoryTransaction(
     ...(input.binLocation ? { p_bin_location: input.binLocation } : {}),
     ...(input.minQuantity !== undefined ? { p_min_quantity: input.minQuantity } : {}),
     p_note: input.note?.trim() ?? '',
+    ...(input.requestId ? { p_request_id: input.requestId } : {}),
   })
   if (error) throw error
   return data
 }
+
+// The part picker: the first part until one is picked, then that part only. Undefined once the picked part has run
+// out here, so recording the last of it never leaves another part picked.
+export const pickedPart = <T extends { id: string }>(items: T[], itemId: string): T | undefined =>
+  itemId ? items.find((i) => i.id === itemId) : items[0]
 
 // "Use on Job": the active jobs row-level security lets this user see, and the one they're checked in on (picked first).
 export const consumeJobsKey = ['inventory', 'consume-jobs'] as const
@@ -127,11 +134,11 @@ export async function fetchConsumeJobs(db: SupabaseClient<Database>) {
   return { jobs: jobs.data, checkedInJobId: open?.data?.job_id ?? null }
 }
 
-export interface StockUsedRow { id: string; quantity: number; created_at: string; performed_by_name: string; item: { name: string } | null; from: { name: string } | null }
+export interface StockUsedRow { id: string; item_id: string; quantity: number; created_at: string; performed_by_name: string; item: { name: string } | null; from: { name: string } | null }
 export const jobStockUsedKey = (jobId: string) => ['inventory', 'job-used', jobId] as const
 export async function fetchJobStockUsed(db: SupabaseClient<Database>, jobId: string): Promise<StockUsedRow[]> {
   const { data, error } = await db.from('inventory_transactions')
-    .select('id, quantity, created_at, performed_by_name, item:items(name), from:inventory_locations!from_location_id(name)')
+    .select('id, item_id, quantity, created_at, performed_by_name, item:items(name), from:inventory_locations!from_location_id(name)')
     .eq('job_id', jobId).eq('transaction_type', 'consume').order('created_at', { ascending: false })
   if (error) throw error
   return data as unknown as StockUsedRow[]

@@ -22,6 +22,7 @@ const d: JobData = {
     id: 'j1', created_at: at, job_number: 1001, estimate_id: 'e1', baseline_version_id: 'v1', title: 'Test', status: 'active',
     customer_id: 'c1', property_id: null, customer_name: 'C', site_address: '', site_contact: '', details: '', scope_of_work: '', pm_id: null,
     project_estimate_id: null, phase_no: null, project_key: 'j1', setup_hidden: [], jobber_job_id: null, warranty_start: null, warranty_months: 12, completed_at: null, completed_by: null,
+    kind: 'install', service_billing: null, device_id: null, warranty_of_job_id: null,
     estimate: { id: 'e1', estimate_number: 1001 }, project: null, baselineVersionNo: 1,
   },
   baseline: [s1, s2],

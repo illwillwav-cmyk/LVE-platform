@@ -3,7 +3,10 @@ import type { EstimateData } from '@/lib/estimate-data'
 
 const state = vi.hoisted(() => ({ role: null as string | null, fetched: [] as unknown[][] }))
 const sessionDb = vi.hoisted(() => ({
-  auth: { getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }) },
+  auth: {
+    getClaims: async () => ({ data: state.role ? { claims: { sub: 'u1' } } : null }),
+    getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }),
+  },
   from: (table: string) => ({
     select: () => ({
       eq: () => ({ maybeSingle: async () => ({ data: table === 'profiles' && state.role ? { role: state.role } : null, error: null }) }),

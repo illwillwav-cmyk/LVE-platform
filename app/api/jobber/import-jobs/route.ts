@@ -4,6 +4,7 @@ import { getJobberClient } from '@/lib/jobber'
 import { importJobsPage } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { restripJobberNotes, stripIncoming } from '@/lib/vault-strip'
 
 const KIND_WORDS: Record<string, string> = { customer: 'customer notes', visit: 'visit notes', job: 'job notes' }
 
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
     if (conn.error) throw new Error('Could not read where the import left off; nothing was imported')
     const cursor = restart ? null : (conn.data?.jobs_cursor ?? null)
     const client = getJobberClient()
-    const page = await importJobsPage(client, supabase, cursor)
+    // Passwords the office moved into the vault come back from Jobber on every import: they are taken out of Jobber's
+    // text before it is written, and stored notes are re-stripped after the page as a backstop.
+    const page = await importJobsPage(client, supabase, cursor, (rows) => stripIncoming(admin, rows))
+    await restripJobberNotes(admin)
     const done = page.nextCursor === null
     reply = NextResponse.json({ imported: page.imported, done, total: page.total, cursor: page.nextCursor, skipped: page.skipped })
     patch = {

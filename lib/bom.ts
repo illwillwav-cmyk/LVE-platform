@@ -28,7 +28,7 @@ export function bomDataFromRead(r: BomRead): EstimateData {
       id: '', created_at: '', estimate_number: r.estimate_number, is_template: false, title: r.title, customer_id: null, property_id: null,
       estimator_id: '', status: 'accepted', bid_due_date: null, current_version_id: '', accepted_alternate_ids: r.accepted_alternate_ids,
       accepted_at: r.accepted_at, value_cents: 0, is_project: false, parent_estimate_id: null, phase_no: null, customer: r.customer, property: null,
-      jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null,
+      jobber_quote_id: null, jobber_quote_number: null, jobber_quote_url: null, jobber_pushed_at: null, change_order_job_id: null, change_order_no: null, co_approved_by: null, co_approval_method: null, co_approval_note: '', co_approved_at: null, co_recorded_by: null, copied_from: null, reminders_on: true,
     },
     version: {
       id: '', estimate_id: '', created_at: '', version_no: r.version_no, material_markup_bp: 0, labour_markup_bp: 0, overhead_bp: 0, tax_bp: 0,

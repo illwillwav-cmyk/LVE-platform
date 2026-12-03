@@ -3,10 +3,13 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CreateJobBanner, StatusMenu } from '@/components/estimate/accept-dialog'
+import { WhosHere } from '@/components/estimate/estimate-live'
+import { SignedBanner } from '@/components/estimate/signed-banner'
 import { FlowBar } from '@/components/flow-bar'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { PHOENIX } from '@/lib/az-clock'
 import type { EstimateData, EstimateEdit } from '@/lib/estimate-data'
 import type { FlowState } from '@/lib/flow'
 
@@ -33,10 +36,13 @@ export function EstimateHeader(props: {
   onPickCustomer: () => void
   onSaveTemplate: () => void
   onDeleteTemplate: () => void
+  onCreateSimilar: () => void
+  copiedFrom: { id: string; estimate_number: number | null } | null | undefined
 }) {
   const {
     id, data, readOnly, edit, flow, walk, parent, job, users, customers,
     revising, startRevise, acceptOpen, onAcceptOpenChange, onSend, onPickCustomer, onSaveTemplate, onDeleteTemplate,
+    onCreateSimilar, copiedFrom,
   } = props
   const router = useRouter()
   const { estimate: est, version } = data
@@ -51,7 +57,7 @@ export function EstimateHeader(props: {
           flow={data.isCurrent ? flow : { ...flow, next: { label: 'Back to current version', href: `/estimates/${id}` } }}
           busy={revising}
           onAction={(action) => {
-            if (action === 'send') onSend()
+            if (action === 'send' || action === 'follow_up') onSend()   // the Proposal tab: the link, when it was sent and opened
             else if (action === 'accept' || action === 'approve') onAcceptOpenChange(true)
             else if (action === 'revise') startRevise()
           }}
@@ -65,6 +71,11 @@ export function EstimateHeader(props: {
       {walk && (
         <Link className="text-sm underline" href={`/walks/${walk.id}`}>
           From job walk: {walk.title}
+        </Link>
+      )}
+      {copiedFrom && (
+        <Link className="text-xs text-muted-foreground underline" href={`/estimates/${copiedFrom.id}`}>
+          Created from quote #{copiedFrom.estimate_number}
         </Link>
       )}
       <header className="flex flex-wrap items-center gap-3">
@@ -134,9 +145,14 @@ export function EstimateHeader(props: {
             ))}
           </select>
         </label>
+        <WhosHere />
+        {/* copy_estimate copies the current version, so the button shows only while it is on screen */}
+        {!est.is_template && data.isCurrent && (
+          <Button variant="outline" size="sm" className="ml-auto max-md:min-h-11!" onClick={onCreateSimilar}>Create similar quote</Button>
+        )}
         {/* Both actions work on the current version, so the menu is hidden while an old one is on screen. */}
         {data.isCurrent && <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="ml-auto" />}>More</DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className={est.is_template ? 'ml-auto' : undefined} />}>More</DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             {est.is_template ? (
               <DropdownMenuItem
@@ -154,7 +170,7 @@ export function EstimateHeader(props: {
 
       {version.locked_at && (
         <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Version {version.version_no} was locked on {new Date(version.locked_at).toLocaleDateString()} when it was sent or accepted.
+          Version {version.version_no} was locked on {new Date(version.locked_at).toLocaleDateString([], { timeZone: PHOENIX })} when it was sent or accepted.
           {data.isCurrent && (
             <Button size="sm" className="ml-3" disabled={revising} onClick={startRevise}>
               Revise
@@ -162,6 +178,8 @@ export function EstimateHeader(props: {
           )}
         </p>
       )}
+
+      {!est.is_template && <SignedBanner data={data} />}
 
       {est.status === 'accepted' && data.isCurrent && job === null && !est.change_order_job_id && <CreateJobBanner estimateId={id} data={data} />}
     </>

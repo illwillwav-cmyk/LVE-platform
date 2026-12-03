@@ -213,33 +213,33 @@ export async function buildEstimateWorkbook(d: EstimateData, totals: EstimateTot
 
   // ── Sheet 1: Summary ──────────────────────────────────────────────
   const summary = wb.addWorksheet('Summary')
-  summary.columns = [36, 15, 15, 10, 14, 15, 12].map((width) => ({ width }))
-  addBrandHeader(wb, summary, 'ESTIMATE SUMMARY', d, meta, 7)
+  summary.columns = [36, 15, 15, 10, 14, 15, 13, 12].map((width) => ({ width }))
+  addBrandHeader(wb, summary, 'ESTIMATE SUMMARY', d, meta, 8)
 
-  const sumHead = summary.addRow(['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'])
-  styleTableHeader(sumHead, 7, [2, 3, 4, 5, 6, 7])
+  const sumHead = summary.addRow(['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Gross margin', 'Net margin'])
+  styleTableHeader(sumHead, 8, [2, 3, 4, 5, 6, 7, 8])
   summary.views = [{ state: 'frozen', ySplit: sumHead.number, showGridLines: true }]
 
   let idx = 0
   for (const r of summaryRows(d, totals)) {
     const isTotalRow = r.label === 'Base total' || r.label === 'Tax' || r.label === 'Total'
     const row = summary.addRow(r.m
-      ? [r.label, dollars(r.m.materialCostCents), dollars(r.m.labourCostCents), hours(r.m.labourHours), dollars(r.m.overheadCents), dollars(r.sellCents), margin(r.m.marginBp)]
-      : [r.label, null, null, null, null, dollars(r.sellCents), null])
-    styleDataRow(row, 7, idx % 2 === 1, isTotalRow, isTotalRow ? TOTAL_BG : undefined)
+      ? [r.label, dollars(r.m.materialCostCents), dollars(r.m.labourCostCents), hours(r.m.labourHours), dollars(r.m.overheadCents), dollars(r.sellCents), margin(r.m.grossMarginBp), margin(r.m.marginBp)]
+      : [r.label, null, null, null, null, dollars(r.sellCents), null, null])
+    styleDataRow(row, 8, idx % 2 === 1, isTotalRow, isTotalRow ? TOTAL_BG : undefined)
     row.getCell(1).alignment = { wrapText: true, vertical: 'top' }
     for (const c of [2, 3, 5, 6]) row.getCell(c).numFmt = MONEY
-    row.getCell(7).numFmt = PERCENT
+    for (const c of [7, 8]) row.getCell(c).numFmt = PERCENT
     idx++
   }
 
   // ── Sheet 2: Lines ────────────────────────────────────────────────
   const lines = wb.addWorksheet('Lines')
-  lines.columns = [28, 48, 8, 8, 12, 10, 14, 11, 13, 13, 10, 10, 10].map((width) => ({ width }))
-  addBrandHeader(wb, lines, 'ESTIMATE LINE ITEMS', d, meta, 13)
+  lines.columns = [28, 48, 8, 8, 12, 10, 14, 11, 13, 13, 13, 11, 10, 10].map((width) => ({ width }))
+  addBrandHeader(wb, lines, 'ESTIMATE LINE ITEMS', d, meta, 14)
 
-  const lineHead = lines.addRow(['Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Margin', 'Waste %', 'Difficulty'])
-  styleTableHeader(lineHead, 13, [3, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+  const lineHead = lines.addRow(['Section', 'Description', 'Qty', 'Unit', 'Unit cost', 'Hrs/unit', 'Material cost', 'Labor hrs', 'Labor cost', 'Sell', 'Gross margin', 'Net margin', 'Waste %', 'Difficulty'])
+  styleTableHeader(lineHead, 14, [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
   lines.views = [{ state: 'frozen', ySplit: lineHead.number, showGridLines: true }]
 
   const lineTotals = new Map(totals.sections.flatMap((s) => s.lines).map((l) => [l.id, l]))
@@ -253,17 +253,17 @@ export async function buildEstimateWorkbook(d: EstimateData, totals: EstimateTot
         : { unitCostCents: l.unit_cost_cents, labourHoursPerUnit: l.labour_hours_per_unit }
       const row = lines.addRow([
         s.name, l.description, l.quantity, l.unit, Number(dollars(unit.unitCostCents).toFixed(6)), hours(unit.labourHoursPerUnit),
-        dollars(t.materialCostCents), hours(t.labourHours), dollars(t.labourCostCents), dollars(t.sellCents), margin(t.marginBp),
+        dollars(t.materialCostCents), hours(t.labourHours), dollars(t.labourCostCents), dollars(t.sellCents), margin(t.grossMarginBp), margin(t.marginBp),
         // The waste and difficulty the numbers were priced with: the line's own, else the bid's.
         (l.waste_bp ?? (l.measure === 'length' ? d.version.cable_waste_bp : d.version.material_waste_bp)) / 10000,
         l.labour_difficulty ?? d.version.labour_difficulty,
       ])
-      styleDataRow(row, 13, lineIdx % 2 === 1)
+      styleDataRow(row, 14, lineIdx % 2 === 1)
       row.getCell(1).alignment = { wrapText: true, vertical: 'top' }
       row.getCell(2).alignment = { wrapText: true, vertical: 'top' }
       row.getCell(5).numFmt = UNIT_MONEY
       for (const c of [7, 9, 10]) row.getCell(c).numFmt = MONEY
-      for (const c of [11, 12]) row.getCell(c).numFmt = PERCENT
+      for (const c of [11, 12, 13]) row.getCell(c).numFmt = PERCENT
       lineIdx++
     }
   }

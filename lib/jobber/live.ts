@@ -293,11 +293,10 @@ export function createLiveJobberClient(
     async createDraftQuote(input: JobberQuoteInput): Promise<JobberQuoteResult> {
       // Introspect quoteCreate's exact argument & input type so schema version differences never break push.
       type IntrospectType = { name: string | null; kind: string; ofType?: IntrospectType | null }
-      const unwrap = (t: IntrospectType | null | undefined): string => {
-        if (!t) return 'QuoteCreateAttributes'
-        if (t.name) return t.name
-        return unwrap(t.ofType)
-      }
+      // Null when the reply was cut short: never guess another type's name (that sent every line empty).
+      const unwrap = (t: IntrospectType | null | undefined): string | null => (!t ? null : t.name ?? unwrap(t.ofType))
+      // Deep enough for [X!]! (NON_NULL → LIST → NON_NULL → X) with room to spare.
+      const TYPE = 'type { name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } } }'
       const meta = await gql<{
         __type: {
           fields: {
@@ -309,21 +308,21 @@ export function createLiveJobberClient(
         __type(name: "Mutation") {
           fields {
             name
-            args { name type { name kind ofType { name kind ofType { name kind } } } }
+            args { name ${TYPE} }
           }
         }
       }`)
       const field = meta.__type?.fields.find((f) => f.name === 'quoteCreate')
       const arg = field?.args[0]
       const argName = arg?.name ?? 'attributes'
-      const inputTypeName = unwrap(arg?.type)
+      const inputTypeName = unwrap(arg?.type) ?? 'QuoteCreateAttributes'
 
       // Check which fields exist on the input type & its lineItems input type so we only send valid fields.
       const inputMeta = await gql<{
         __type: { inputFields: { name: string; type: IntrospectType }[] } | null
       }>(`query InputMeta($name: String!) {
         __type(name: $name) {
-          inputFields { name type { name kind ofType { name kind ofType { name kind } } } }
+          inputFields { name ${TYPE} }
         }
       }`, { name: inputTypeName })
       const topFields = new Set((inputMeta.__type?.inputFields ?? []).map((f) => f.name))
@@ -335,16 +334,45 @@ export function createLiveJobberClient(
         const lineMeta = await gql<{
           __type: { inputFields: { name: string }[] } | null
         }>(`query LineMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: lineItemTypeName })
-        if (lineMeta.__type?.inputFields?.length) {
-          lineFields = new Set(lineMeta.__type.inputFields.map((f) => f.name))
-        }
+        const found = new Set((lineMeta.__type?.inputFields ?? []).map((f) => f.name))
+        // Only trust a type that is really a line item: it must take a name.
+        if (found.has('name')) lineFields = found
       }
 
       const payload: Record<string, unknown> = {}
       if (topFields.has('clientId')) payload.clientId = input.clientId
       if (input.propertyId && topFields.has('propertyId')) payload.propertyId = input.propertyId
       if (topFields.has('title')) payload.title = input.title
-      if (input.message && topFields.has('message')) payload.message = input.message
+      // Jobber's API names for the quote Introduction aren't documented, so find them: any input field named like
+      // "intro…". A text field named like a title takes the title, any other the body; an input object is filled by
+      // its own title-like and body-like fields.
+      let introPlaced = false
+      const intro = input.introduction
+      if (intro?.body.trim()) {
+        const leaf = (t: IntrospectType | null | undefined): IntrospectType | null => (!t ? null : t.name ? t : leaf(t.ofType))
+        for (const f of (inputMeta.__type?.inputFields ?? []).filter((x) => /intro/i.test(x.name))) {
+          const t = leaf(f.type)
+          if (t?.kind === 'INPUT_OBJECT' && t.name) {
+            const sub = await gql<{ __type: { inputFields: { name: string }[] } | null }>(
+              `query IntroMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: t.name })
+            const names = (sub.__type?.inputFields ?? []).map((x) => x.name)
+            const tf = names.find((n) => /title|heading/i.test(n))
+            const bf = names.find((n) => n !== tf && /body|text|content|description|message/i.test(n))
+            const obj: Record<string, string> = {}
+            if (tf) obj[tf] = intro.title
+            if (bf) { obj[bf] = intro.body; introPlaced = true }
+            if (Object.keys(obj).length) payload[f.name] = obj
+          } else if (/title|heading/i.test(f.name)) {
+            payload[f.name] = intro.title
+          } else {
+            payload[f.name] = intro.body
+            introPlaced = true
+          }
+        }
+      }
+      const message = [!introPlaced && intro?.body.trim() ? `Scope of Work:\n${intro.body.trim()}` : '', input.message ?? '']
+        .filter(Boolean).join('\n\n')
+      if (message && topFields.has('message')) payload.message = message
       if (topFields.has('lineItems')) {
         payload.lineItems = input.lineItems.map((li) => {
           const row: Record<string, unknown> = {}
@@ -354,6 +382,7 @@ export function createLiveJobberClient(
           if (lineFields.has('unitPrice')) row.unitPrice = li.unitPrice
           if (lineFields.has('saveToProductsAndServices')) row.saveToProductsAndServices = li.saveToProductsAndServices ?? false
           if (lineFields.has('taxable') && li.taxable !== undefined) row.taxable = li.taxable
+          if (lineFields.has('textOnly') && li.textOnly) row.textOnly = true
           return row
         })
       }

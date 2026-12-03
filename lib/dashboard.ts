@@ -1,22 +1,25 @@
 // Office only: the figures behind the office home's widgets. Imports money modules; never import it from a crew screen
 // (it is on lib/tech.test.ts's forbidden list). Days are Arizona days (no daylight saving), weeks Monday to Sunday.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { azMidnight } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
-import { addCalendarDays, mondayOfPhoenixWeek, phoenixClock, phoenixDay, thisWeek, type HomeEstimateRow } from '@/lib/home'
+import { asProgramming, toPricingInput, type EstimateRow } from '@/lib/estimate-data'
+import { addCalendarDays, isOpenBid, mondayOfPhoenixWeek, phoenixClock, phoenixDay, thisWeek, type HomeEstimateRow } from '@/lib/home'
 import { jobLabel } from '@/lib/job-common'
 import {
-  bidSections, fetchJobBilled, fetchJobCosts, fetchWipTasks, jobCost, wipRow, workDonePct,
+  bidSections, costTiles, fetchJobBilled, fetchJobCosts, fetchLastCheckouts, fetchWipTasks, inLastDays, jobCost, wipRow, workDonePct,
   type JobBaselineRow, type JobBilledRow, type JobCost, type WipTask,
 } from '@/lib/job-costing'
 import type { HoursUsedRow } from '@/lib/job-hours'
 import { fetchAll } from '@/lib/paging'
+import { priceEstimate, sumMoney, type Money } from '@/lib/pricing'
 import { isStale } from '@/lib/time'
 
 const HOUR = 3_600_000
 export const OVERTIME_HOURS = 40
 
 // Arizona is UTC−7 all year, so a day's midnight is one fixed instant.
-export const azMidnight = (day: string) => new Date(`${day}T00:00:00-07:00`)
+export { azMidnight }
 export const weekDays = (weekStart: string) => Array.from({ length: 7 }, (_, i) => addCalendarDays(weekStart, i))
 export const weekStartOf = mondayOfPhoenixWeek
 
@@ -144,14 +147,14 @@ export interface MoneySummary { openEstimatesCents: number; wonThisMonthCents: n
 
 // Open estimates as the This week tile counts them; WIP is the /costs WIP tab's Earned total over active jobs;
 // unbilled is what each active job has earned beyond what it has billed (no billed figure yet counts as nothing billed).
+// Phases and stand-alone estimates count; a project row is only a heading (as lib/pipeline.ts countable).
+const wonThisMonth = (e: HomeEstimateRow, now: Date) => !e.is_template && !e.is_project && e.status === 'accepted' && !!e.accepted_at
+  && phoenixDay(new Date(e.accepted_at)).slice(0, 7) === phoenixDay(now).slice(0, 7)
+
 export function moneySummary(
   estimates: HomeEstimateRow[], jobs: DashJob[], costs: Map<string, JobCost>, tasks: WipTask[], billed: Map<string, JobBilledRow>, now: Date,
 ): MoneySummary {
-  const month = phoenixDay(now).slice(0, 7)
-  // Phases and stand-alone estimates count; a project row is only a heading (as lib/pipeline.ts countable).
-  const wonThisMonthCents = estimates
-    .filter((e) => !e.is_template && !e.is_project && e.status === 'accepted' && e.accepted_at && phoenixDay(new Date(e.accepted_at)).slice(0, 7) === month)
-    .reduce((a, e) => a + e.value_cents, 0)
+  const wonThisMonthCents = estimates.filter((e) => wonThisMonth(e, now)).reduce((a, e) => a + e.value_cents, 0)
   let wipCents = 0, billedCents = 0, unbilledCents = 0
   for (const j of jobs) {
     if (j.status !== 'active') continue
@@ -164,39 +167,114 @@ export function moneySummary(
   return { openEstimatesCents: thisWeek(estimates, now).openBidsCents, wonThisMonthCents, wipCents, billedCents, unbilledCents }
 }
 
+// ── Margins ─────────────────────────────────────────────────────────────────────────────────────────────────────
+export interface MarginGroup { grossBp: number | null; netBp: number | null } // null: nothing to weigh ("—")
+export interface Margins { open: MarginGroup; won: MarginGroup; finished: MarginGroup; floorBp: number }
+
+// Sell-weighted, never an average of percentages. Quotes: Money summary's open and won-this-month sets, each priced at its
+// current version (sumMoney adds them up, so pricing.ts does the division); an estimate with no version has nothing to price.
+// Finished jobs: the /costs 90-day tiles (actual cost; overhead at each estimate's overhead %).
+export function margins(
+  estimates: HomeEstimateRow[], priced: Map<string, Money>, jobs: DashJob[], costs: Map<string, JobCost>, finished: Map<string, string>,
+  now: Date, floorBp: number,
+): Margins {
+  const group = (rows: HomeEstimateRow[]): MarginGroup => {
+    const m = sumMoney(rows.flatMap((e) => priced.get(e.id) ?? []))
+    return { grossBp: m.grossMarginBp, netBp: m.marginBp }
+  }
+  const t = costTiles(jobs, costs, finished, now)
+  return {
+    open: group(estimates.filter(isOpenBid)),
+    won: group(estimates.filter((e) => wonThisMonth(e, now))),
+    finished: { grossBp: t.marginBp, netBp: t.netMarginBp },
+    floorBp,
+  }
+}
+
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────────────────────────
 export const dashboardKey = ['home', 'dashboard'] as const
 export const teamWeekKey = (weekStart: string) => ['home', 'team-week', weekStart] as const
 
-export interface DashboardData { labor: LaborSummary; hours: TechHours[]; money: MoneySummary }
+export interface DashboardData { labor: LaborSummary; hours: TechHours[]; money: MoneySummary; margins: Margins }
 
 const chunks = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100))
+type DashEstimate = HomeEstimateRow & Pick<EstimateRow, 'accepted_alternate_ids'>
+
+// Each estimate's selected money (base + its accepted alternates) at its current version: the same pricing the estimate shows.
+async function fetchEstimateMoney(db: SupabaseClient<Database>, estimates: DashEstimate[]): Promise<Map<string, Money>> {
+  const vids = estimates.flatMap((e) => (e.current_version_id ? [e.current_version_id] : []))
+  const each = <T>(read: (chunk: string[]) => Promise<T[]>) => Promise.all(chunks(vids).map(read)).then((pages) => pages.flat())
+  const [versions, sections, lineRows] = await Promise.all([
+    each((chunk) => fetchAll((from, to) => db.from('estimate_versions').select('*, estimate_labour_rates(*)').in('id', chunk).order('id').range(from, to))),
+    each((chunk) => fetchAll((from, to) => db.from('estimate_sections').select('*').in('version_id', chunk).order('id').range(from, to))),
+    each((chunk) => fetchAll((from, to) => db.from('estimate_lines')
+      .select('*, item:items(device_type), estimate_line_components(*, item:items(device_type))').in('version_id', chunk).order('id').range(from, to))),
+  ])
+  const byId = new Map(versions.map((v) => [v.id, v]))
+  // grouped once (not Map.groupBy: older iPad Safari lacks it)
+  const byVersion = <T extends { version_id: string }>(rows: T[]) => {
+    const m = new Map<string, T[]>()
+    for (const r of rows) {
+      const list = m.get(r.version_id)
+      if (list) list.push(r)
+      else m.set(r.version_id, [r])
+    }
+    return m
+  }
+  const sectionsOf = byVersion(sections)
+  const linesOf = byVersion(lineRows)
+  const out = new Map<string, Money>()
+  for (const e of estimates) {
+    const v = byId.get(e.current_version_id ?? '')
+    if (!v) continue
+    const { estimate_labour_rates: rates, ...version } = v
+    const mine = linesOf.get(v.id) ?? []
+    const { sections: s, settings } = toPricingInput({
+      estimate: e, version, isCurrent: true,
+      rates: Object.fromEntries(rates.map((r) => [r.labour_class_id, r.cost_rate_cents])),
+      sections: sectionsOf.get(v.id) ?? [],
+      lines: mine.map(({ estimate_line_components: _c, ...l }) => (void _c, asProgramming(l))),
+      components: mine.flatMap((l) => l.estimate_line_components.map(asProgramming)),
+    })
+    out.set(e.id, priceEstimate(s, settings).selected)
+  }
+  return out
+}
 
 export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): Promise<DashboardData> {
   const weekStart = weekStartOf(now)
   // an entry lasts at most 16 h, so one starting 16 h before last Monday is the earliest that reaches it
   const since = new Date(azMidnight(addCalendarDays(weekStart, -7)).getTime() - 16 * HOUR).toISOString()
-  const [jobs, entries, profiles, estimates, tasks, billed] = await Promise.all([
+  const [jobs, entries, profiles, estimates, tasks, billed, settings] = await Promise.all([
     fetchAll<DashJob>((from, to) => db.from('jobs').select('id, job_number, phase_no, title, status').order('id').range(from, to)),
     fetchAll<DashEntry>((from, to) => db.from('time_entries').select('job_id, user_id, started_at, ended_at, task:tasks(section_id)')
       .gte('started_at', since).order('started_at').order('id').range(from, to)),
     fetchAll<DashProfile>((from, to) => db.from('profiles').select('id, full_name, role').order('id').range(from, to)),
     fetchAll((from, to) => db.from('estimates')
-      .select('id, estimate_number, title, status, is_template, is_project, parent_estimate_id, current_version_id, bid_due_date, value_cents, accepted_at, created_at')
+      .select('id, estimate_number, title, status, is_template, is_project, parent_estimate_id, current_version_id, bid_due_date, value_cents, accepted_at, created_at, accepted_alternate_ids')
       .eq('is_template', false).order('id').range(from, to)),
     fetchWipTasks(db),
     fetchJobBilled(db),
+    db.from('company_settings').select('margin_floor_bp').single(),
   ])
+  if (settings.error) throw settings.error
   const activeIds = jobs.filter((j) => j.status === 'active').map((j) => j.id)
-  // One baseline read serves both the job costs and this week's labour pricing.
-  const baselineIds = [...new Set([...activeIds, ...entries.map((e) => e.job_id)])]
+  const [finished, priced] = await Promise.all([
+    fetchLastCheckouts(db, jobs.filter((j) => j.status === 'complete').map((j) => j.id)),
+    fetchEstimateMoney(db, (estimates as DashEstimate[]).filter((e) => isOpenBid(e) || wonThisMonth(e, now))),
+  ])
+  // Finished jobs, last 90 days: the set the /costs tiles weigh.
+  const recentIds = jobs.filter((j) => j.status === 'complete' && inLastDays(finished.get(j.id), 90, now)).map((j) => j.id)
+  // One baseline read serves the job costs, the finished jobs' margins and this week's labour pricing.
+  const baselineIds = [...new Set([...activeIds, ...recentIds, ...entries.map((e) => e.job_id)])]
   const baselines = (await Promise.all(chunks(baselineIds).map((chunk) => fetchAll<JobBaselineRow>((from, to) =>
     db.from('job_baseline').select('*').in('job_id', chunk).order('job_id').order('sort_order').order('id').range(from, to))))).flat()
-  const costs = await fetchJobCosts(db, activeIds, baselines)
+  const costs = await fetchJobCosts(db, [...activeIds, ...recentIds], baselines)
   return {
     labor: laborBidVsActual(jobs, costs, baselines, entries, weekStart, now),
     hours: hoursByTech(entries, profiles, weekStart, now),
     money: moneySummary(estimates as HomeEstimateRow[], jobs, costs, tasks, billed, now),
+    margins: margins(estimates as HomeEstimateRow[], priced, jobs, costs, finished, now, settings.data.margin_floor_bp),
   }
 }
 

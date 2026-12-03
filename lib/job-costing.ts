@@ -34,7 +34,7 @@ export interface JobCost {
   hasEstimate: boolean
   sections: SectionCost[]
   valueCents: number
-  bid: { hours: number; labourCents: number; materialCents: number; costCents: number }
+  bid: { hours: number; labourCents: number; materialCents: number; costCents: number; overheadCents: number }
   actual: { hours: number; labourCents: number | null; materialCents: number; costCents: number | null }
   hoursState: BudgetState
   costState: BudgetState | null // null when labour has no rate or job has no estimate
@@ -59,6 +59,7 @@ export function jobCost(
   const bidMaterialCents = sorted.reduce((sum, b) => sum + (b.material_cost_cents - b.labour_material_cost_cents), 0)
   const bidCostCents = bidLabourCents + bidMaterialCents
   const valueCents = sorted.reduce((sum, b) => sum + b.sell_cents, 0)
+  const bidOverheadCents = sorted.reduce((sum, b) => sum + b.overhead_cents, 0)
 
   // Owner decision 1: section rate = labour_cost_cents / labour_hours when labour_hours > 0,
   // otherwise job rate = sum(labour_cost_cents) / sum(labour_hours).
@@ -119,7 +120,7 @@ export function jobCost(
     hasEstimate,
     sections,
     valueCents,
-    bid: { hours: bidHours, labourCents: bidLabourCents, materialCents: bidMaterialCents, costCents: bidCostCents },
+    bid: { hours: bidHours, labourCents: bidLabourCents, materialCents: bidMaterialCents, costCents: bidCostCents, overheadCents: bidOverheadCents },
     actual: { hours: actualHours, labourCents: actualLabourCents, materialCents: actualMaterialCents, costCents: actualCostCents },
     hoursState,
     costState,
@@ -136,10 +137,18 @@ export interface ProfitRow {
   bidCostCents: number | null
   actualCostCents: number | null
   profitCents: number | null
-  marginBp: number | null
-  bidMarginBp: number | null
+  actualOverheadCents: number | null
+  marginBp: number | null // gross: (value − actual cost) ÷ value. Actual cost is labor + material, no overhead.
+  netMarginBp: number | null // (value − actual cost − actual overhead) ÷ value
+  bidMarginBp: number | null // gross: (value − bid cost) ÷ value
+  bidNetMarginBp: number | null // the estimate's own margin: (value − bid cost − bid overhead) ÷ value
   finishedAt: string | null
 }
+
+// Actual overhead: actual cost at the estimate's overhead %, read as its bid overhead ÷ bid cost (what its pricing charged).
+export const actualOverheadCents = (c: JobCost) =>
+  c.actual.costCents === null ? null : c.bid.costCents === 0 ? 0 : roundCents((c.actual.costCents * c.bid.overheadCents) / c.bid.costCents)
+const bp = (num: number, valueCents: number) => (valueCents === 0 ? null : Math.round((num * 10000) / valueCents))
 
 export function profitRow(cost: JobCost, finishedAt: string | null): ProfitRow {
   if (!cost.hasEstimate) {
@@ -150,14 +159,18 @@ export function profitRow(cost: JobCost, finishedAt: string | null): ProfitRow {
       bidCostCents: null,
       actualCostCents: cost.actual.costCents,
       profitCents: null,
+      actualOverheadCents: null,
       marginBp: null,
+      netMarginBp: null,
       bidMarginBp: null,
+      bidNetMarginBp: null,
       finishedAt,
     }
   }
   const profitCents = cost.actual.costCents === null ? null : cost.valueCents - cost.actual.costCents
-  const marginBp = cost.valueCents === 0 || profitCents === null ? null : Math.round((profitCents * 10000) / cost.valueCents)
-  const bidMarginBp = cost.valueCents === 0 ? null : Math.round(((cost.valueCents - cost.bid.costCents) * 10000) / cost.valueCents)
+  const overheadCents = actualOverheadCents(cost)
+  const marginBp = profitCents === null ? null : bp(profitCents, cost.valueCents)
+  const bidMarginBp = bp(cost.valueCents - cost.bid.costCents, cost.valueCents)
   return {
     jobId: cost.jobId,
     hasEstimate: true,
@@ -165,8 +178,11 @@ export function profitRow(cost: JobCost, finishedAt: string | null): ProfitRow {
     bidCostCents: cost.bid.costCents,
     actualCostCents: cost.actual.costCents,
     profitCents,
+    actualOverheadCents: overheadCents,
     marginBp,
+    netMarginBp: profitCents === null || overheadCents === null ? null : bp(profitCents - overheadCents, cost.valueCents),
     bidMarginBp,
+    bidNetMarginBp: bp(cost.valueCents - cost.bid.costCents - cost.bid.overheadCents, cost.valueCents),
     finishedAt,
   }
 }
@@ -217,12 +233,15 @@ export function profitTotals(rows: ProfitRow[]) {
   const add = (f: (r: ProfitRow) => number | null) => known.reduce((a, r) => a + (f(r) ?? 0), 0)
   const valueCents = add((r) => r.valueCents)
   const actualCostCents = add((r) => r.actualCostCents)
+  const overheadCents = add((r) => r.actualOverheadCents)
   return {
     valueCents,
     bidCostCents: add((r) => r.bidCostCents),
     actualCostCents,
+    actualOverheadCents: overheadCents,
     profitCents: valueCents - actualCostCents,
-    marginBp: valueCents === 0 ? null : Math.round(((valueCents - actualCostCents) * 10000) / valueCents),
+    marginBp: bp(valueCents - actualCostCents, valueCents),
+    netMarginBp: bp(valueCents - actualCostCents - overheadCents, valueCents),
     leftOut: rows.filter((r) => !known.includes(r)).map((r) => r.jobId),
   }
 }
@@ -258,7 +277,8 @@ export function costTiles(
       recent.push(profitRow(c, finished.get(j.id)!))
     }
   }
-  return { activeValueCents, activeCostCents, costUnknown, overCount, marginBp: profitTotals(recent).marginBp }
+  const t = profitTotals(recent)
+  return { activeValueCents, activeCostCents, costUnknown, overCount, marginBp: t.marginBp, netMarginBp: t.netMarginBp }
 }
 
 // Over first, then Near, then by cost to date as a share of bid cost, highest first; unknown shares last.

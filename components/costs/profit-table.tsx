@@ -1,5 +1,6 @@
 'use client'
 // Office only: completed jobs, gross profit (value less labour and material) against the bid.
+// Gross margin leaves overhead out; net margin takes it off at the estimate's overhead % (lib/job-costing.ts).
 import { JobCell } from '@/components/costs/job-cell'
 import { Button } from '@/components/ui/button'
 import { inLastDays, jobCost, profitRow, profitTotals, type JobCost } from '@/lib/job-costing'
@@ -8,6 +9,7 @@ import type { JobListRow } from '@/lib/jobs'
 import { formatBp, formatCents } from '@/lib/money'
 
 const money = (c: number | null) => (c === null ? '—' : formatCents(c))
+const pct = (bp: number | null) => (bp === null ? '—' : formatBp(bp))
 const WINDOWS = [['30 days', 30], ['90 days', 90], ['12 months', 365], ['All', null]] as const
 export type Window = (typeof WINDOWS)[number][1]
 const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -33,12 +35,12 @@ export function ProfitTable({ jobs, costs, finished, now, days, onDays }: {
           <thead>
             <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
               <th className="py-1">Job</th><th>Finished</th><th className="text-right">Value</th><th className="text-right">Bid cost</th>
-              <th className="text-right">Actual cost</th><th className="text-right">Gross profit</th><th className="text-right">Margin</th>
-              <th className="text-right">Bid margin</th>
+              <th className="text-right">Actual cost</th><th className="text-right">Gross profit</th><th className="text-right">Gross margin</th>
+              <th className="text-right">Net margin</th><th className="text-right">Bid gross margin</th><th className="text-right">Bid net margin</th>
             </tr>
           </thead>
           <tbody>
-            {listed.length === 0 && <tr><td colSpan={8} className="py-2 text-muted-foreground">No completed jobs in this time.</td></tr>}
+            {listed.length === 0 && <tr><td colSpan={10} className="py-2 text-muted-foreground">No completed jobs in this time.</td></tr>}
             {listed.map(({ job, row }) => (
               <tr key={job.id} className="border-b">
                 <JobCell job={job} />
@@ -47,8 +49,10 @@ export function ProfitTable({ jobs, costs, finished, now, days, onDays }: {
                 <td className="text-right">{money(row.bidCostCents)}</td>
                 <td className="text-right">{money(row.actualCostCents)}</td>
                 <td className="text-right">{money(row.profitCents)}</td>
-                <td className="text-right">{row.marginBp === null ? '—' : formatBp(row.marginBp)}</td>
-                <td className="text-right">{row.bidMarginBp === null ? '—' : formatBp(row.bidMarginBp)}</td>
+                <td className="text-right">{pct(row.marginBp)}</td>
+                <td className="text-right">{pct(row.netMarginBp)}</td>
+                <td className="text-right">{pct(row.bidMarginBp)}</td>
+                <td className="text-right">{pct(row.bidNetMarginBp)}</td>
               </tr>
             ))}
           </tbody>
@@ -60,8 +64,9 @@ export function ProfitTable({ jobs, costs, finished, now, days, onDays }: {
                 <td className="text-right">{formatCents(total.bidCostCents)}</td>
                 <td className="text-right">{formatCents(total.actualCostCents)}</td>
                 <td className="text-right">{formatCents(total.profitCents)}</td>
-                <td className="text-right">{total.marginBp === null ? '—' : formatBp(total.marginBp)}</td>
-                <td />
+                <td className="text-right">{pct(total.marginBp)}</td>
+                <td className="text-right">{pct(total.netMarginBp)}</td>
+                <td colSpan={2} />
               </tr>
             </tfoot>
           )}

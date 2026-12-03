@@ -1,5 +1,10 @@
+import { QueryClient } from '@tanstack/react-query'
 import { expect, test } from 'vitest'
-import { catalogChanges, itemFromLine, newItem, newItemNamed, patchItemInAssemblies, type AssemblyRow } from '@/lib/library'
+import {
+  assembliesQuery, catalogChanges, invalidateCatalogue, itemFromLine, itemsQuery, newItem, newItemNamed, patchItemInAssemblies,
+  type AssemblyRow,
+} from '@/lib/library'
+import { queryDefaults } from '@/lib/offline-cache'
 import type { LineRow } from '@/lib/estimate-data'
 
 const line: LineRow = {
@@ -45,7 +50,7 @@ test('patchItemInAssemblies changes the item in every assembly that holds it and
     id, created_at: '', assembly_id: 'a', item_id: itemId, quantity: 2, sort_order: 1, items: { ...newItem(), id: itemId, unit_cost_cents: 100 },
   })
   const assembly = (id: string, lines: ReturnType<typeof part>[]): AssemblyRow => ({
-    id, created_at: '', name: id, category: '', description: '', is_active: true, device_type: null, assembly_items: lines,
+    id, created_at: '', name: id, category: '', description: '', is_active: true, device_type: null, tags: [], assembly_items: lines,
   })
   const rows = [assembly('a', [part('l1', 'i1'), part('l2', 'i2')]), assembly('b', [part('l3', 'i1')])]
   const out = patchItemInAssemblies(rows, 'i1', { unit: 'ft', unit_cost_cents: 12.5 })
@@ -54,4 +59,26 @@ test('patchItemInAssemblies changes the item in every assembly that holds it and
   expect(out[0].assembly_items[1]).toBe(rows[0].assembly_items[1])
   expect(out[0].assembly_items[0].quantity).toBe(2)
   expect(patchItemInAssemblies(out, 'i1', { unit: 'ft', unit_cost_cents: 12.5 })).toEqual(out)
+})
+
+test('the catalogue is read once while fresh, and a catalogue save makes the next read reload items and assemblies', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: queryDefaults } })
+  const reads = { items: 0, assemblies: 0 }
+  const items = { ...itemsQuery, queryFn: async () => { reads.items++; return [] } }
+  const assemblies = { ...assembliesQuery, queryFn: async () => { reads.assemblies++; return [] } }
+  await qc.fetchQuery(items)
+  await qc.fetchQuery(assemblies)
+  await qc.fetchQuery(items) // opening another estimate: still fresh
+  await qc.fetchQuery(assemblies)
+  expect(reads).toEqual({ items: 1, assemblies: 1 })
+  invalidateCatalogue(qc)
+  await qc.fetchQuery(items)
+  await qc.fetchQuery(assemblies)
+  expect(reads).toEqual({ items: 2, assemblies: 2 })
+})
+
+test('other screens count as fresh for a minute, and the catalogue for 10 minutes', () => {
+  expect(queryDefaults.staleTime).toBe(60_000)
+  expect(itemsQuery.staleTime).toBe(10 * 60_000)
+  expect(assembliesQuery.staleTime).toBe(10 * 60_000)
 })

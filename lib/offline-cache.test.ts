@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { attachOfflineCache, clearOfflineCache, hydrateOfflineCache } from './offline-cache'
+import { attachOfflineCache, clearOfflineCache, hydrateOfflineCache, markStaleAfterSave, queryDefaults, shouldPersistKey } from './offline-cache'
 
 const KEY = 'lve-offline-cache-v1'
 function fakeWindow(store: Map<string, string>) {
@@ -60,4 +60,42 @@ describe('offline cache', () => {
     expect(JSON.parse(store.get(KEY)!).userId).toBe('u1')
     detach()
   })
+})
+
+it('a save marks other screens stale (the next one opened reloads), but not the catalogue', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: queryDefaults } })
+  await qc.fetchQuery({ queryKey: ['field', 'home'], queryFn: async () => 1 })
+  await qc.fetchQuery({ queryKey: ['items'], queryFn: async () => [], staleTime: 10 * 60_000 })
+  const stale = (k: string[]) => qc.getQueryCache().find({ queryKey: k })!.isStale()
+  expect(stale(['field', 'home'])).toBe(false)   // fresh for a minute
+  await markStaleAfterSave(qc)
+  expect(stale(['field', 'home'])).toBe(true)
+  expect(stale(['items'])).toBe(false)
+})
+
+it('never writes the vault\'s reads to the phone, and never loads one back', async () => {
+  vi.useFakeTimers()
+  const store = new Map<string, string>()
+  fakeWindow(store)
+  const qc = new QueryClient()
+  const detach = attachOfflineCache(qc, 'u1')
+  const MADE_UP = 'made-up-Zq7!login'
+  for (const key of [['vault-logins', 's1'], ['vault-status'], ['vault-events'], ['vault-notes'], ['vault', 'x']]) {
+    expect(shouldPersistKey(key)).toBe(false)
+    await qc.fetchQuery({ queryKey: key, queryFn: async () => [{ username: MADE_UP }] })
+  }
+  await qc.fetchQuery({ queryKey: ['site-notes', 's1'], queryFn: async () => [{ body: 'Park in back' }] })
+  vi.advanceTimersByTime(700)
+  expect(store.get(KEY)).toContain('Park in back')
+  expect(store.get(KEY)).not.toContain(MADE_UP)
+  expect(store.get(KEY)).not.toContain('vault')
+  detach()
+
+  // a payload someone wrote by hand with a vault key in it is not loaded
+  store.set(KEY, JSON.stringify({ savedAt: Date.now(), userId: 'u1', entries: [{ queryKey: ['vault-logins', 's1'], data: [MADE_UP], updatedAt: Date.now() }] }))
+  const fresh = new QueryClient()
+  hydrateOfflineCache(fresh, 'u1')
+  expect(fresh.getQueryData(['vault-logins', 's1'])).toBeUndefined()
+  vi.useRealTimers()
+  delete (globalThis as { window?: unknown }).window
 })

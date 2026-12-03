@@ -10,7 +10,8 @@ const listSuppliers = async (): Promise<SupplierRow[]> => {
   return data
 }
 
-export const suppliersQuery = { queryKey: ['suppliers'], queryFn: listSuppliers }
+// Every vendor save invalidates ['suppliers'], so it can stay fresh as long as the catalogue (lib/library.ts).
+export const suppliersQuery = { queryKey: ['suppliers'], queryFn: listSuppliers, staleTime: 10 * 60_000 }
 
 export const normalizeVendorName = (s: string) => s.trim().replace(/\s+/g, ' ')
 

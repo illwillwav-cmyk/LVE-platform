@@ -1,11 +1,13 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useEstimateLive, type Live } from '@/components/estimate/estimate-live'
 import {
   applyEdit, estimateKey, fetchEstimateData, saveEdit, toPricingInput, VersionLockedError,
   type EstimateData, type EstimateEdit,
 } from '@/lib/estimate-data'
+import { ownWrite, OwnWrites } from '@/lib/estimate-live'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import { priceEstimate, type EstimateTotals } from '@/lib/pricing'
 import { createClient } from '@/lib/supabase/client'
@@ -22,6 +24,7 @@ export function useEstimateEditor(id: string, versionId: string | undefined, vie
   edit: (e: EstimateEdit) => void
   totals: EstimateTotals | undefined
   readOnly: boolean
+  live: Live
 } {
   const queryClient = useQueryClient()
   const key = estimateKey(id, versionId)
@@ -32,13 +35,23 @@ export function useEstimateEditor(id: string, versionId: string | undefined, vie
     queryFn: () => fetchEstimateData(createClient(), id, versionId),
     refetchInterval: (q) => (view === 'takeoff' && q.state.data && !readOnlyOf(q.state.data) ? 15_000 : false),
   })
+  const [own] = useState(() => new OwnWrites())
   const data = useOptimisticData<EstimateData, EstimateEdit>(key, mutationKey, applyEdit)
   const options = optimisticMutationOptions<EstimateData, EstimateEdit>({
     queryClient,
     queryKey: key,
     mutationKey,
     apply: applyEdit,
-    mutationFn: (e) => saveEdit(createClient(), queryClient.getQueryData<EstimateData>(key)!, e),
+    mutationFn: async (e) => {
+      const d = queryClient.getQueryData<EstimateData>(key)!
+      const w = own.add(ownWrite(d, e)) // so its echo from Realtime is known for one's own
+      try {
+        await saveEdit(createClient(), d, e)
+      } catch (err) {
+        own.remove(w)
+        throw err
+      }
+    },
     errorMessage: (_e, error) =>
       error instanceof VersionLockedError ? 'This version is locked — use Revise to change it' : 'Couldn’t save — your change was undone',
     cancelFetchOnSuccess: (e) => e.type.startsWith('mark.') || e.type.startsWith('sheet.'),
@@ -68,6 +81,7 @@ export function useEstimateEditor(id: string, versionId: string | undefined, vie
   }, [data])
 
   const readOnly = !data || readOnlyOf(data)
+  const live = useEstimateLive({ id, key, mutationKey, own, versionId: data?.version.id })
 
-  return { key, mutationKey, load, data, edit, totals, readOnly }
+  return { key, mutationKey, load, data, edit, totals, readOnly, live }
 }

@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { expect, test, type Page } from '@playwright/test'
-import { newEstimate, signIn, signInSupervisor, signInTech } from './helpers'
+import { newEstimate, openGuideFolder, signIn, signInSupervisor, signInTech } from './helpers'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -498,6 +498,7 @@ test('a supervisor approves the tech\'s guide', async ({ browser }) => {
   await expect(panel(tech).getByRole('button').filter({ hasText: 'Your guide Terminating Cat6 was published' })).toBeVisible()
   await tech.keyboard.press('Escape')
   await tech.goto('/guides')
+  await openGuideFolder(tech)
   await expect(tech.getByRole('listitem').filter({ hasText: 'Terminating Cat6' })).toContainText('Written by Dev Tech · approved by Dev Supervisor')
   await techPhone.close()
   await supPhone.close()
@@ -511,6 +512,7 @@ test('the guide shows up on the task', async ({ page, browser }) => {
   await page.goto('/login')
   await signIn(page)
   await page.goto('/guides')
+  await openGuideFolder(page)
   await page.getByRole('link', { name: 'Terminating Cat6', exact: true }).click()
   const linked = section(page, 'Linked to')
   await linked.getByLabel('Link an item or assembly').fill('dome')
@@ -580,6 +582,7 @@ test('tips between techs', async ({ browser }) => {
   await tech.goto('/login')
   await signInTech(tech)
   await tech.goto('/guides')
+  await openGuideFolder(tech)
   await tech.getByRole('link', { name: 'Terminating Cat6', exact: true }).click()
   const tips = section(tech, 'Tips from the crew')
   await expect(tips.getByText('No tips yet.')).toBeVisible()
@@ -603,6 +606,7 @@ test('tips between techs', async ({ browser }) => {
   await sup.goto('/login')
   await signInSupervisor(sup)
   await sup.goto('/guides')
+  await openGuideFolder(sup)
   await sup.getByRole('link', { name: 'Terminating Cat6', exact: true }).click()
   const supTips = section(sup, 'Tips from the crew')
   const supTip = supTips.getByRole('listitem').filter({ hasText: 'Use the blue punch tool' }).first()

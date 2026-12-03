@@ -4,16 +4,27 @@ import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
+import { FolderGroups } from '@/components/guide/folder-groups'
 import { GuideList } from '@/components/guide/guide-list'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { meQuery } from '@/components/tech/check-in-card'
 import { Input } from '@/components/ui/input'
-import { fetchGuideCards, fetchOpenQueueCount, fetchSubmissions, filterGuides, GUIDE_CATEGORIES, guideCardsKey, openQueueCountKey, parseGuideFilter, searchGuides, submissionsKey }
+import { fetchGuideCards, fetchOpenQueueCount, fetchSubmissions, filterGuides, GUIDE_CATEGORIES, guideCardsKey, openQueueCountKey, parseGuideFilter, searchGuides, submissionsKey, type GuideCard }
   from '@/lib/guides'
 import { createClient } from '@/lib/supabase/client'
 
 const chip = 'inline-flex min-h-11 items-center rounded-full border px-3 hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground'
+
+// Not searching: the guides in folders. A search shows its hits flat, each with its folder.
+function Folders({ cards, me }: { cards: GuideCard[]; me: string | null }) {
+  if (cards.length === 0) return <GuideList cards={cards} />
+  return (
+    <FolderGroups items={cards} storageKey={me && `lve.guide.folders.${me}`} label="Folders">
+      {(items) => <GuideList cards={items} />}
+    </FolderGroups>
+  )
+}
 
 function Library() {
   const router = useRouter()
@@ -78,7 +89,8 @@ function Library() {
       {cards.isError || hits.isError
         ? <LoadError phone what={cards.isError ? 'the guides' : 'the search'} onRetry={() => (cards.isError ? cards.refetch() : hits.refetch())} />
         : !cards.data || (q && !hits.data) ? <p className="text-muted-foreground">Loading…</p>
-        : <GuideList cards={filterGuides(cards.data, { category, tag, ids: q ? hits.data! : null })} />}
+        : q ? <GuideList cards={filterGuides(cards.data, { category, tag, ids: hits.data! })} showFolder />
+        : <Folders cards={filterGuides(cards.data, { category, tag, ids: null })} me={me ?? null} />}
     </div>
   )
 }

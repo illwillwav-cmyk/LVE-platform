@@ -74,7 +74,7 @@ export function todayCards(
   jobs: MyJobCard[],
   openJobId: string | null,
   now: Date,
-): { now: TodayCard | null; later: TodayCard[]; tomorrow: TodayCard[]; otherJobs: MyJobCard[] } {
+): { now: TodayCard | null; later: TodayCard[]; tomorrow: TodayCard[]; otherJobs: MyJobCard[]; route: TodayCard[] } {
   const todayKey = toLocalDateKey(now)
   const tomorrowKey = addDaysKey(todayKey, 1)
   const jobsById = new Map(jobs.map((j) => [j.id, j]))
@@ -134,5 +134,8 @@ export function todayCards(
   ])
   const otherJobs = jobs.filter((j) => !scheduledIds.has(j.id))
 
-  return { now: nowCard, later, tomorrow, otherJobs }
+  // Today's stops in visit order (each job once, at its earliest visit), whichever one is Now.
+  const route = [...todayEarliest.values()].map((v) => cardFromVisit(v, jobsById.get(v.job!.id), v.job!.id === openJobId))
+
+  return { now: nowCard, later, tomorrow, otherJobs, route }
 }

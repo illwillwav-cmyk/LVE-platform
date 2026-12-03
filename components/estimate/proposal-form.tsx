@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { sendProposal, type SendResult } from '@/app/(app)/actions'
 import { EstimateCheckWarnings } from '@/components/estimate/check-warnings'
+import { EmailProposalDialog, emailSetUpQuery, ProposalEmailLog } from '@/components/estimate/email-proposal'
 import { ProposalView } from '@/components/estimate/proposal-view'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { PHOENIX, phoenixToday } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import type { EstimateData } from '@/lib/estimate-data'
 import type { LabourClassRow } from '@/lib/library'
@@ -84,7 +86,7 @@ async function loadProposal(versionId: string, locked: boolean): Promise<Proposa
 }
 
 const linkFor = (token: string) => `${process.env.NEXT_PUBLIC_SITE_URL}/p/${token}`
-const when = (at: string | null) => (at ? new Date(at).toLocaleString() : 'not yet')
+const when = (at: string | null) => (at ? new Date(at).toLocaleString([], { timeZone: PHOENIX }) : 'not yet')
 
 type Wording = { priceDisplay: PriceDisplay; options?: unknown; scope: string; inclusions: string; exclusions: string; terms: string }
 
@@ -158,18 +160,25 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   })
 
   const [confirmCount, setConfirmCount] = useState<number | null>(null)
+  // Email proposal: shown only when email is set up, and not for a project (its link can't be signed online).
+  const { data: emailReady } = useQuery({ ...emailSetUpQuery, enabled: !sendWith })
+  const canEmail = !!emailReady && !sendWith
+  const [emailAfterSend, setEmailAfterSend] = useState(false)
+  const [emailing, setEmailing] = useState(false)
   const send = useMutation({
     scope: { id: JSON.stringify(['estimate-edit', id]) },
     // The sender's date, as in the preview, so the customer's copy is dated the day it was sent here.
     mutationFn: (confirmWarnings: boolean) => {
-      const opts = { confirmWarnings, today: new Date().toLocaleDateString('en-CA') }
+      const opts = { confirmWarnings, today: phoenixToday() }
       return sendWith ? sendWith(opts) : sendProposal(id, opts)
     },
     onSuccess: async (r) => {
       setConfirmCount(null)
       if ('needsConfirm' in r) return setConfirmCount(r.needsConfirm)
       if (!r.ok) return void toast.error(r.message)
-      try {
+      if (emailAfterSend) {
+        setEmailing(true)
+      } else try {
         await navigator.clipboard.writeText(r.url)
         toast.success('Link copied — paste it into your email to the customer')
       } catch {
@@ -193,7 +202,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   const wording = proposal && { priceDisplay: proposal.price_display, options: proposal.options, scope: proposal.scope,
     inclusions: proposal.inclusions, exclusions: proposal.exclusions, terms: proposal.terms }
   const co = { name: company.company_name, address: company.address, phone: company.phone, email: company.email }
-  const today = new Date().toLocaleDateString('en-CA')
+  const today = phoenixToday()
   const snapshot = sent ? (proposal.snapshot as unknown as ProposalSnapshot) : (wording && !version.locked_at &&
     (preview ? preview(wording, co, today) : buildProposalSnapshot(data, totals!, wording, co, today, parts)))
   const show = proposal && resolveShow(proposal.price_display, proposal.options)
@@ -216,12 +225,26 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
             <div>Sent {when(proposal.sent_at)}</div>
             <div>First viewed {when(proposal.first_viewed_at)}</div>
             <div>Views {proposal.view_count}</div>
+            {canEmail && data.isCurrent && (data.estimate.status === 'sent' || data.estimate.status === 'viewed') && (
+              <>
+                <Button className="h-11 self-start sm:h-8" onClick={() => setEmailing(true)}>Email proposal</Button>
+                <ProposalEmailLog estimateId={id} remindersOn={data.estimate.reminders_on} />
+              </>
+            )}
           </section>
         ) : data.isCurrent && (
           <div className="flex flex-col gap-1">
-            <Button className="self-start" disabled={readOnly || send.isPending} onClick={() => send.mutate(false)}>
-              Create link
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {canEmail && (
+                <Button className="h-11 sm:h-8" disabled={readOnly || send.isPending} onClick={() => { setEmailAfterSend(true); send.mutate(false) }}>
+                  Email proposal
+                </Button>
+              )}
+              <Button className="h-11 sm:h-8" variant={canEmail ? 'outline' : 'default'} disabled={readOnly || send.isPending}
+                onClick={() => { setEmailAfterSend(false); send.mutate(false) }}>
+                Create link
+              </Button>
+            </div>
           </div>
         )}
         {!sent && version.locked_at && (
@@ -455,6 +478,8 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
           <ProposalView snapshot={snapshot} />
         </div>
       )}
+
+      {emailing && <EmailProposalDialog estimate={data.estimate} onClose={() => setEmailing(false)} />}
 
       <Dialog open={confirmCount !== null} onOpenChange={(o) => !o && setConfirmCount(null)}>
         <DialogContent>

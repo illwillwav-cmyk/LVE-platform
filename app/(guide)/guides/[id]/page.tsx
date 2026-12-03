@@ -10,6 +10,7 @@ import { GuideView } from '@/components/guide/guide-view'
 import { ReadButton } from '@/components/guide/read-button'
 import { MyReviews, UnderReview, useGuideReviews } from '@/components/guide/review-list'
 import { ReviewRequestForm } from '@/components/guide/review-request-form'
+import { AddStepPhoto } from '@/components/guide/step-photos'
 import { Tips, useGuideTips } from '@/components/guide/tips'
 import { LoadError } from '@/components/load-error'
 import { meQuery } from '@/components/tech/check-in-card'
@@ -113,7 +114,8 @@ function Guide({ id }: { id: string }) {
     <>
       {reviews.data && <UnderReview reviews={reviews.data} />}
       <GuideView guide={load.data.guide} revision={load.data.revision}
-        tipsOnStep={live && tips.data ? (key) => tipsOnStep(tips.data, key).length : undefined} />
+        tipsOnStep={live && tips.data ? (key) => tipsOnStep(tips.data, key).length : undefined} me={me ?? undefined}
+        stepExtra={me && live ? (key, no) => <AddStepPhoto guideId={id} stepKey={key} stepNo={no} /> : undefined} />
       {fromTask && me && live && (
         <ReadIt guideId={id} liveRevisionId={load.data.revision.id} me={me} />
       )}

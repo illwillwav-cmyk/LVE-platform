@@ -79,6 +79,7 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
       // The jobs list counts open tasks, the job's material list names its tasks, and the closeout counts punch items.
       queryClient.invalidateQueries({ queryKey: ['jobs'] })
       if (jobId) queryClient.invalidateQueries({ queryKey: ['job', jobId, 'task-titles'] })
+      if (jobId) queryClient.invalidateQueries({ queryKey: ['job-flow-meta', jobId] })   // Assign crew on the flow bar
       queryClient.invalidateQueries({ queryKey: jobId ? closeoutKey(jobId) : ['closeout'] })
     },
     onError: (...args) => {

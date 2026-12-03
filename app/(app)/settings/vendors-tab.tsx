@@ -9,6 +9,7 @@ import { PricingRequestDialog } from '@/components/library/pricing-request-dialo
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { invalidateCatalogue } from '@/lib/library'
 import { createClient } from '@/lib/supabase/client'
 import { addSupplier, deleteSupplier, isValidVendorEmail, renameSupplier, setSupplierEmail, type SupplierRow } from '@/lib/suppliers'
 
@@ -35,7 +36,7 @@ export function VendorsTab() {
   // A deleted or renamed vendor changes what the Items page shows.
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['suppliers'] })
-    queryClient.invalidateQueries({ queryKey: ['items'] })
+    invalidateCatalogue(queryClient)
   }
 
   const add = useMutation({

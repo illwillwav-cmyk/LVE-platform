@@ -32,7 +32,7 @@ function Table({ rows, text, boxes }: { text: string; rows: Row[]; boxes: Record
         <tbody>
           {rows.map((m) => (
             <tr key={m.key} className="border-b">
-              <td className="py-1 break-words">{m.description}</td>
+              <td className="py-1 break-words max-sm:min-w-40">{m.description}</td>
               <td className="break-words">{m.manufacturer}</td>
               <td className="break-words">{m.part_number}</td>
               {/* Already rounded to 4 places, so it is printed as it is. */}

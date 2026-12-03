@@ -10,7 +10,7 @@ const company = { name: 'Co', address: '1 Main St', phone: '555', email: 'office
 const wording = { scope: 'Scope text', inclusions: 'Included text', exclusions: 'Excluded text', terms: 'Terms text' }
 const snap = (d: EstimateData, priceDisplay: PriceDisplay, options: Partial<ProposalShow> = {}) => {
   const { sections, settings } = toPricingInput(d)
-  return buildProposalSnapshot(d, priceEstimate(sections, settings), { priceDisplay, options, ...wording }, company, '2026-11-13')
+  return buildProposalSnapshot(d, priceEstimate(sections, settings), { priceDisplay, options: { tax: true, ...options }, ...wording }, company, '2026-11-13')
 }
 const allOn: Partial<ProposalShow> = { unitPrices: true, split: true, labourHours: true, partNumbers: true, signature: true }
 const snapshot = snap(example, 'itemised')
@@ -60,7 +60,7 @@ describe('proposal pdf', () => {
     const all = texts(proposalPdfDocument(s))
     for (const gone of ['Qty', 'Unit', 'Price', 'Subtotal', 'Tax', 'Co', 'Inclusions', 'Exclusions', 'Terms', 'Acceptance']) expect(all).not.toContain(gone)
     expect(all.join('\n')).not.toMatch(/Alternates|Extra cameras|1 Main St/)
-    expect(all).toEqual(expect.arrayContaining(['Total (before tax)', '$5,931.88']))
+    expect(all).toEqual(expect.arrayContaining(['Total', '$5,931.88']))
     expect(isPdf(await renderProposalPdf(s))).toBe(true)
     expect(texts(proposalPdfDocument(snap(example, 'itemised', { alternates: 'listed' }))).join('\n')).not.toMatch(/1,703\.27|priced/)
   })
@@ -88,7 +88,7 @@ describe('proposal pdf', () => {
     const totals = priceEstimate(sections, settings)
     const ph = (n: number) => ({ data: { ...example, estimate: { ...example.estimate, id: `ph${n}`, title: `Building ${n}`, phase_no: n } }, totals })
     const s = buildProjectProposalSnapshot({ ...example, sections: [], lines: [], components: [] }, [ph(1), ph(2)],
-      { priceDisplay: 'by_section', ...wording }, company, '2026-11-14')
+      { priceDisplay: 'by_section', options: { tax: true }, ...wording }, company, '2026-11-14')
     const all = texts(proposalPdfDocument(s)).join('\n')
     expect(all).toContain('Phase 1'); expect(all).toContain('Phase 2'); expect(all).toContain('$12,462.74')   // 2 x $6,231.37
     expect(isPdf(await renderProposalPdf(s))).toBe(true)
@@ -126,4 +126,28 @@ describe('proposal pdf', () => {
     expect(s.sections.reduce((sum, sec) => sum + (sec.priceCents ?? 0), 0)).toBe(s.subtotalCents)
     expect(isPdf(await renderProposalPdf(s))).toBe(true)
   })
+})
+
+describe('signed proposal pdf', () => {
+  const sig = {
+    id: 's1', proposal_id: 'p1', proposal_number: 'E-1001 v1', signer_name: 'Jane Doe', signer_title: 'PM', signer_company: 'Acme',
+    signature_path: 'p1/x.png', signed_pdf_path: 'p1/y.pdf', typed: false, accepted_alternate_ids: [], ip: '203.0.113.9', user_agent: 'TestBrowser/1',
+    snapshot_sha256: 'f'.repeat(64), signed_at: '2026-12-01T19:30:00Z',
+  }
+  // a 1×1 PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  it('fills the acceptance block and adds the signature record page after the proposal', async () => {
+    const all = texts(proposalPdfDocument(snapshot, { sig, png }))
+    const at = (t: string) => all.findIndex((x) => x.startsWith(t))
+    expect(at('Terms')).toBeLessThan(at('Acceptance'))
+    expect(at('Acceptance')).toBeLessThan(at('Signature record'))
+    expect(all).toEqual(expect.arrayContaining(['Jane Doe, PM, Acme', 'Dec 1, 2026, 12:30 PM Arizona time', '203.0.113.9', 'TestBrowser/1', 'f'.repeat(64)]))
+    expect(isPdf(await renderProposalPdf(snapshot, { sig, png }))).toBe(true)
+  })
+  it('writes a typed name as the signature', async () => {
+    const all = texts(proposalPdfDocument(snapshot, { sig: { ...sig, typed: true, signature_path: null }, png: null }))
+    expect(all).toContain('Signature (typed name)')
+    expect(isPdf(await renderProposalPdf(snapshot, { sig: { ...sig, typed: true, signature_path: null }, png: null }))).toBe(true)
+  })
+  it('leaves an unsigned proposal as it was', () => expect(texts(proposalPdfDocument(snapshot))).not.toContain('Signature record'))
 })

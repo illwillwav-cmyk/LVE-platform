@@ -34,8 +34,30 @@ export function parseTags(input: string): string[] | string {
   return tags.length > 10 ? 'At most 10 tags.' : tags
 }
 
+// Folders: a version's free name; none shows under "Other". Company first, Other last, the rest A–Z.
+export const NO_FOLDER = 'Other'
+export const FOLDER_MAX = 60
+export const folderName = (folder: string | null | undefined) => folder || NO_FOLDER
+const folderRank = (f: string) => (f === 'Company' ? 0 : f === NO_FOLDER ? 2 : 1)
+export const compareFolders = (a: string, b: string) => folderRank(a) - folderRank(b) || a.localeCompare(b, undefined, { sensitivity: 'base' })
+
+// The items in folder order, each folder's items kept in the order given.
+export function groupByFolder<T extends { folder: string | null }>(items: T[]): { folder: string; items: T[] }[] {
+  const groups = new Map<string, T[]>()
+  for (const i of items) groups.set(folderName(i.folder), [...(groups.get(folderName(i.folder)) ?? []), i])
+  return [...groups].sort(([a], [b]) => compareFolders(a, b)).map(([folder, items]) => ({ folder, items }))
+}
+
+// The folder to store (trimmed, empty = none), or the message to show.
+export function parseFolder(input: string): { folder: string | null } | string {
+  const folder = input.trim()
+  if (folder.length > FOLDER_MAX) return `A folder name can be at most ${FOLDER_MAX} characters.`
+  if (hasPrice(folder)) return PRICE_MESSAGE
+  return { folder: folder || null }
+}
+
 export interface GuideCard {
-  guideId: string; revisionId: string; title: string; category: GuideCategory; tags: string[]; summary: string
+  guideId: string; revisionId: string; title: string; category: GuideCategory; tags: string[]; summary: string; folder: string | null
   authorName: string; approvedBy: string; publishedAt: string; underReview: boolean
 }
 
@@ -52,7 +74,7 @@ export function parseGuideFilter(p: URLSearchParams): { q: string; category: Gui
   return { q: (p.get('q') ?? '').trim(), category, tag: p.get('tag')?.trim().toLowerCase() || null }
 }
 
-export type RevisionParts = Pick<GuideRevision, 'title' | 'category' | 'tags' | 'summary' | 'tools' | 'done_looks_like'>
+export type RevisionParts = Pick<GuideRevision, 'title' | 'category' | 'folder' | 'tags' | 'summary' | 'tools' | 'done_looks_like'>
   & { steps: { step_key: string; body: string; photoPaths: string[] }[]; attachmentPaths: string[] }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i])
@@ -65,6 +87,7 @@ export function revisionChanges(prev: RevisionParts | null, next: RevisionParts)
   const out: string[] = []
   if (prev.title !== next.title) out.push('Title')
   if (prev.category !== next.category) out.push('Category')
+  if ((prev.folder ?? null) !== (next.folder ?? null)) out.push('Folder')
   if (!sameSet(prev.tags, next.tags)) out.push('Tags')
   if (prev.summary !== next.summary) out.push('Summary')
   if (prev.tools !== next.tools) out.push('Tools and materials')
@@ -134,7 +157,7 @@ export function keepUnsaved(unsaved: GuideEdit[], next: GuideEdit): GuideEdit[] 
 }
 
 const editText = (e: GuideEdit): string => e.type === 'revision.update'
-  ? [e.patch.title, e.patch.summary, e.patch.tools, e.patch.done_looks_like, ...(e.patch.tags ?? [])].join(' ')
+  ? [e.patch.title, e.patch.folder, e.patch.summary, e.patch.tools, e.patch.done_looks_like, ...(e.patch.tags ?? [])].join(' ')
   : e.type === 'step.add' ? e.step.body : e.type === 'step.update' ? e.patch.body ?? '' : ''
 
 type Answer = { data?: unknown[] | null; error: { code?: string; message: string } | null }
@@ -187,11 +210,11 @@ export const guideCardsKey = ['guides', 'cards'] as const
 export async function fetchGuideCards(db: SupabaseClient<Database>): Promise<GuideCard[]> {
   const [rows, open] = await Promise.all([
     fetchAll((from, to) => db.from('guide_revisions')
-      .select('id, guide_id, title, category, tags, summary, author_name, decided_by_name, published_at').eq('status', 'published').order('id').range(from, to)),
+      .select('id, guide_id, title, category, folder, tags, summary, author_name, decided_by_name, published_at').eq('status', 'published').order('id').range(from, to)),
     fetchAll((from, to) => db.from('guide_reviews').select('guide_id').eq('status', 'open').order('id').range(from, to)),
   ])
   const reviewed = new Set(open.map((r) => r.guide_id))
-  return rows.map((r) => ({ guideId: r.guide_id, revisionId: r.id, title: r.title, category: r.category, tags: r.tags,
+  return rows.map((r) => ({ guideId: r.guide_id, revisionId: r.id, title: r.title, category: r.category, folder: r.folder, tags: r.tags,
     summary: r.summary, authorName: r.author_name, approvedBy: r.decided_by_name, publishedAt: r.published_at ?? '', underReview: reviewed.has(r.guide_id) }))
 }
 
@@ -235,7 +258,7 @@ export type HistoryEntry = { revision: GuideRevision; changes: string[] }
 
 // One version's parts, from the steps and files of any number of versions.
 const partsOf = (r: GuideRevision, steps: GuideStep[], files: HistoryFile[]): RevisionParts => ({
-  title: r.title, category: r.category, tags: r.tags, summary: r.summary, tools: r.tools, done_looks_like: r.done_looks_like,
+  title: r.title, category: r.category, folder: r.folder, tags: r.tags, summary: r.summary, tools: r.tools, done_looks_like: r.done_looks_like,
   steps: steps.filter((s) => s.revision_id === r.id).sort(byOrder).map((s) => ({ step_key: s.step_key, body: s.body,
     photoPaths: files.filter((f) => f.step_id === s.id).map((f) => f.storage_path) })),
   attachmentPaths: files.filter((f) => f.revision_id === r.id && f.kind === 'attachment').map((f) => f.storage_path),
@@ -267,7 +290,7 @@ export async function fetchGuideHistory(db: SupabaseClient<Database>, guideId: s
 // ---- Approvals (leads only: row-level security shows them every submitted version)
 
 export interface Submission {
-  revisionId: string; guideId: string; title: string; authorName: string; submittedAt: string
+  revisionId: string; guideId: string; title: string; folder: string | null; authorName: string; submittedAt: string
   isNew: boolean; olderBase: boolean; changes: string[]
   live: { authorName: string; publishedAt: string } | null   // the guide's live version, for the older-version warning
 }
@@ -277,7 +300,7 @@ export const submissionsKey = ['guides', 'submissions'] as const
 export function submissionFacts(sub: GuideRevision, live: GuideRevision | null, steps: GuideStep[], files: HistoryFile[]): Submission {
   const isNew = sub.base_revision_id === null
   return {
-    revisionId: sub.id, guideId: sub.guide_id, title: sub.title, authorName: sub.author_name, submittedAt: sub.submitted_at ?? '',
+    revisionId: sub.id, guideId: sub.guide_id, title: sub.title, folder: sub.folder, authorName: sub.author_name, submittedAt: sub.submitted_at ?? '',
     isNew, olderBase: !isNew && sub.base_revision_id !== live?.id,
     changes: revisionChanges(live && partsOf(live, steps, files), partsOf(sub, steps, files)),
     live: live && { authorName: live.author_name, publishedAt: live.published_at ?? '' },
@@ -392,6 +415,59 @@ export async function uploadGuideFiles(db: SupabaseClient<Database>, a: { guideI
     }
   }
   return failed
+}
+
+// ---- A photo on a step: added by anyone, waits for the office or a supervisor, then shows under the step
+
+export type StepPhoto = Database['public']['Tables']['guide_step_photos']['Row'] & { url: string | null }
+export type PendingStepPhoto = StepPhoto & { title: string; stepNo: number | null }
+export const pendingStepPhotosKey = ['guides', 'step-photos', 'pending'] as const
+
+// The object in the adder's own folder, then its row; a row refused leaves the object unread by anyone (as uploadGuideFiles).
+export async function addStepPhoto(db: SupabaseClient<Database>, a: { guideId: string; stepKey: string; file: File }): Promise<void> {
+  if (a.file.size > MAX_FILE_BYTES) throw new Error('That photo is over 50 MB.')
+  const uid = (await db.auth.getSession()).data.session?.user.id
+  if (!uid) throw new Error('Signed out. Sign in again to add a photo.')
+  const storage_path = `guides/${a.guideId}/${uid}/${crypto.randomUUID()}-${safeName(a.file.name)}`
+  const uploaded = await db.storage.from(GUIDE_FILES_BUCKET).upload(storage_path, a.file, { contentType: a.file.type || undefined })
+  if (uploaded.error) throw new Error(uploaded.error.message, { cause: uploaded.error })
+  check(await db.from('guide_step_photos').insert({ guide_id: a.guideId, step_key: a.stepKey, file_name: a.file.name, storage_path,
+    mime_type: a.file.type || null, size_bytes: a.file.size }).select('id'), true, 'This guide changed. Reload it and try again.')
+}
+
+// The photos waiting, oldest first, each with its guide's title and the step's number on the live version.
+export async function fetchPendingStepPhotos(db: SupabaseClient<Database>): Promise<PendingStepPhoto[]> {
+  const { data, error } = await db.from('guide_step_photos').select('*').eq('status', 'pending').order('created_at')
+  if (error) throw error
+  if (!data.length) return []
+  const guides = await db.from('guides').select('id, published_revision_id').in('id', [...new Set(data.map((p) => p.guide_id))])
+  if (guides.error) throw guides.error
+  const live = guides.data.flatMap((g) => g.published_revision_id ?? [])
+  const [revs, steps, signed] = await Promise.all([
+    db.from('guide_revisions').select('id, guide_id, title').in('id', live),
+    db.from('guide_steps').select('revision_id, step_key, sort_order, created_at').in('revision_id', live),
+    db.storage.from(GUIDE_FILES_BUCKET).createSignedUrls(data.map((p) => p.storage_path), LINK_SECONDS),
+  ])
+  if (revs.error) throw revs.error
+  if (steps.error) throw steps.error
+  const urls = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]))
+  return data.map((p) => {
+    const rev = revs.data.find((r) => r.guide_id === p.guide_id)
+    const order = steps.data.filter((s) => s.revision_id === rev?.id)
+      .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at))
+    const at = order.findIndex((s) => s.step_key === p.step_key)
+    return { ...p, url: urls.get(p.storage_path) ?? null, title: rev?.title ?? '', stepNo: at < 0 ? null : at + 1 }
+  })
+}
+
+export async function approveStepPhoto(db: SupabaseClient<Database>, id: string): Promise<void> {
+  const { error } = await db.rpc('approve_step_photo', { p_id: id })
+  if (error) throw new Error(error.code === 'P0002' ? error.message.replace(/^./, (c) => c.toUpperCase()) + '.' : error.message, { cause: error })
+}
+
+export async function rejectStepPhoto(db: SupabaseClient<Database>, id: string): Promise<void> {
+  check(await db.from('guide_step_photos').update({ status: 'rejected' }).eq('id', id).eq('status', 'pending').select('id'), true,
+    'This photo was already decided.')
 }
 
 // ---- Guides on tasks, and "I've read it"
@@ -874,10 +950,15 @@ export async function fetchFieldQueue(db: SupabaseClient<Database>, now = new Da
   return { submissions, reviews, items, recurring }
 }
 
+// open queue items plus the step photos waiting: both are decided on From the field
 export async function fetchOpenQueueCount(db: SupabaseClient<Database>): Promise<number> {
-  const { count, error } = await db.from('guide_queue').select('id', { count: 'exact', head: true }).eq('status', 'open')
-  if (error) throw error
-  return count ?? 0
+  const [queue, photos] = await Promise.all([
+    db.from('guide_queue').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    db.from('guide_step_photos').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+  ])
+  if (queue.error) throw queue.error
+  if (photos.error) throw photos.error
+  return (queue.count ?? 0) + (photos.count ?? 0)
 }
 
 // Leads: a source is useful for the guide. Already in the queue (23505) is in it.

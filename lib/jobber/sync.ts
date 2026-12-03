@@ -113,10 +113,14 @@ export function toJobRows(page: Pick<JobsPage, 'nodes' | 'clientNotes'>) {
   return { jobs, notes }
 }
 
-// One page of jobs and notes. A database refusal (e.g. Jobber renumbered a job) names the problem.
-export async function importJobsPage(client: JobberClient, db: Db, cursor: string | null) {
+export type JobRows = ReturnType<typeof toJobRows>
+
+// One page of jobs and notes. A database refusal (e.g. Jobber renumbered a job) names the problem. `prepare` may change
+// the rows before anything is written (the vault takes moved password lines out of Jobber's text).
+export async function importJobsPage(client: JobberClient, db: Db, cursor: string | null, prepare?: (rows: JobRows) => Promise<JobRows>) {
   const page = await client.listJobs(cursor)
-  const { jobs, notes } = toJobRows(page)
+  const rows = toJobRows(page)
+  const { jobs, notes } = prepare ? await prepare(rows) : rows
   const { data, error } = await db.rpc('import_jobber_jobs', { p_jobs: jobs, p_notes: notes })
   if (error) {
     const num = /\(number\)=\((\d+)\)/.exec(error.message)?.[1] ?? /#(\d+)/.exec(error.message)?.[1]

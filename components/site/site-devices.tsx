@@ -17,7 +17,7 @@ import { localToday } from '@/lib/tech'
 
 type SiteJob = { id: string; job_number: number; phase_no: number | null }
 
-export function SiteDevices({ propertyId, customerId, jobs, jobFilter }: { propertyId: string; customerId: string; jobs: SiteJob[]; jobFilter: string | null }) {
+export function SiteDevices({ propertyId, customerId, jobs, jobFilter, deviceId }: { propertyId: string; customerId: string; jobs: SiteJob[]; jobFilter: string | null; deviceId?: string | null }) {
   const load = useQuery({ queryKey: deviceKeys.site(propertyId), queryFn: () => fetchSiteDevices(createClient(), propertyId) })
   const itemIds = [...new Set((load.data?.devices ?? []).map((d) => d.item_id).filter((x): x is string => !!x))].sort()
   const months = useQuery({
@@ -32,11 +32,13 @@ export function SiteDevices({ propertyId, customerId, jobs, jobFilter }: { prope
   const { data: profiles } = useQuery(profilesQuery)
   const [search, setSearch] = useState('')
   const [showGone, setShowGone] = useState(false)
-  const [open, setOpen] = useState<DeviceDialogOpen | null>(null)
+  const [chosen, setOpen] = useState<DeviceDialogOpen | null>(null)
+  const [linked, setLinked] = useState(deviceId ?? null)   // ?device=<id> (a site search result) opens that device once
 
   if (!load.data) return load.isError ? <LoadError what="the devices" onRetry={() => load.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
   const { devices, events } = load.data
   const byId = new Map(devices.map((d) => [d.id, d]))
+  const open = chosen ?? (linked && byId.get(linked) ? { device: byId.get(linked) } : null)
   const jobById = new Map(jobs.map((j) => [j.id, jobLabel(j.job_number, j.phase_no)]))
   const labelOfJob = (jobId: string | null) => (jobId ? jobById.get(jobId) ?? 'another job' : '')
   const personName = (id: string) => profiles?.find((p) => p.id === id)?.full_name ?? ''
@@ -111,7 +113,7 @@ export function SiteDevices({ propertyId, customerId, jobs, jobFilter }: { prope
       {gone.length > 0 && !showGone && (
         <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowGone(true)}>Show removed ({gone.length})</Button>
       )}
-      <DeviceDialog open={open} onClose={() => setOpen(null)} onOpen={setOpen} propertyId={propertyId} customerId={customerId}
+      <DeviceDialog open={open} onClose={() => { setOpen(null); setLinked(null) }} onOpen={setOpen} propertyId={propertyId} customerId={customerId}
         siteDevices={devices} events={events} jobLabel={labelOfJob} personName={personName} />
     </div>
   )

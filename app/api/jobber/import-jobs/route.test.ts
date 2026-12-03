@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError, requireOffice } from '@/lib/auth'
 import { importJobsPage, syncCustomers } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
+import { restripJobberNotes, stripIncoming } from '@/lib/vault-strip'
 import { POST } from './route'
 
 const { admin, update, conn, connErr } = vi.hoisted(() => {
@@ -24,6 +25,7 @@ vi.mock('@/lib/auth', () => {
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
 vi.mock('@/lib/jobber', () => ({ getJobberClient: () => ({}) }))
 vi.mock('@/lib/jobber/sync', () => ({ syncCustomers: vi.fn(), importJobsPage: vi.fn() }))
+vi.mock('@/lib/vault-strip', () => ({ restripJobberNotes: vi.fn(async () => 0), stripIncoming: vi.fn(async (_a: unknown, rows: unknown) => rows) }))
 
 const post = (body: unknown) => POST(new Request('http://x/api/jobber/import-jobs', { method: 'POST', body: JSON.stringify(body) }))
 const page = { imported: 10, nextCursor: 'c2', total: 25, skipped: [] as string[] }
@@ -49,17 +51,32 @@ describe('POST /api/jobber/import-jobs', () => {
     conn.jobs_cursor = 'c1'
     const res = await post({})
     expect(admin.rpc).toHaveBeenCalledWith('claim_jobber_sync', { p_force: true })
-    expect(importJobsPage).toHaveBeenCalledWith({}, expect.anything(), 'c1')
+    expect(importJobsPage).toHaveBeenCalledWith({}, expect.anything(), 'c1', expect.any(Function))
     expect(syncCustomers).not.toHaveBeenCalled()
     expect(await res.json()).toEqual({ imported: 10, done: false, total: 25, cursor: 'c2', skipped: [] })
     expect(update).toHaveBeenCalledWith({ jobs_cursor: 'c2', last_sync_error: null, sync_started_at: null })
+  })
+
+  it('takes vault-moved lines out of the Jobber notes again after every page; a failure keeps the cursor for a retry', async () => {
+    conn.jobs_cursor = 'c1'
+    await post({})
+    expect(restripJobberNotes).toHaveBeenCalledWith(admin)
+    // the page's rows go through the vault strip before import_jobber_jobs writes them
+    const prepare = vi.mocked(importJobsPage).mock.calls[0][3]!
+    const rows = { jobs: [], notes: [] }
+    expect(await prepare(rows)).toBe(rows)
+    expect(stripIncoming).toHaveBeenCalledWith(admin, rows)
+    vi.mocked(restripJobberNotes).mockRejectedValueOnce(new Error('Could not clean a Jobber note.'))
+    const res = await post({})
+    expect(res.status).toBe(502)
+    expect(update).toHaveBeenLastCalledWith({ last_sync_error: 'Could not clean a Jobber note.', sync_started_at: null })
   })
 
   it('restart starts from the first page without syncing customers (the tab syncs them in its own request)', async () => {
     conn.jobs_cursor = 'c1'
     await post({ restart: true })
     expect(syncCustomers).not.toHaveBeenCalled()
-    expect(importJobsPage).toHaveBeenCalledWith({}, expect.anything(), null)
+    expect(importJobsPage).toHaveBeenCalledWith({}, expect.anything(), null, expect.any(Function))
   })
 
   it('the last page sets jobs_synced_at, clears the cursor and records skipped kinds', async () => {

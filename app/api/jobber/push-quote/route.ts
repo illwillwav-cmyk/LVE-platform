@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { ForbiddenError, requireOffice } from '@/lib/auth'
+import { phoenixToday } from '@/lib/az-clock'
 import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
 import { getJobberClient } from '@/lib/jobber'
-import { buildJobberQuotePayload } from '@/lib/jobber/quote'
+import { buildJobberQuotePayload, jobberShow } from '@/lib/jobber/quote'
+import { isLocal } from '@/lib/customers'
 import { jobLabel } from '@/lib/job-common'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { priceEstimate } from '@/lib/pricing'
@@ -54,9 +56,10 @@ export async function POST(request: Request) {
   if (customerRes.error || !customerRes.data) {
     return NextResponse.json({ error: 'Customer not found' }, { status: 404 })
   }
-  if (!customerRes.data.jobber_id) {
+  // A customer added in LVE has a placeholder 'local:<uuid>' id that Jobber can't read.
+  if (!customerRes.data.jobber_id || isLocal(customerRes.data)) {
     return NextResponse.json(
-      { error: `Customer "${customerRes.data.name}" is not synced from Jobber yet. Go to Settings → Jobber → Sync customers now, then pick the synced customer.` },
+      { error: `Customer "${customerRes.data.name}" isn't in Jobber yet (it was added in LVE or not synced). Add it in Jobber, go to Settings → Jobber → Sync customers now, then pick the synced customer.` },
       { status: 400 },
     )
   }
@@ -71,14 +74,14 @@ export async function POST(request: Request) {
   }
   const prop = proposalRes.data
   const wording = {
-    priceDisplay: (prop?.price_display ?? 'itemised') as PriceDisplay,
-    options: prop?.options ?? {},
+    priceDisplay: 'itemised' as PriceDisplay,
+    options: jobberShow(prop?.options), // always one line per part + a Labor line, like Jobber quote #907
     scope: prop?.scope ?? '',
     inclusions: prop?.inclusions ?? companyRes.data?.default_inclusions ?? '',
     exclusions: prop?.exclusions ?? companyRes.data?.default_exclusions ?? '',
     terms: prop?.terms ?? companyRes.data?.default_terms ?? '',
   }
-  const today = new Date().toLocaleDateString('en-CA')
+  const today = phoenixToday()   // not the server's UTC date: after 5 pm Arizona that is already tomorrow
   const snapshot = buildProposalSnapshot(data, totals, wording, co, today, parts)
 
   // A change order's quote names its job: "CO-2 for J-1003: …".
@@ -92,7 +95,7 @@ export async function POST(request: Request) {
   const payload = buildJobberQuotePayload(
     snapshot,
     customerRes.data.jobber_id,
-    propertyRes.data?.jobber_id ?? null,
+    propertyRes.data && !isLocal(propertyRes.data) ? propertyRes.data.jobber_id : null, // a site added in LVE isn't in Jobber
     changeOrder,
   )
 

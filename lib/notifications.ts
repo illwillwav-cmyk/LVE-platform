@@ -5,6 +5,7 @@ import type { Database } from './database.types'
 import { reviewReasonLabel, reviewStatusLabel, type GuideReview } from './guides'
 import { jobLabel } from './job-common'
 import { requestStatusLabel, type RequestStatus } from './material-requests'
+import { deviceFromCode } from './vault'
 
 export type Notification = Database['public']['Tables']['notifications']['Row']
 export const unreadKey = ['notifications', 'unread'] as const
@@ -15,6 +16,10 @@ export type NoticeRow = Notification & {
   request: { description: string; status_note: string } | null
   revision: { title: string; decision_note: string } | null
   review: Pick<GuideReview, 'reason' | 'reply' | 'status'> | null
+  // office-only (RLS): a tech or supervisor reads null here and is never sent such a notice
+  signature?: { signer_name: string; proposal_number: string; proposal: { version: { estimate_id: string } | null } | null } | null
+  // office-only (RLS), like signature
+  followUp?: { estimate_id: string; to_email: string; estimate: { title: string } | null } | null
 }
 
 export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<number> {
@@ -23,13 +28,13 @@ export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<nu
   return data
 }
 
-// Newest first, not my own actions. Older leads notices than me are already cut by notifications_select, and
+// Newest first, not my own actions (a customer's signature has no actor, so it is never mine). Older leads notices than me are already cut by notifications_select, and
 // notification_reads shows a reader only their own marks, so `reads` is non-empty exactly when I read it.
 export async function fetchNotices(db: SupabaseClient<Database>, limit = 50): Promise<(NoticeRow & { read: boolean })[]> {
   const me = (await db.auth.getClaims()).data?.claims.sub ?? ''
   const { data, error } = await db.from('notifications')
-    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), reads:notification_reads(user_id)')
-    .neq('actor_id', me).order('created_at', { ascending: false }).order('id').limit(limit)
+    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), reads:notification_reads(user_id)')
+    .or(`actor_id.is.null,actor_id.neq.${me}`).order('created_at', { ascending: false }).order('id').limit(limit)
   if (error) throw error
   return data.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }))
 }
@@ -64,8 +69,26 @@ export function noticeLine(n: NoticeRow, area: Area): { text: string; href: stri
       ? { text: `${n.actor_name} answered your review of ${n.revision.title} (${reviewStatusLabel[n.review.status]}): ${n.review.reply}`,
         href: `/guides/${n.guide_id}` } : gone
   }
+  if (n.kind === 'proposal_signed') {
+    const estimateId = n.signature?.proposal?.version?.estimate_id
+    return n.signature && estimateId && area === 'office'
+      ? { text: `Signed by customer: ${n.signature.signer_name} signed proposal ${n.signature.proposal_number}`, href: `/estimates/${estimateId}?accept=1` } : gone
+  }
+  if (n.kind === 'proposal_reminder') {
+    return n.followUp && area === 'office'
+      ? { text: `Follow-up emailed to ${n.followUp.to_email}: ${n.followUp.estimate?.title ?? 'proposal'}`, href: `/estimates/${n.followUp.estimate_id}?tab=proposal` } : gone
+  }
+  if (n.kind === 'vault_device_added') {
+    return area === 'office'
+      ? { text: `${n.actor_name || 'Someone'} set up Face ID / fingerprint for the vault on a new device: ${deviceFromCode(n.detail)}`, href: '/settings?tab=vault' }
+      : gone
+  }
   if (!n.job) return gone
   const job = jobLabel(n.job.job_number, n.job.phase_no)
+  if (n.kind === 'call_assigned') {
+    return { text: `${n.actor_name || 'The office'} put you on service call ${job}`,
+      href: area === 'office' ? `/jobs/${n.job.id}` : `${area === 'field' ? '/field' : '/my'}/jobs/${n.job.id}` }
+  }
   const href = area === 'office' ? `/jobs/${n.job.id}?tab=${n.kind === 'request_status' ? 'materials' : 'roadblocks'}`
     : `${area === 'field' ? '/field' : '/my'}/jobs/${n.job.id}#roadblocks`
   switch (n.kind) {

@@ -1,7 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import type { Database } from '@/lib/database.types'
-import { addDaysKey, combineLocalDateTime, createScheduleVisit, monthGridKeys, startOfWeekKey, updateScheduleVisit, weekDayKeys } from './schedule'
+import {
+  addDaysKey, combineLocalDateTime, createScheduleVisit, monthGridKeys, moveScheduleVisit, startOfWeekKey, updateScheduleVisit, weekDayKeys,
+  type ScheduleVisit,
+} from './schedule'
 import { mapsLink, parseJobNumberInput } from './time'
 
 describe('schedule helpers', () => {
@@ -15,14 +18,9 @@ describe('schedule helpers', () => {
     expect(monthGridKeys('2026-11-27')).toHaveLength(42)
   })
 
-  it('combines local date and HH:MM into ISO string', () => {
-    const iso = combineLocalDateTime('2026-11-27', '08:30')
-    const d = new Date(iso)
-    expect(d.getFullYear()).toBe(2026)
-    expect(d.getMonth()).toBe(10)
-    expect(d.getDate()).toBe(27)
-    expect(d.getHours()).toBe(8)
-    expect(d.getMinutes()).toBe(30)
+  it('combines an Arizona date and HH:MM into an ISO string, whatever zone the device is in', () => {
+    expect(combineLocalDateTime('2026-11-27', '08:30')).toBe('2026-11-27T15:30:00.000Z')
+    expect(combineLocalDateTime('2026-11-27', '23:30')).toBe('2026-11-28T06:30:00.000Z')
   })
 })
 
@@ -92,5 +90,16 @@ describe('visit task links', () => {
     expect(calls.filter((c) => (c as string[])[0] === 'job_schedule_tasks')).toEqual([['job_schedule_tasks', 'delete', 'v1', 'other jobs']])
     expect(calls.findIndex((c) => (c as string[])[1] === 'update')).toBeGreaterThan(
       calls.findIndex((c) => (c as string[])[0] === 'job_schedule_tasks'))
+  })
+})
+
+describe('moving a visit', () => {
+  it('keeps its Arizona start time and length on the new day, whatever zone the device is in', async () => {
+    const writes: unknown[] = []
+    const db = { from: () => ({ update: (patch: unknown) => { writes.push(patch); return { eq: async () => ({ error: null }) } } }) } as unknown as SupabaseClient<Database>
+    // 11:30 pm to 1:30 am Arizona time: already the next day in UTC
+    const visit = { id: 'v1', starts_at: '2026-12-02T06:30:00Z', ends_at: '2026-12-02T08:30:00Z', assigneeIds: [] } as unknown as ScheduleVisit
+    await moveScheduleVisit(db, visit, '2026-12-04', null, null)
+    expect(writes).toEqual([{ starts_at: '2026-12-05T06:30:00.000Z', ends_at: '2026-12-05T08:30:00.000Z' }])
   })
 })

@@ -35,6 +35,7 @@ export const showFor = (priceDisplay: PriceDisplay): ProposalShow => ({
 // The preset plus the switches saved on the proposal row (`proposals.options`). Unknown keys and wrong types are ignored.
 export function resolveShow(priceDisplay: PriceDisplay, options: unknown): ProposalShow {
   const show = showFor(priceDisplay)
+  show.tax = false // owner, Dec 1: no tax line unless a proposal turns its Tax line switch on
   const saved = (options && typeof options === 'object' ? options : {}) as Record<string, unknown>
   const set = show as unknown as Record<string, unknown>
   for (const [k, v] of Object.entries(saved)) {
@@ -60,7 +61,7 @@ export interface ProposalLine extends Extras {
 export interface ProposalSection extends Extras { id: string; name: string; priceCents: number | null; lines: ProposalLine[] }
 export interface ProposalSnapshot extends Extras {
   company: { name: string; address: string; phone: string; email: string };
-  customer: { name: string; companyName: string; siteAddress: string };
+  customer: { name: string; companyName: string; siteAddress: string; siteName?: string };   // siteName: built from Dec 1
   number: string;                    // "E-1001 v1"
   title: string; date: string;       // ISO date the link was created
   priceDisplay: PriceDisplay; scope: string; inclusions: string; exclusions: string; terms: string;
@@ -70,6 +71,7 @@ export interface ProposalSnapshot extends Extras {
   subtotalCents: number | null; taxCents: number | null   // both null when the tax line is off
   totalCents: number                 // base sections only; tax included, or before tax when the tax line is off
   phases?: ProposalPhase[]           // a whole-project proposal only: then sections and alternates are empty and the sums are the phases'
+  plainTotal?: true                  // set on snapshots built from Dec 1: "Total" and no alternates note even with the tax line off
 }
 // One phase's part of a project proposal: exactly what that phase's own proposal would show, plus its number.
 export interface ProposalPhase {
@@ -77,7 +79,10 @@ export interface ProposalPhase {
   subtotalCents: number | null; taxCents: number | null; totalCents: number
 }
 // With the tax line off no tax figure is stored at all, so the total is the pre-tax one and every shown price adds up to it.
-export const totalLabel = (show: ProposalShow) => (show.tax ? 'Total' : 'Total (before tax)')
+// owner, Dec 1: "Total" with or without the tax line; proposals sent before that keep "Total (before tax)" with it off.
+export const totalLabel = (s: ProposalSnapshot) => (showOf(s).tax || s.plainTotal ? 'Total' : 'Total (before tax)')
+// "Alternates are priced before tax." shows with the tax line, and on a snapshot sent before Dec 1 whatever it says.
+export const alternatesNote = (s: ProposalSnapshot) => showOf(s).tax || !s.plainTotal
 
 // Sell per unit, in cents with as few decimals as it takes for quantity x unit price to round to the line price
 // (cable by the foot needs fractions of a cent: 1000 ft at $1,343.56 is $1.34356 a foot, not $1.34).
@@ -112,6 +117,9 @@ export async function fetchProposalParts(db: SupabaseClient<Database>, versionId
     .eq('version_id', versionId).not('item_id', 'is', null).order('id').range(from, to))
   return Object.fromEntries(rows.flatMap((r) => (r.item ? [[r.item.id, r.item]] : [])))
 }
+
+// The "Site:" line under "Prepared for": the site's name (when it has one) and its address.
+export const siteLine = (c: ProposalSnapshot['customer']) => [c.siteName, c.siteAddress].filter(Boolean).join(', ')
 
 // Everything a customer can ever receive. Built field by field from sell figures only, so no cost, rate, markup,
 // overhead or margin can reach it by spreading a row or a totals object; and a switched-off figure is left out
@@ -212,11 +220,13 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
       name: d.estimate.customer?.name ?? '',
       companyName: d.estimate.customer?.company_name ?? '',
       siteAddress: site ? [site.street1, site.street2, site.city, site.province, site.postal_code].filter(Boolean).join(', ') : '',
+      // a site named only by its street is already named by the address
+      siteName: site && site.name.trim().toLowerCase() !== site.street1.trim().toLowerCase() ? site.name.trim() : '',
     },
     number: `E-${d.estimate.estimate_number} v${d.version.version_no}`,
     title: d.estimate.title,
     date: today,
-    priceDisplay: p.priceDisplay, show, scope: p.scope,
+    priceDisplay: p.priceDisplay, show, plainTotal: true, scope: p.scope,
     inclusions: show.inclusions ? p.inclusions : '', exclusions: show.exclusions ? p.exclusions : '', terms: show.terms ? p.terms : '',
     sections: baseSections,
     alternates: show.alternates === 'hidden' ? [] : sections.filter((s) => s.is_alternate).map(section),
@@ -245,7 +255,7 @@ export function buildProjectProposalSnapshot(project: EstimateData, phases: { da
     { sections: [], base: none, selected: none, taxCents: 0, totalCents: 0, warnings: { missingRate: 0, zeroCost: 0 } }, p, company, today)
   return {
     company: shell.company, customer: shell.customer, number: shell.number, title: shell.title, date: shell.date,
-    priceDisplay: shell.priceDisplay, show: shell.show, scope: shell.scope, inclusions: shell.inclusions, exclusions: shell.exclusions, terms: shell.terms,
+    priceDisplay: shell.priceDisplay, show: shell.show, plainTotal: true, scope: shell.scope, inclusions: shell.inclusions, exclusions: shell.exclusions, terms: shell.terms,
     sections: [], alternates: [],
     subtotalCents: shell.show!.tax ? parts.reduce((t, x) => t + (x.subtotalCents ?? 0), 0) : null,
     taxCents: shell.show!.tax ? parts.reduce((t, x) => t + (x.taxCents ?? 0), 0) : null,

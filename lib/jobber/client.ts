@@ -100,6 +100,7 @@ export interface JobberQuoteLineInput {
   quantity: number
   unitPrice: number // sell price per unit in dollars
   taxable?: boolean
+  textOnly?: boolean // a $0 text row (Inclusions/Exclusions)
   saveToProductsAndServices?: boolean
 }
 export interface JobberQuoteInput {
@@ -107,6 +108,8 @@ export interface JobberQuoteInput {
   propertyId?: string | null
   title: string
   message?: string
+  // The quote's Introduction (title + body). Sent to Jobber's introduction field(s); without one, the body leads the message.
+  introduction?: { title: string; body: string }
   lineItems: JobberQuoteLineInput[]
 }
 export interface JobberQuoteResult {

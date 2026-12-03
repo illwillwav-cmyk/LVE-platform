@@ -349,6 +349,30 @@ describe('officeHomeRows', () => {
   })
 })
 
+describe('service call rows', () => {
+  const call = (id: string, o: Partial<NonNullable<OfficeHomeInput['serviceJobs']>[number]> = {}) => ({
+    id, job_number: 1100, phase_no: null, title: 'Camera 4 offline', status: 'active' as const, created_at: '2026-11-26T15:00:00Z',
+    completed_at: null, customer_name: 'Sample Dental', service_billing: 'to_invoice', visitStatuses: [] as string[], ...o,
+  })
+  const rows = (...jobs: ReturnType<typeof call>[]) => officeHomeRows({ ...emptyInput(), serviceJobs: jobs }, NOW)
+
+  it('an open call with no live visit is Call to schedule, opening the visit dialog', () => {
+    expect(rows(call('a'), call('b', { visitStatuses: ['cancelled'] })).map((r) => [r.kind, r.id, r.action, r.href, r.urgent])).toEqual([
+      ['service_call', 'a', 'Schedule visit', '/jobs/a?tab=plan&visit=new', false],
+      ['service_call', 'b', 'Schedule visit', '/jobs/b?tab=plan&visit=new', false],
+    ])
+    expect(rows(call('a'))[0]).toMatchObject({ label: 'J-1100 Sample Dental', detail: 'Camera 4 offline' })
+  })
+  it('a scheduled call makes no row', () => expect(rows(call('a', { visitStatuses: ['cancelled', 'scheduled'] }))).toEqual([]))
+  it('a complete call still To invoice shows; Warranty, No charge and Invoiced never do', () => {
+    const done = { status: 'complete' as const, completed_at: '2026-11-27T16:00:00Z', visitStatuses: ['scheduled'] }
+    expect(rows(call('a', done), call('w', { ...done, service_billing: 'warranty' }), call('n', { ...done, service_billing: 'no_charge' }),
+      call('i', { ...done, service_billing: 'invoiced' })).map((r) => [r.kind, r.id, r.action])).toEqual([['to_invoice', 'a', 'Mark invoiced']])
+  })
+  it('Call to schedule sorts after setup and To invoice last', () =>
+    expect(rows(call('t', { status: 'complete', completed_at: '2026-11-27T16:00:00Z' }), call('s')).map((r) => r.kind)).toEqual(['service_call', 'to_invoice']))
+})
+
 describe('thisWeek & onSiteNow', () => {
   it('sums open bids and won-this-week starting Monday in America/Phoenix', () => {
     // NOW = Fri Nov 27, 2026 (Phoenix). Monday of this week = 2026-11-23. Sunday before = 2026-11-22.
@@ -440,6 +464,28 @@ describe('thisWeek & onSiteNow', () => {
     expect(list[0].since).toMatch(/7:42/)
   })
 
+  it('a proposal signed on its link is Signed, ready to accept (first of the non-urgent rows), never also Follow up', () => {
+    const base = { estimate_number: 1007, title: 'Lobby', is_template: false, parent_estimate_id: null, bid_due_date: null, value_cents: 0, accepted_at: null, created_at: '2026-11-01T00:00:00Z' }
+    const input = emptyInput()
+    input.estimates = [
+      { ...base, id: 'e-sig', status: 'viewed', current_version_id: 'v2' },
+      { ...base, id: 'e-old', estimate_number: 1008, status: 'sent', current_version_id: 'v3' },   // signed an older version: revised since
+      { ...base, id: 'e-acc', estimate_number: 1009, status: 'accepted', current_version_id: 'v4' },
+    ]
+    input.proposals = [{ version_id: 'v2', sent_at: '2026-11-20T17:00:00Z' }]
+    input.signatures = [
+      { version_id: 'v2', signer_name: 'Pat Lee', signed_at: '2026-11-27T16:00:00Z' },
+      { version_id: 'v1', signer_name: 'Old', signed_at: '2026-11-21T16:00:00Z' },
+      { version_id: 'v4', signer_name: 'Done', signed_at: '2026-11-22T16:00:00Z' },
+    ]
+    input.catalogLines = [{ item_id: 'i1', version_id: 'v2', created_at: '2026-11-27T00:00:00Z' }]
+    const rows = officeHomeRows(input, NOW)
+    expect(rows[0]).toEqual({ kind: 'signed', id: 'e-sig', urgent: false, label: 'E-1007 Lobby', detail: 'signed by Pat Lee',
+      at: '2026-11-27T16:00:00Z', href: '/estimates/e-sig?accept=1', action: 'Accept' })
+    expect(rows.filter((r) => r.kind === 'signed')).toHaveLength(1)
+    expect(rows.filter((r) => r.kind === 'follow_up')).toEqual([])
+  })
+
   it('drops a project\'s follow-up once any of its phases is decided', () => {
     const base = { estimate_number: 1, title: 'P', is_template: false, bid_due_date: null, value_cents: 0, accepted_at: null, created_at: '2026-11-01T00:00:00Z' }
     const input = emptyInput()
@@ -461,19 +507,26 @@ describe('thisWeek & onSiteNow', () => {
         created_at: '2026-11-27T12:00:00Z',
         site_address: '100 Main St', site_contact: '', scope_of_work: '', setup_hidden: [],
         tasks: [{ title: 'General', status: 'todo', assigneeCount: 0 }],
-        printCount: 0,
+        printCount: 0, unordered: 2, hasVisit: false,
       },
       {
         id: 'j-hid', job_number: 1011, phase_no: null, title: 'Old Job', status: 'active',
         created_at: '2026-11-26T12:00:00Z',
         site_address: '', site_contact: '', scope_of_work: '', setup_hidden: ['all'],
-        tasks: [], printCount: 0,
+        tasks: [], printCount: 0, unordered: 0, hasVisit: false,
       },
       {
         id: 'j-done', job_number: 1012, phase_no: null, title: 'Ready Job', status: 'active',
         created_at: '2026-11-25T12:00:00Z',
         site_address: '200 Oak', site_contact: 'Pat', scope_of_work: 'Pull cable', setup_hidden: [],
-        tasks: [{ title: 'Pull cable', status: 'todo', assigneeCount: 1 }], printCount: 1,
+        tasks: [{ title: 'Pull cable', status: 'todo', assigneeCount: 1 }], printCount: 1, unordered: 0, hasVisit: true,
+      },
+      {
+        // in progress on release day (checked in, never scheduled, material from stock): not a new Set up job row
+        id: 'j-going', job_number: 1013, phase_no: null, title: 'Running Job', status: 'active',
+        created_at: '2026-11-24T12:00:00Z',
+        site_address: '300 Elm', site_contact: 'Lee', scope_of_work: 'Pull cable', setup_hidden: [],
+        tasks: [{ title: 'Pull cable', status: 'todo', assigneeCount: 1 }], printCount: 1, unordered: 12, hasVisit: false, hasCheckin: true,
       },
     ]
     const rows = officeHomeRows(input, NOW)
@@ -483,7 +536,7 @@ describe('thisWeek & onSiteNow', () => {
       id: 'j-inc',
       urgent: false,
       label: 'J-1010 New Clinic',
-      detail: 'Ready 1 of 6',
+      detail: 'Ready 1 of 8',
       href: '/jobs/j-inc',
       action: 'Finish setup',
     })
@@ -538,7 +591,7 @@ describe('thisWeek & onSiteNow', () => {
     }]
     input.setupJobs = [{
       id: 'j2', job_number: 1002, phase_no: null, title: 'B', status: 'active', created_at: '2026-11-27T09:00:00Z',
-      site_address: '', site_contact: '', scope_of_work: '', setup_hidden: [], tasks: [], printCount: 0,
+      site_address: '', site_contact: '', scope_of_work: '', setup_hidden: [], tasks: [], printCount: 0, unordered: 0, hasVisit: false,
     }]
     input.estimates = [{
       id: 'e1', estimate_number: 1005, title: 'C', status: 'draft', is_template: false,
@@ -597,5 +650,16 @@ describe('thisWeek & onSiteNow', () => {
     input.proposals = [{ version_id: 'v1', sent_at: '2026-11-20T00:00:00Z' }]
     input.catalogLines = [{ item_id: 'i1', version_id: 'v1', created_at: '2026-11-25T00:00:00Z' }]
     expect(officeHomeRows(input, NOW).map((r) => r.kind)).toEqual(['follow_up', 'catalog', 'over_budget'])
+  })
+})
+
+describe('New requests on Home', () => {
+  it('a New request is a row that opens the request, after Signed and before problems', () => {
+    const input = emptyInput()
+    input.newRequests = [{ id: 'r1', request_number: 7, who: 'Acme HOA', what_for: 'Gate cameras', created_at: '2026-11-26T15:00:00Z' }]
+    input.signatures = []
+    const rows = officeHomeRows(input, NOW)
+    expect(rows).toEqual([{ kind: 'request', id: 'r1', urgent: false, label: 'R-7 Acme HOA', detail: 'Gate cameras',
+      at: '2026-11-26T15:00:00Z', href: '/requests?open=r1', action: 'Open' }])
   })
 })

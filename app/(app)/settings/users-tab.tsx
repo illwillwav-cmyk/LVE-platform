@@ -9,9 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Role } from '@/lib/auth'
+import { vaultPost } from '@/components/vault/site-logins'
 import { createClient } from '@/lib/supabase/client'
 
-type Profile = { id: string; full_name: string; role: Role; removed: boolean }
+type Profile = { id: string; full_name: string; role: Role; removed: boolean; devices: number }
 
 export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; currentUserId: string }) {
   const router = useRouter()
@@ -47,6 +48,15 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
     setRemoving(null)
     if (!result.ok) return toast.error(result.message)
     toast.success(restore ? `${p.full_name} can sign in again. Assign them to tasks to give them jobs.` : `${p.full_name} can no longer sign in.`)
+    router.refresh()
+  }
+
+  // A lost phone: their Face ID / fingerprint stops opening the vault at once.
+  async function removeDevices(p: Profile) {
+    if (!confirm(`Remove ${p.full_name}'s Face ID / fingerprint devices? They set up again with their password.`)) return
+    const r = await vaultPost('/api/vault/office', { action: 'remove_devices', userId: p.id })
+    if (!r.ok) return toast.error(r.message ?? 'Not removed. Try again.')
+    toast.success(`Removed ${p.full_name}'s devices`)
     router.refresh()
   }
 
@@ -121,6 +131,11 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
                         {resetPending === p.id ? 'Resetting…' : 'Reset password'}
                       </Button>
                     </span>
+                  )}
+                  {p.devices > 0 && (
+                    <Button variant="outline" size="sm" className="mt-1" onClick={() => removeDevices(p)}>
+                      Remove Face ID devices ({p.devices})
+                    </Button>
                   )}
                 </td>
               </tr>

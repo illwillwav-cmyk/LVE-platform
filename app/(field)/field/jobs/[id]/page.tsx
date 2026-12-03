@@ -39,8 +39,9 @@ function Section({ title, id, children }: { title: string; id?: string; children
 }
 
 // One active job for a supervisor: everything the crew has, plus everyone's work, the hours and material budget and the BOM.
-export default function FieldJobPage({ params }: { params: Promise<{ id: string }> }) {
+export default function FieldJobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ visit?: string }> }) {
   const { id } = use(params)
+  const newVisit = use(searchParams).visit === 'new'   // a call just taken opens its visit dialog
   const load = useQuery({
     queryKey: fieldJobKey(id), queryFn: () => fetchFieldJob(createClient(), id), refetchInterval: 15_000,
     retry: (count, error) => error.message !== JOB_GONE && count < 3,
@@ -81,6 +82,7 @@ export default function FieldJobPage({ params }: { params: Promise<{ id: string 
       <header className="flex flex-col gap-1 text-base">
         <span className="font-mono text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
         <h1 className="text-xl font-semibold break-words">{job.title}</h1>
+        {job.kind === 'service' && <p className="text-muted-foreground">Service call</p>}
         <p className="break-words">{job.customer_name}</p>
         {job.site_address && (
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.site_address)}`} target="_blank" rel="noreferrer"
@@ -93,6 +95,7 @@ export default function FieldJobPage({ params }: { params: Promise<{ id: string 
 
       <Section title="Scope of work">
         <ScopeOfWork text={job.scope_of_work} />
+        {job.details && <p className="break-words whitespace-pre-wrap">{job.details}</p>}
       </Section>
 
       {me && (mine.length > 0 || onSiteHere) && (
@@ -115,12 +118,14 @@ export default function FieldJobPage({ params }: { params: Promise<{ id: string 
       </Section>
 
       <Section title="Plan" id="plan">
-        <PlanTab jobId={id} readOnly={false} jobHrefPrefix="/field/jobs" />
+        <PlanTab jobId={id} readOnly={false} jobHrefPrefix="/field/jobs" newVisit={newVisit} />
       </Section>
 
-      <Section title="Closeout" id="closeout">
-        {me && <CrewCloseout jobId={id} userId={me} crew={crew} />}
-      </Section>
+      {job.kind === 'install' && (
+        <Section title="Closeout" id="closeout">
+          {me && <CrewCloseout jobId={id} userId={me} crew={crew} />}
+        </Section>
+      )}
 
       <Section title="Notes and reports">
         {me && <NoteForm jobId={id} userId={me} />}

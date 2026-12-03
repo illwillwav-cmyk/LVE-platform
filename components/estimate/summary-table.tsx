@@ -14,12 +14,12 @@ export function SummaryTable({ data, totals, classes }: { data: EstimateData; to
   ]
   return (
     <div className="flex flex-col gap-6">
-      {/* Seven number columns: on a phone the table scrolls inside this box, not the page. */}
+      {/* Eight number columns: on a phone the table scrolls inside this box, not the page. */}
       <div className="overflow-x-auto">
-        <table className="w-full max-w-4xl min-w-[40rem] text-sm">
+        <table className="w-full max-w-4xl min-w-[44rem] text-sm">
           <thead>
             <tr className="border-b text-left">
-              {['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Margin'].map((h, i) => (
+              {['Section', 'Material cost', 'Labor cost', 'Hours', 'Overhead', 'Sell', 'Gross margin', 'Net margin'].map((h, i) => (
                 <th key={h} className={`py-1.5 font-medium ${i ? 'text-right' : ''}`}>{h}</th>
               ))}
             </tr>
@@ -33,6 +33,7 @@ export function SummaryTable({ data, totals, classes }: { data: EstimateData; to
                 <td className="text-right">{m && formatHours(m.labourHours)}</td>
                 <td className="text-right">{m && formatCents(m.overheadCents)}</td>
                 <td className="text-right">{formatCents(sellCents)}</td>
+                <td className="text-right">{m && formatBp(m.grossMarginBp)}</td>
                 <td className="text-right">{m && formatBp(m.marginBp)}</td>
               </tr>
             ))}

@@ -5,27 +5,31 @@ const emptyInput = (): SetupInput => ({
   job: { site_address: '', site_contact: '', scope_of_work: '', setup_hidden: [] },
   tasks: [{ title: 'General', status: 'todo', assigneeCount: 0 }],
   printCount: 0,
+  unordered: 3,
+  hasVisit: false,
 })
 
 const fullInput = (): SetupInput => ({
   job: { site_address: '123 Main St', site_contact: 'Sam 555-0100', scope_of_work: 'Install 8 cameras', setup_hidden: [] },
   tasks: [{ title: 'Rough-in', status: 'todo', assigneeCount: 1 }],
   printCount: 2,
+  unordered: 0,
+  hasVisit: true,
 })
 
 describe('job-setup', () => {
-  it('lists the six setup keys in order and reports done vs not done', () => {
-    expect(SETUP_KEYS).toEqual(['site_address', 'site_contact', 'scope', 'tasks', 'crew', 'prints'])
+  it('lists the eight setup keys in order and reports done vs not done', () => {
+    expect(SETUP_KEYS).toEqual(['site_address', 'site_contact', 'scope', 'material', 'visit', 'tasks', 'crew', 'prints'])
     expect(STARTER_TASK_NAMES).toEqual(['general'])
 
     const none = setupLines(emptyInput())
     expect(none.map((l) => l.key)).toEqual(SETUP_KEYS)
     expect(none.every((l) => !l.done && !l.hidden)).toBe(true)
-    expect(setupProgress(emptyInput())).toEqual({ ready: 0, total: 6, complete: false })
+    expect(setupProgress(emptyInput())).toEqual({ ready: 0, total: 8, complete: false })
 
     const all = setupLines(fullInput())
     expect(all.every((l) => l.done && !l.hidden)).toBe(true)
-    expect(setupProgress(fullInput())).toEqual({ ready: 6, total: 6, complete: true })
+    expect(setupProgress(fullInput())).toEqual({ ready: 8, total: 8, complete: true })
   })
 
   it('ignores a done General task when checking Tasks', () => {
@@ -48,12 +52,40 @@ describe('job-setup', () => {
     const lines = setupLines(input)
     expect(lines.find((l) => l.key === 'prints')!.hidden).toBe(true)
     expect(lines.find((l) => l.key === 'site_contact')!.hidden).toBe(true)
-    expect(setupProgress(input)).toEqual({ ready: 2, total: 6, complete: false })
+    expect(setupProgress(input)).toEqual({ ready: 2, total: 8, complete: false })
   })
 
   it('marks setup complete when setup_hidden includes all', () => {
     const input = emptyInput()
     input.job.setup_hidden = ['all']
-    expect(setupProgress(input)).toEqual({ ready: 0, total: 6, complete: true })
+    expect(setupProgress(input)).toEqual({ ready: 0, total: 8, complete: true })
+  })
+
+  it('Material and First visit say why, and turn ready by ordering and scheduling', () => {
+    const lines = setupLines(emptyInput())
+    expect(lines.find((l) => l.key === 'material')).toMatchObject({ done: false, hint: '3 items not ordered.', action: 'Order material' })
+    expect(lines.find((l) => l.key === 'visit')).toMatchObject({ done: false, hint: 'Nothing is on the schedule yet.', action: 'Schedule first visit' })
+    const one = { ...emptyInput(), unordered: 1, hasVisit: true }
+    expect(setupLines(one).find((l) => l.key === 'material')!.hint).toBe('1 item not ordered.')
+    expect(setupLines(one).find((l) => l.key === 'visit')!.done).toBe(true)
+  })
+})
+
+describe('Material and First visit never trap a job', () => {
+  const line = (i: SetupInput, key: string) => setupLines(i).find((l) => l.key === key)!
+  it('can be marked Not needed for this job', () => {
+    const i = emptyInput()
+    i.job.setup_hidden = ['material', 'visit']
+    expect(line(i, 'material').hidden).toBe(true)
+    expect(line(i, 'visit').hidden).toBe(true)
+  })
+  it('a job already in progress (a visit or a check-in) is ready on both', () => {
+    const checkedIn = { ...emptyInput(), hasCheckin: true }
+    expect(line(checkedIn, 'material').done).toBe(true)
+    expect(line(checkedIn, 'visit').done).toBe(true)
+    expect(line({ ...emptyInput(), hasVisit: true }, 'material').done).toBe(true)
+    // so a job that was 6 of 6 before release comes back complete, not as a new Set up job row on Home
+    const before = { ...fullInput(), unordered: 5, hasVisit: false, hasCheckin: true }
+    expect(setupProgress(before).complete).toBe(true)
   })
 })

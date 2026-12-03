@@ -106,7 +106,20 @@ describe('pricing', () => {
   it('prices a deduct line negative', () => expect(priceLine({ ...A, quantity: -2 }, s))
     .toMatchObject({ materialCostCents: -37900, labourCostCents: -13500 }))
   it('gives zeros and a null margin for quantity 0', () => expect(priceLine({ ...A, quantity: 0 }, s))
-    .toMatchObject({ sellCents: 0, marginBp: null, zeroCost: false }))
+    .toMatchObject({ sellCents: 0, marginBp: null, grossMarginBp: null, zeroCost: false }))
+  it('gives gross margin before overhead and net margin after it', () => {
+    // A: sell 458,832, cost 308,400, overhead 30,840
+    expect(priceLine(A, s)).toMatchObject({ grossMarginBp: 3279, marginBp: 2606 })
+    const t = priceEstimate([S1], s)
+    expect(t.selected.grossMarginBp).toBe(marginBp(t.selected.sellCents, t.selected.costCents))
+    expect(t.sections[0].grossMarginBp).toBe(t.selected.grossMarginBp)
+  })
+  it('gives gross = net when overhead is 0', () => {
+    const l = priceLine(A, { ...s, overheadBp: 0 })
+    expect(l.overheadCents).toBe(0); expect(l.grossMarginBp).toBe(l.marginBp)
+    const t = priceEstimate([S1, S2], { ...s, overheadBp: 0 })
+    expect(t.selected.grossMarginBp).toBe(t.selected.marginBp)
+  })
   it('flags a labour class with no rate instead of pricing it silently', () => {
     const l = priceLine({ ...A, labourClassId: 'ghost' }, s)
     expect(l.labourCostCents).toBe(0); expect(l.missingRate).toBe(true)

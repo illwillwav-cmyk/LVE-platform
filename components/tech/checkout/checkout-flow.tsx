@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SlideBlockers } from '@/components/tech/checkout/slide-blockers'
+import { SlideDevices } from '@/components/tech/checkout/slide-devices'
 import { SlideNotes } from '@/components/tech/checkout/slide-notes'
 import { SlidePhotos } from '@/components/tech/checkout/slide-photos'
 import { SlideSummary, type StepStatus } from '@/components/tech/checkout/slide-summary'
@@ -24,14 +25,19 @@ import {
   type SendStep,
   type TaskAnswer,
 } from '@/lib/checkout'
+import { fromPhoenixInput } from '@/lib/az-clock'
 import { submitDailyReport } from '@/lib/daily-report'
 import { fieldLogQuery } from '@/lib/field-log'
 import { mySchedulesKey } from '@/lib/schedule'
 import type { JobFile } from '@/lib/job-files'
 import { createClient } from '@/lib/supabase/client'
 import type { TaskRow } from '@/lib/tasks'
+import { markStaleAfterSave } from '@/lib/offline-cache'
 import { addTaskPhotos, localToday, myJobKey, myJobsKey, setMyTaskStatus, setTaskProgress, type MyJob } from '@/lib/tech'
 import { captureLocation, checkOut, checkOutTap, leftAtProblem, myOpenEntryKey, myTimeKey, type TimeEntry } from '@/lib/time'
+
+// tasks, photos, problems, notes, time, devices today, send
+const LAST_STEP = 7
 
 const INITIAL_STEPS: Record<SendStep, StepStatus> = {
   photos: 'idle',
@@ -63,6 +69,7 @@ export function CheckoutFlow({
   open,
   onOpenChange,
   jobId,
+  propertyId,
   userId,
   tasks,
   materials,
@@ -73,6 +80,7 @@ export function CheckoutFlow({
   open: boolean
   onOpenChange: (open: boolean) => void
   jobId: string
+  propertyId: string | null
   userId: string
   tasks: TaskRow[]
   materials: MyJob['materials']
@@ -150,7 +158,7 @@ export function CheckoutFlow({
   )
 
   const leaveDate = useMemo(
-    () => (draft.leftAt ? new Date(draft.leftAt) : now),
+    () => (draft.leftAt ? fromPhoenixInput(draft.leftAt) : now),
     [draft.leftAt, now],
   )
 
@@ -161,7 +169,7 @@ export function CheckoutFlow({
 
   const timeProblem = useMemo(() => {
     if (!openEntry || !draft.leftAt) return null
-    return leftAtProblem(openEntry, new Date(draft.leftAt), now)
+    return leftAtProblem(openEntry, fromPhoenixInput(draft.leftAt), now)
   }, [draft.leftAt, now, openEntry])
 
   function setAnswer(next: TaskAnswer) {
@@ -189,14 +197,14 @@ export function CheckoutFlow({
       setNotesError(null)
     }
     if (draft.step === 5 && timeProblem) return
-    updateDraft((prev) => ({ ...prev, step: Math.min(6, prev.step + 1) }))
+    updateDraft((prev) => ({ ...prev, step: Math.min(LAST_STEP, prev.step + 1) }))
   }
 
   function handleBack() {
     setNotesError(null)
     // Answers may change after a failed send, so the next Send runs every step again.
     // Each step is safe to repeat: photos already sent are cleared, the report id is fixed, progress re-checks its count.
-    if (draft.step === 6 && !finished) {
+    if (draft.step === LAST_STEP && !finished) {
       completedRef.current = new Set()
       setStepStates(INITIAL_STEPS)
       setFailedError(null)
@@ -278,7 +286,7 @@ export function CheckoutFlow({
           }
         },
         report: async () => {
-          const hours = reportHours(openEntry.started_at, new Date(leftAt))
+          const hours = reportHours(openEntry.started_at, fromPhoenixInput(leftAt))
           const res = await submitDailyReport(db, userId, {
             id: draft.reportId,
             jobId,
@@ -298,7 +306,7 @@ export function CheckoutFlow({
         checkout: async () => {
           const geo = await captureLocation()
           if (draft.leftAt) {
-            await checkOut(db, openEntry.id, new Date(draft.leftAt), geo)
+            await checkOut(db, openEntry.id, fromPhoenixInput(draft.leftAt), geo)
           } else {
             const firstTry = !checkoutTriedRef.current
             checkoutTriedRef.current = true
@@ -314,6 +322,7 @@ export function CheckoutFlow({
 
     setSending(false)
     sendingRef.current = false
+    void markStaleAfterSave(queryClient)   // not a useMutation, so the global hook doesn't run: other screens reload when opened
     if (!result.ok) {
       setFailedError(result.error)
       return
@@ -338,7 +347,7 @@ export function CheckoutFlow({
     (draft.step === 5 && Boolean(timeProblem))
 
   const footer =
-    draft.step < 6 ? (
+    draft.step < LAST_STEP ? (
       <div className="flex items-center gap-2">
         {draft.step > 1 ? (
           <Button type="button" variant="outline" className="h-12 flex-1 text-base" disabled={draft.step === 3 && blockerFormOpen} onClick={handleBack}>
@@ -366,7 +375,7 @@ export function CheckoutFlow({
         onOpenChange(next)
       }}
       title="End my day"
-      subtitle={`Step ${draft.step} of 6`}
+      subtitle={`Step ${draft.step} of ${LAST_STEP}`}
       footer={footer}
     >
       <div className="flex flex-col gap-4">
@@ -374,12 +383,12 @@ export function CheckoutFlow({
           role="progressbar"
           aria-valuenow={draft.step}
           aria-valuemin={1}
-          aria-valuemax={6}
+          aria-valuemax={LAST_STEP}
           className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
         >
           <div
             className="h-full bg-primary transition-[width] duration-150 motion-reduce:transition-none"
-            style={{ width: `${(draft.step / 6) * 100}%` }}
+            style={{ width: `${(draft.step / LAST_STEP) * 100}%` }}
           />
         </div>
 
@@ -444,7 +453,9 @@ export function CheckoutFlow({
           />
         ) : null}
 
-        {draft.step === 6 ? (
+        {draft.step === 6 ? <SlideDevices jobId={jobId} propertyId={propertyId} userId={userId} /> : null}
+
+        {draft.step === LAST_STEP ? (
           <SlideSummary
             answers={draft.answers}
             photoCountTotal={totalPickedPhotos}

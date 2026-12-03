@@ -1,7 +1,8 @@
 'use client'
 
-import { MapPin, Navigation, Phone } from 'lucide-react'
+import { MapPin, Phone } from 'lucide-react'
 import Link from 'next/link'
+import { DirectionsButton } from '@/components/tech/before-you-go'
 import { CheckInButton } from '@/components/tech/check-in-card'
 import { TechCard } from '@/components/tech/ui/card'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ export function TodayLists({
   now,
   activeJobId,
   compact = false,
+  route = [],
 }: {
   nowCard: TodayCard | null
   later: TodayCard[]
@@ -54,6 +56,7 @@ export function TodayLists({
   now: Date
   activeJobId?: string
   compact?: boolean
+  route?: TodayCard[]
 }) {
   const hasToday = Boolean(nowCard || later.length > 0)
 
@@ -91,22 +94,7 @@ export function TodayLists({
 
             {!compact && (nowCard.address || nowCard.phone) ? (
               <div className="flex flex-wrap gap-2">
-                {nowCard.address ? (
-                  <Button
-                    variant="outline"
-                    className="h-11 flex-1 gap-1.5 text-base"
-                    render={
-                      <a
-                        href={`https://maps.google.com/?q=${encodeURIComponent(nowCard.address)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      />
-                    }
-                  >
-                    <Navigation className="size-4" aria-hidden />
-                    Directions
-                  </Button>
-                ) : null}
+                {nowCard.address ? <DirectionsButton address={nowCard.address} className="flex-1" /> : null}
                 {nowCard.phone ? (
                   <Button
                     variant="outline"
@@ -159,6 +147,8 @@ export function TodayLists({
         </section>
       ) : null}
 
+      <TodayRoute stops={route} />
+
       {tomorrow.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">Tomorrow</h2>
@@ -203,5 +193,32 @@ export function TodayLists({
         )}
       </section>
     </div>
+  )
+}
+
+// Today's stops in visit order, each with its own Directions (a plain list; no map on the phone).
+export function TodayRoute({ stops }: { stops: TodayCard[] }) {
+  if (stops.length < 2) return null
+  return (
+    <section className="flex flex-col gap-2 text-base">
+      <h2 className="text-lg font-semibold">Today&apos;s route</h2>
+      <ol aria-label="Today's route" className="flex flex-col gap-2.5">
+        {stops.map((c, i) => (
+          <li key={c.jobId}>
+            <TechCard className="flex flex-col gap-2">
+              <Link href={`/my/jobs/${c.jobId}`} className="flex min-h-11 flex-col gap-0.5 rounded-md hover:bg-muted/50">
+                <span className="font-semibold text-primary">
+                  {i + 1}. {c.allDay ? 'All day' : c.startsAt ? formatShortTime(c.startsAt) : 'Today'}
+                  <span className="ml-2 font-mono font-normal text-muted-foreground">{c.jobLabel}</span>
+                </span>
+                <span className="font-semibold break-words">{c.title}</span>
+                {c.address ? <span className="break-words text-muted-foreground">{c.address}</span> : null}
+              </Link>
+              {c.address ? <DirectionsButton address={c.address} className="w-full" /> : null}
+            </TechCard>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

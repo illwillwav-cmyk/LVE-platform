@@ -7,10 +7,11 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { fromPhoenixInput, phoenixInput } from '@/lib/az-clock'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
 import { fetchAll } from '@/lib/paging'
 import { createClient } from '@/lib/supabase/client'
-import { addEntry, clock, dayName, deleteEntry, describeChange, entryProblem, fetchEntryChanges, localDay, saveEntry, type EntryEdit, type TimeEntry } from '@/lib/time'
+import { addEntry, clock, dayName, deleteEntry, describeChange, entryProblem, fetchEntryChanges, saveEntry, type EntryEdit, type TimeEntry } from '@/lib/time'
 
 // An entry to change, or a new one (on that job when opened from a job).
 export type EntryTarget = { entry?: TimeEntry; jobId?: string }
@@ -25,11 +26,10 @@ export const jobTaskTitlesQuery = (jobId: string) => ({
 })
 
 const fieldClass = 'h-8 w-full min-w-0 rounded-md border bg-background px-2 text-sm disabled:opacity-60'
-const pad = (n: number) => String(n).padStart(2, '0')
 // what <input type="datetime-local"> reads and writes: local time to the minute
-const localInput = (d: Date) => `${localDay(d.toISOString())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const localInput = phoenixInput   // the fields are Arizona time, whatever zone this PC is in
 // The box holds minutes only: a time left as it was keeps its seconds, so an untouched time is not a change.
-const typed = (value: string, was?: string | null) => (!value ? null : was && localInput(new Date(was)) === value ? new Date(was) : new Date(value))
+const typed = (value: string, was?: string | null) => (!value ? null : was && localInput(new Date(was)) === value ? new Date(was) : fromPhoenixInput(value))
 
 export function TimeEntryDialog({ target, onClose }: { target: EntryTarget | null; onClose: () => void }) {
   return (

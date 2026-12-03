@@ -10,6 +10,7 @@ import { QuickAddTask } from '@/components/task/quick-add'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatProgressLabel } from '@/components/tech/ui/task-progress'
+import { phoenixToday } from '@/lib/az-clock'
 import { jobLabel } from '@/lib/job-common'
 import { formatHours } from '@/lib/money'
 import { formatMaterialLine, type TaskLineItem } from '@/lib/task-scope'
@@ -20,11 +21,8 @@ import {
 
 const selectClass = 'h-8 rounded-md border bg-background px-2 text-sm'
 
-// YYYY-MM-DD on the reader's own calendar.
-export function localToday() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+// YYYY-MM-DD on Arizona's calendar, whatever zone this device is in.
+export const localToday = phoenixToday
 
 export const officeJobHref = (jobId: string) => `/jobs/${jobId}?tab=tasks`
 

@@ -5,13 +5,15 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { JobberStatus } from '@/app/api/jobber/status/route'
+import { PHOENIX } from '@/lib/az-clock'
 import { runJobsImport, type ImportPage, type ImportPhase, type ImportProgress } from '@/lib/jobber/import-loop'
+import { invalidateCatalogue } from '@/lib/library'
 import { LoadError } from '@/components/load-error'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never')
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { timeZone: PHOENIX }) : 'Never')
 
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
@@ -38,7 +40,7 @@ export function JobberTab() {
     onError: (e) => toast.error(`Import failed, nothing was changed: ${e.message}`),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['jobber-status'] })
-      queryClient.invalidateQueries({ queryKey: ['items'] })
+      invalidateCatalogue(queryClient)
     },
   })
   const sync = useMutation({

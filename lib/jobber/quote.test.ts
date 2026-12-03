@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildJobberQuotePayload } from '@/lib/jobber/quote'
+import { buildJobberQuotePayload, jobberShow } from '@/lib/jobber/quote'
 import { showFor, type ProposalSnapshot } from '@/lib/proposal'
 
 const baseSnapshot: ProposalSnapshot = {
@@ -32,8 +32,8 @@ const baseSnapshot: ProposalSnapshot = {
       ],
     },
     {
-      id: '__separate_labour__',
-      name: 'Labour',
+      id: '__labour__',
+      name: 'Labor',
       priceCents: 156000,
       lines: [
         {
@@ -70,39 +70,29 @@ describe('buildJobberQuotePayload for a change order', () => {
 })
 
 describe('buildJobberQuotePayload', () => {
-  it('maps itemised lines, marks separate labour non-taxable, and appends INCLUSIONS/EXCLUSIONS', () => {
+  it('builds a quote like Jobber #907: a line per part, one Labor line, then Exclusions and Inclusions as text rows', () => {
     const payload = buildJobberQuotePayload(baseSnapshot, 'gid://jobber/Client/1', 'gid://jobber/Property/2')
-    expect(payload.clientId).toBe('gid://jobber/Client/1')
-    expect(payload.propertyId).toBe('gid://jobber/Property/2')
-    expect(payload.title).toContain('Barn 1 Camera Upgrade')
-    expect(payload.title).toContain('E-1002 v6')
-    expect(payload.lineItems).toHaveLength(4)
-
-    expect(payload.lineItems[0]).toMatchObject({
-      name: 'Hanwha ANV-L7012R Camera',
-      quantity: 2,
-      unitPrice: 195.85,
-      taxable: true,
-    })
-    expect(payload.lineItems[1]).toMatchObject({
-      name: 'Total Labour',
-      quantity: 10,
-      unitPrice: 156,
-      taxable: false,
-    })
-    expect(payload.lineItems[2]).toMatchObject({ name: 'INCLUSIONS', unitPrice: 0, taxable: false })
-    expect(payload.lineItems[3]).toMatchObject({ name: 'EXCLUSIONS', unitPrice: 0, taxable: false })
+    expect([payload.clientId, payload.propertyId, payload.title]).toEqual(['gid://jobber/Client/1', 'gid://jobber/Property/2', 'Barn 1 Camera Upgrade'])
+    expect(payload.message).toContain('LVE Estimate: E-1002 v6')
+    expect(payload.message).not.toContain('Install 2x dome cameras')
+    expect(payload.introduction).toEqual({ title: 'Barn 1 Camera Upgrade', body: 'Install 2x dome cameras and conduit.' })
+    expect(payload.lineItems).toEqual([
+      { name: 'Hanwha ANV-L7012R Camera', description: 'Hanwha (ANV-L7012R)', quantity: 2, unitPrice: 195.85, taxable: true, saveToProductsAndServices: false },
+      { name: 'Labor', description: 'Installation and labor (10 hours total)', quantity: 10, unitPrice: 156, taxable: true, saveToProductsAndServices: false },
+      { name: 'Exclusions:', description: '120V power by others.', quantity: 1, unitPrice: 0, taxable: true, textOnly: true, saveToProductsAndServices: false },
+      { name: 'Inclusions:', description: 'All mounting hardware included.', quantity: 1, unitPrice: 0, taxable: true, textOnly: true, saveToProductsAndServices: false },
+    ])
   })
-
-  it('collapses to one line per section in by_section mode', () => {
-    const bySec: ProposalSnapshot = {
-      ...baseSnapshot,
-      priceDisplay: 'by_section',
-      show: { ...showFor('by_section'), inclusions: false, exclusions: false },
+  it('marks lines not taxable when the tax line is off, and skips a labor-only line', () => {
+    const snap: ProposalSnapshot = {
+      ...baseSnapshot, show: { ...baseSnapshot.show!, tax: false },
+      sections: [{ ...baseSnapshot.sections[0], lines: [...baseSnapshot.sections[0].lines, { description: 'Programming', quantity: 1, unit: 'ea', priceCents: null }] }],
     }
-    const payload = buildJobberQuotePayload(bySec, 'cid', null)
-    expect(payload.lineItems).toHaveLength(2)
-    expect(payload.lineItems[0]).toMatchObject({ name: 'Barn 1', quantity: 1, unitPrice: 391.7, taxable: true })
-    expect(payload.lineItems[1]).toMatchObject({ name: 'Labour', quantity: 1, unitPrice: 1560, taxable: false })
+    const payload = buildJobberQuotePayload(snap, 'c', null)
+    expect(payload.lineItems.filter((l) => !l.textOnly).map((l) => [l.name, l.taxable])).toEqual([['Hanwha ANV-L7012R Camera', false]])
+  })
+  it('jobberShow forces the itemised switches but keeps the proposal tax and wording switches', () => {
+    expect(jobberShow({ tax: true, inclusions: false, separateLabour: false, alternates: 'priced' }))
+      .toMatchObject({ tax: true, inclusions: false, separateLabour: true, linePrices: true, partNumbers: true, alternates: 'hidden' })
   })
 })

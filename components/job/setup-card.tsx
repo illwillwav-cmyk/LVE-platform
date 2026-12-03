@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { fetchJobFiles, jobFilesKey } from '@/lib/job-files'
+import { LoadError } from '@/components/load-error'
 import { setupLines, setupProgress, type SetupKey } from '@/lib/job-setup'
 import type { JobData, JobEdit } from '@/lib/jobs'
 import { createClient } from '@/lib/supabase/client'
@@ -20,11 +21,15 @@ export function JobSetupCard({
   edit,
   onFocusField,
   onGoTab,
+  plan,
+  planRetry,
 }: {
   job: JobData['job']
   edit: (e: JobEdit) => void
   onFocusField: (field: 'site_address' | 'site_contact' | 'scope_of_work') => void
-  onGoTab: (tab: 'tasks' | 'files') => void
+  onGoTab: (q: Record<string, string>) => void
+  plan: { hasVisit: boolean; hasCheckin: boolean; unordered: number } | null
+  planRetry?: () => void   // the material/visit read failed
 }) {
   const tasksQuery = useQuery({
     queryKey: tasksKey(job.id),
@@ -39,7 +44,14 @@ export function JobSetupCard({
   })
 
   if (job.status !== 'active' || job.setup_hidden.includes('all')) return null
-  if (!tasksQuery.data || !filesQuery.data) return null
+  if (!plan && planRetry) {
+    return (
+      <section aria-label="Get this job ready" className="rounded-lg border bg-card p-4">
+        <LoadError what="the setup list" onRetry={planRetry} />
+      </section>
+    )
+  }
+  if (!tasksQuery.data || !filesQuery.data || !plan) return null   // loading: nothing flashes up and away
 
   const tasks = tasksQuery.data.map((t) => ({
     title: t.title,
@@ -56,6 +68,9 @@ export function JobSetupCard({
     },
     tasks,
     printCount,
+    unordered: plan.unordered,
+    hasVisit: plan.hasVisit,
+    hasCheckin: plan.hasCheckin,
   }
   const progress = setupProgress(input)
   if (progress.complete) return null
@@ -79,14 +94,18 @@ export function JobSetupCard({
         return assigned === 1 ? '1 task assigned' : `${assigned} tasks assigned`
       }
       case 'prints': return printCount === 1 ? '1 print uploaded' : `${printCount} prints uploaded`
+      case 'material': return plan!.unordered === 0 ? 'Nothing left to order' : 'Work has started'
+      case 'visit': return plan!.hasVisit ? 'A visit is on the schedule' : 'The crew has checked in'
     }
   }
 
   function handleAction(key: SetupKey) {
     const f = FIELD_BY_KEY[key]
     if (f) return onFocusField(f)
-    if (key === 'prints') return onGoTab('files')
-    onGoTab('tasks')
+    if (key === 'prints') return onGoTab({ tab: 'files' })
+    if (key === 'material') return onGoTab({ tab: 'materials' })
+    if (key === 'visit') return onGoTab({ tab: 'plan', visit: 'new' })   // opens the visit dialog
+    onGoTab({ tab: 'tasks' })
   }
 
   function hideKey(key: SetupKey) {
@@ -115,7 +134,7 @@ export function JobSetupCard({
           const ready = line.done || line.hidden
           return (
             <li key={line.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <div className="flex min-w-0 flex-1 basis-40 items-start gap-2.5">
                 {ready ? (
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
                 ) : (
@@ -130,12 +149,12 @@ export function JobSetupCard({
               </div>
               {!ready && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => handleAction(line.key)}>
+                  <Button type="button" variant="outline" size="sm" className="max-md:min-h-11" onClick={() => handleAction(line.key)}>
                     {line.action}
                   </Button>
                   <button
                     type="button"
-                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline max-md:min-h-11"
                     onClick={() => hideKey(line.key)}
                   >
                     Not needed for this job

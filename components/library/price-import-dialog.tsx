@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { itemsQuery } from '@/lib/library'
+import { invalidateCatalogue, itemsQuery } from '@/lib/library'
 import { formatUnitCost } from '@/lib/money'
 import { PartlySavedError } from '@/lib/paging'
 import { applyPriceImport, guessColumns, planPriceImport, readPriceFile, type PriceColumns } from '@/lib/price-import'
@@ -72,14 +72,14 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
       return plan.changes.length
     },
     onSuccess: (count) => {
-      queryClient.invalidateQueries({ queryKey: ['items'] })
+      invalidateCatalogue(queryClient)
       queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
       queryClient.invalidateQueries({ queryKey: ['suppliers'] })
       toast.success(`Imported ${count} ${count === 1 ? 'price change' : 'price changes'} for ${supplier.name}`)
       onClose()
     },
     onError: (e) => {
-      queryClient.invalidateQueries({ queryKey: ['items'] })
+      invalidateCatalogue(queryClient)
       queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
       queryClient.invalidateQueries({ queryKey: ['suppliers'] })
       if (e instanceof PartlySavedError) {

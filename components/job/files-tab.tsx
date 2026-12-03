@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { PHOENIX } from '@/lib/az-clock'
 import { closeoutKey } from '@/lib/closeout'
 import { profilesQuery } from '@/lib/job-common'
 import { deleteJobFile, fetchJobFiles, jobFilesKey, uploadJobFile, type JobFile } from '@/lib/job-files'
@@ -104,7 +105,7 @@ function Section({ kind, title, hint, files, uploading, readOnly, uploaderName, 
             {f.as_built && <span className="rounded-full border px-2 text-xs">As-built</span>}
             <span className="whitespace-nowrap text-muted-foreground tabular-nums">{size(f.size_bytes)}</span>
             <span className="text-muted-foreground">{uploaderName(f.uploaded_by)}</span>
-            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString()}</span>
+            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
             {!readOnly && <Button size="sm" variant="ghost" aria-label={`Delete ${f.file_name}`} onClick={() => onDelete(f)}>Delete</Button>}
           </li>
         ))}

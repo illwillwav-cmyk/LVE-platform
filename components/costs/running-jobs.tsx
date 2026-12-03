@@ -1,5 +1,5 @@
 'use client'
-// Office only: the job-costs dashboard. Four tiles, then every active job worst first.
+// Office only: the job-costs dashboard. Five tiles, then every active job worst first.
 import { JobCell } from '@/components/costs/job-cell'
 import { StateWord } from '@/components/costs/state-word'
 import { costTiles, jobCost, jobState, runningOrder, type JobCost } from '@/lib/job-costing'
@@ -19,11 +19,12 @@ export function RunningJobs({ jobs, costs, finished, now }: {
     ['Contract value', formatCents(t.activeValueCents)],
     ['Cost to date', formatCents(t.activeCostCents) + (t.costUnknown ? ` + ${t.costUnknown} unknown` : '')],
     ['Jobs over budget', String(t.overCount)],
-    ['Margin, last 90 days', formatBp(t.marginBp)],
+    ['Gross margin, last 90 days', formatBp(t.marginBp)],
+    ['Net margin, last 90 days', formatBp(t.netMarginBp)],
   ]
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-md border p-3">
             <div className="text-xs text-muted-foreground">{label}</div>

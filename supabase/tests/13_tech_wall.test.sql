@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(57);
 
 -- The tech wall (Review Focus 1): a tech who is on a job reads no priced row, from any table.
 -- Tasks that add a tech table add it to the allow-list, the column-shape list and the fixtures here.
@@ -151,6 +151,10 @@ select cmp_ok((select count(*)::int from item_vendor_prices), '>', 0, 'a vendor 
 insert into customer_item_costs (customer_id, item_id, unit_cost_cents)
   values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e1', 17000);
 select cmp_ok((select count(*)::int from customer_item_costs), '>', 0, 'a customer special cost exists');
+-- office flow part 2: a customer request and a proposal email (office-only tables, so the sweep below covers them)
+insert into customer_requests (customer_id, what_for, notes) values ('00000000-0000-0000-0000-0000000000c1', 'TW request', 'gate code 9');
+insert into proposal_emails (estimate_id, version_id, kind, to_email, sent_by) values (:'e1', :'v1', 'sent', 'tw@example.test', null);
+select cmp_ok((select count(*)::int from customer_requests) + (select count(*)::int from proposal_emails), '>', 1, 'a request and a proposal email exist');
 select cmp_ok((select count(*)::int from time_entry_changes), '>', 0);
 select cmp_ok((select count(*)::int from notifications where to_leads), '>', 0, 'a notice to the leads exists');
 select cmp_ok((select count(*)::int from guide_links), '>', 0, 'a catalogue link exists');
@@ -162,7 +166,7 @@ select cmp_ok((select count(*)::int from jobber_expenses), '>', 0, 'a Jobber exp
 select is((select count(*)::int from profiles where role = 'supervisor'), 1, 'a supervisor exists');
 -- shape: the tech tables cannot hold money
 select is_empty($$select table_name::text, column_name::text from information_schema.columns
-  where table_schema = 'public' and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts')
+  where table_schema = 'public' and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
     and data_type in ('numeric','integer','bigint','smallint','real','double precision','money','json','jsonb','ARRAY')
     and (table_name, column_name) not in (('jobs','job_number'), ('jobs','phase_no'), ('jobs','setup_hidden'), ('jobs','warranty_months'), ('tasks','sort_order'), ('tasks','progress_done'), ('tasks','progress_total'), ('job_materials','quantity'),
          ('job_materials','sort_order'), ('job_files','size_bytes'), ('daily_reports','hours'), ('material_requests','quantity'),
@@ -171,14 +175,15 @@ select is_empty($$select table_name::text, column_name::text from information_sc
          ('time_entries','checkout_lat'), ('time_entries','checkout_lng'), ('time_entries','checkout_accuracy_m'),
          ('job_purchase_order_items','quantity_ordered'), ('job_purchase_order_items','quantity_received'), ('job_purchase_order_items','quantity_stocked'), ('job_purchase_order_items','sort_order'),
          ('inventory_transactions','quantity'), ('inventory_stock','quantity'), ('inventory_stock','min_quantity'), ('jobber_notes','job_number'),
-         ('devices','vlan'), ('devices','nvr_channel'), ('device_slots','sort_order'), ('home_layouts','widgets'))$$,
-  'tech tables hold no number, JSON or array column beyond the thirty-four named (quantities, sizes, order and GPS, never money)');
+         ('devices','vlan'), ('devices','nvr_channel'), ('device_slots','sort_order'), ('home_layouts','widgets'), ('guide_step_photos','size_bytes'))$$,
+  'tech tables hold no number, JSON or array column beyond the thirty-five named (quantities, sizes, order and GPS, never money)');
 select is_empty($$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','private') and p.prosecdef
     and p.proname not in ('get_proposal_by_token','mark_proposal_viewed','is_office','is_supervisor','leads_job',
                           'job_budget','job_bom','section_holds','house_standards','save_house_standards','package_feet_of','clock_in_by_job_number',
                           'generate_job_pos_from_bom','confirm_material_fulfillment','convert_job_walk_to_estimate','list_crew_catalog_items','record_inventory_transaction',
-                          'job_site','site_other_jobs','site_summaries','visit_started_by_check_in','import_jobber_jobs','import_jobber_job_details')$$,
+                          'job_site','site_other_jobs','site_summaries','visit_started_by_check_in','import_jobber_jobs','import_jobber_job_details','sign_proposal',
+                          'create_service_call','service_call_site','vault_events','vault_revealed_by')$$,
   'no security-definer function beyond the named allow-list');
 select is_empty($$select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v','m')$$, 'still no views');
 
@@ -217,7 +222,7 @@ select is(json_array_length(site_summaries()), 0, 'a tech reads no site summary,
 -- query_to_xml runs each count as the current role, under that role's row-level security
 select is_empty($$select c.relname::text from pg_class c
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-    and c.relname not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts')
+    and c.relname not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
     and has_table_privilege(c.oid, 'select')
     and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', c.relname), false, true, '')))[1]::text::int > 0$$,
   'a tech on a job reads zero rows from every table outside the allow-list');
@@ -226,6 +231,9 @@ select results_eq('select id from profiles', $$values ('00000000-0000-0000-0000-
 -- the only two definer functions give a tech nothing without a customer's secret link
 select is(get_proposal_by_token('x'), null);
 select lives_ok($$select mark_proposal_viewed('x')$$);
+-- the take-a-call functions refuse a tech: no call, and no site's warranty dates
+select throws_ok($$select create_service_call('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000f1', 'x')$$, '42501');
+select throws_ok($$select service_call_site('00000000-0000-0000-0000-0000000000f1')$$, '42501');
 
 reset role;
 select * from finish();

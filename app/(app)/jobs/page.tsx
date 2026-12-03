@@ -76,7 +76,7 @@ export default function JobsPage({ searchParams }: { searchParams: Promise<Recor
               {shown.map((j) => (
                 <tr key={j.id} className="border-b max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:rounded-md max-sm:border max-sm:p-3">
                   <td className="py-1 font-mono"><Link className="underline max-sm:inline-block max-sm:py-2" href={`/jobs/${j.id}`}>{jobLabel(j.job_number, j.phase_no)}</Link></td>
-                  <td className="break-words max-sm:order-1 max-sm:col-span-2 max-sm:font-medium">{j.title}</td>
+                  <td className="break-words max-sm:order-1 max-sm:col-span-2 max-sm:font-medium">{j.title}{j.kind === 'service' && <Badge variant="outline" className="ml-2">Service</Badge>}</td>
                   <td className="break-words max-sm:order-2 max-sm:col-span-2"><Link className="underline" href={`/customers/${j.customer_id}`}>{j.customer_name}</Link></td>
                   <td className="max-sm:order-3 max-sm:text-muted-foreground max-sm:before:content-['PM_'] max-sm:empty:hidden">{j.pm?.full_name}</td>
                   <td className="capitalize max-sm:text-right">{j.status}</td>

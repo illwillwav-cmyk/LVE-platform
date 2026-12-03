@@ -159,7 +159,7 @@ export function ProjectView({ id, tab }: { id: string; tab?: string }) {
         <FlowBar
           flow={flow}
           onAction={(action) => {
-            if (action === 'send') router.replace(`/estimates/${id}?tab=proposal`, { scroll: false })
+            if (action === 'send' || action === 'follow_up') router.replace(`/estimates/${id}?tab=proposal`, { scroll: false })
             else if (action === 'accept') setAccepting(true)
           }}
         />

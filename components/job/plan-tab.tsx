@@ -1,13 +1,16 @@
 'use client'
 // Crew-safe: the office job page's Plan tab and the supervisor's field job page. No money anywhere.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { JobGantt } from '@/components/job/job-gantt'
 import { useJobHub } from '@/components/job/progress-strip'
 import { LoadError } from '@/components/load-error'
 import { VisitDialog, type CrewMember } from '@/components/schedule/visit-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { jobGanttKey } from '@/lib/gantt'
 import {
   dayText, deleteMilestone, jobHubKey, milestoneViews, nextVisitByTask, saveMilestone, setTaskMilestone, unscheduled, visitText,
   type HubTask, type MilestoneInput, type MilestoneView,
@@ -19,18 +22,28 @@ import { TASK_STATUSES, tasksKey } from '@/lib/tasks'
 
 const selectClass = 'h-11 rounded-md border bg-background px-2 text-base'
 
-export function PlanTab({ jobId, readOnly, jobHrefPrefix }: { jobId: string; readOnly: boolean; jobHrefPrefix: '/jobs' | '/field/jobs' }) {
+// newVisit: opened from the flow bar's Schedule first visit (?visit=new), so the visit dialog opens at once.
+export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
+  jobId: string; readOnly: boolean; jobHrefPrefix: '/jobs' | '/field/jobs'; newVisit?: boolean
+}) {
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const pathname = usePathname()
   const hub = useJobHub(jobId)
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
-  const [visitFor, setVisitFor] = useState<string[] | null>(null)
+  const [visitFor, setVisitFor] = useState<string[] | null>(newVisit && !readOnly ? [] : null)
+  const closeVisit = () => {
+    setVisitFor(null)
+    if (newVisit) router.replace(`${pathname}?tab=plan`, { scroll: false })   // a reload doesn't open it again
+  }
   const jobs = useQuery({ queryKey: scheduleActiveJobsKey, queryFn: () => fetchActiveJobsForSchedule(createClient()), enabled: visitFor !== null })
   const { data: profiles } = useQuery({ ...profilesQuery, enabled: visitFor !== null })
   const crew: CrewMember[] = (profiles ?? []).filter((p) => p.role === 'tech' || p.role === 'supervisor' || p.role === 'office')
 
   const done = () => {
     queryClient.invalidateQueries({ queryKey: jobHubKey(jobId) })
+    queryClient.invalidateQueries({ queryKey: jobGanttKey(jobId) })
     queryClient.invalidateQueries({ queryKey: tasksKey(jobId) })
   }
   const onError = (e: Error) => toast.error(`Couldn’t save — ${e.message}`)
@@ -58,13 +71,17 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix }: { jobId: string; rea
   }
 
   const taskRow = (t: HubTask) => (
-    <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1 last:border-0">
-      <span className="min-w-0 flex-1 break-words">{t.title}</span>
-      <span className="text-muted-foreground">{TASK_STATUSES.find((s) => s.id === t.status)?.label}</span>
-      {t.progress_total !== null && <span className="text-muted-foreground">{t.progress_done} of {t.progress_total}{t.progress_unit && ` ${t.progress_unit}`}</span>}
-      <span className="text-muted-foreground">{next.has(t.id) ? `Visit ${visitText(next.get(t.id)!)}` : 'No visit'}</span>
+    // Below 640 px: the name on its own full-width line, then status · visit muted, then the milestone select full width.
+    <li key={t.id} className="flex flex-col gap-1 border-b py-2 last:border-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:py-1">
+      <span className="min-w-0 break-words sm:flex-1 sm:basis-48" data-testid="plan-task-name">{t.title}</span>
+      <span className="flex flex-wrap gap-x-1.5 text-muted-foreground sm:contents">{/* 16 px: the supervisor reads this too */}
+        <span>{TASK_STATUSES.find((s) => s.id === t.status)?.label}</span>
+        {t.progress_total !== null && <><span aria-hidden className="sm:hidden">·</span><span>{t.progress_done} of {t.progress_total}{t.progress_unit && ` ${t.progress_unit}`}</span></>}
+        <span aria-hidden className="sm:hidden">·</span>
+        <span>{next.has(t.id) ? `Visit ${visitText(next.get(t.id)!)}` : 'No visit'}</span>
+      </span>
       {!readOnly && (
-        <select aria-label={`Milestone for ${t.title}`} className={selectClass} value={t.milestone_id ?? ''}
+        <select aria-label={`Milestone for ${t.title}`} className={`${selectClass} max-sm:w-full`} value={t.milestone_id ?? ''}
           onChange={(e) => move.mutate({ taskId: t.id, milestoneId: e.target.value || null })}>
           <option value="">No milestone</option>
           {milestones.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
@@ -77,7 +94,9 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix }: { jobId: string; rea
     : <ul className="flex flex-col">{tasks.map(taskRow)}</ul>
 
   return (
-    <div className="flex flex-col gap-4 text-base">
+    <div className="flex min-w-0 flex-col gap-4 text-base">
+      {/* target dates are the office's (the database refuses anyone else) */}
+      <JobGantt jobId={jobId} canEdit={!readOnly && jobHrefPrefix === '/jobs'} />
       {!readOnly && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
           e.preventDefault()
@@ -96,7 +115,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix }: { jobId: string; rea
 
       {milestones.length === 0 && <p className="text-muted-foreground">No milestones yet.</p>}
       {milestones.map((m, i) => (
-        <section key={m.id} aria-label={`Milestone ${m.title}`} className="flex flex-col gap-2 rounded-md border p-3">
+        <section key={m.id} id={`milestone-${m.id}`} tabIndex={-1} aria-label={`Milestone ${m.title}`} className="flex scroll-mt-4 flex-col gap-2 rounded-md border p-3">
           <div className="flex flex-wrap items-center gap-2">
             {readOnly ? <h3 className="font-semibold break-words">{m.title}</h3> : (
               <Input aria-label="Milestone name" defaultValue={m.title} key={m.title} className="h-11 w-48 font-semibold md:text-base"
@@ -142,7 +161,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix }: { jobId: string; rea
       </section>
 
       {visitFor && jobs.data && (
-        <VisitDialog open onClose={() => setVisitFor(null)} visit={null} defaultDate={today} defaultJobId={jobId}
+        <VisitDialog open onClose={closeVisit} visit={null} defaultDate={today} defaultJobId={jobId}
           jobs={jobs.data} crew={crew} jobHrefPrefix={jobHrefPrefix} initialTaskIds={visitFor} />
       )}
     </div>

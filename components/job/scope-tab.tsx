@@ -13,6 +13,7 @@ function Cells({ m }: { m: Money }) {
       <td className="text-right">{formatCents(m.materialCostCents)}</td>
       <td className="text-right">{formatCents(m.labourCostCents)}</td>
       <td className="text-right">{formatCents(m.sellCents)}</td>
+      <td className="text-right">{formatBp(m.grossMarginBp)}</td>
       <td className="text-right">{formatBp(m.marginBp)}</td>
     </>
   )
@@ -38,15 +39,15 @@ export function ScopeTab({ jobId, baseline, hasEstimate }: { jobId: string; base
             <thead>
               <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
                 <th className="py-1">Section</th><th className="text-right">Hours</th><th className="text-right">Material cost</th>
-                <th className="text-right">Labor cost</th><th className="text-right">Sell</th><th className="text-right">Margin</th>
+                <th className="text-right">Labor cost</th><th className="text-right">Sell</th><th className="text-right">Gross margin</th><th className="text-right">Net margin</th>
               </tr>
             </thead>
             {baselineByChangeOrder(baseline).map((g) => (
               <tbody key={g.changeOrderId ?? 'original'}>
-                <tr><th colSpan={6} className="pt-3 pb-1 text-left font-medium">{heading(g.changeOrderId)}</th></tr>
+                <tr><th colSpan={7} className="pt-3 pb-1 text-left font-medium">{heading(g.changeOrderId)}</th></tr>
                 {g.rows.map((b) => (
                   <tr key={b.id} className="border-b">
-                    <td className="py-1 break-words">
+                    <td className="py-1 break-words max-sm:min-w-40">
                       {b.section_name}
                       {b.is_alternate && <span className="ml-2 rounded-md border px-1.5 text-xs text-muted-foreground">Alternate</span>}
                     </td>

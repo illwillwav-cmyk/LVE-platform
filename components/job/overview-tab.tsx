@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { jobLabel } from '@/lib/job-common'
 import { siteAddress } from '@/lib/customers'
 import { JOB_STATUSES, type JobData, type JobEdit, type JobStatus } from '@/lib/jobs'
+import { BILLING_CHOICES, BILLING_LABELS } from '@/lib/service-calls'
 import { createClient } from '@/lib/supabase/client'
 
 type TextField = 'title' | 'customer_name' | 'site_address' | 'site_contact' | 'details' | 'scope_of_work'
@@ -20,11 +21,13 @@ type TextField = 'title' | 'customer_name' | 'site_address' | 'site_contact' | '
 const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm'
 
 // `office` is loaded by the page: a query first created while this renders would update the page mid-render.
-export function OverviewTab({ data, office, edit, onGoTab }: {
+export function OverviewTab({ data, office, edit, onGoTab, plan, planRetry }: {
   data: JobData
   office: { id: string; full_name: string }[] | undefined // the office users a PM is picked from
   edit: (e: JobEdit) => void
-  onGoTab: (tab: 'tasks' | 'files') => void
+  onGoTab: (q: Record<string, string>) => void
+  plan: { hasVisit: boolean; hasCheckin: boolean; unordered: number } | null   // the flow bar's read; null while unknown
+  planRetry?: () => void   // set when that read failed
 }) {
   const { job } = data
   const locked = job.status === 'cancelled' // nothing on a cancelled job can be changed
@@ -69,7 +72,7 @@ export function OverviewTab({ data, office, edit, onGoTab }: {
 
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <JobSetupCard job={job} edit={edit} onFocusField={focusField} onGoTab={onGoTab} />
+      <JobSetupCard job={job} edit={edit} onFocusField={focusField} onGoTab={onGoTab} plan={plan} planRetry={planRetry} />
       <ContractLine jobId={job.id} baseline={data.baseline} hasEstimate={!!job.estimate_id} />
       {field('title', 'Title', 'Visible to the crew', undefined, true)}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -88,12 +91,12 @@ export function OverviewTab({ data, office, edit, onGoTab }: {
                 else edit({ type: 'job.update', patch: { status } })
               }}
             >
-              {/* Complete comes only through the Closeout tab; a complete job can be reopened here. */}
-              {JOB_STATUSES.filter((s) => job.status === 'complete' ? s.id !== 'cancelled' : s.id !== 'complete')
+              {/* An install job completes only through the Closeout tab; a service call completes here. A complete job can be reopened here. */}
+              {JOB_STATUSES.filter((s) => job.status === 'complete' ? s.id !== 'cancelled' : s.id !== 'complete' || job.kind === 'service')
                 .map((s) => <option key={s.id} value={s.id}>{s.id === 'active' && job.status === 'complete' ? 'Active (reopen)' : s.label}</option>)}
             </select>
           )}
-          {job.status === 'active' && (
+          {job.status === 'active' && job.kind === 'install' && (
             <Link href={`/jobs/${job.id}?tab=closeout`} className="text-sm underline">Complete the job from the Closeout tab</Link>
           )}
         </div>
@@ -112,6 +115,17 @@ export function OverviewTab({ data, office, edit, onGoTab }: {
           </select>
         </div>
       </div>
+      {job.kind === 'service' && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${uid}billing`} className="text-sm font-medium">Billing</label>
+          <select id={`${uid}billing`} className={selectClass} value={job.service_billing ?? 'to_invoice'} disabled={locked}
+            onChange={(e) => edit({ type: 'job.update', patch: { service_billing: e.target.value } })}>
+            {BILLING_CHOICES.map((b) => <option key={b} value={b}>{BILLING_LABELS[b]}</option>)}
+            {job.service_billing === 'covered' && <option value="covered">{BILLING_LABELS.covered}</option>}
+          </select>
+          <p className="text-xs text-muted-foreground">Warranty and No charge never show in To invoice. The crew never sees this.</p>
+        </div>
+      )}
       {field('customer_name', 'Customer name')}
       <SitePicker customerId={job.customer_id} value={job.property_id} disabled={locked} id={`${uid}site`}
         onChange={(site) => edit({ type: 'job.update', patch: site ? { property_id: site.id, site_address: siteAddress(site) } : { property_id: null } })} />
