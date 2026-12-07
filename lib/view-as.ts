@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { accessRemoved, getSessionRole } from '@/lib/auth'
 import type { Database } from '@/lib/database.types'
+import type { Permission } from '@/lib/permissions'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { readOnlyMessage } from '@/lib/supabase/read-only'
 
@@ -49,4 +50,15 @@ export const currentViewAs = cache(async () => {
 export async function viewingAsRefusal(): Promise<{ ok: false; message: string } | null> {
   const viewAs = await currentViewAs()
   return viewAs ? { ok: false, message: readOnlyMessage(viewAs.name) } : null
+}
+
+/** The permission set the screens follow: the viewed person's while viewing as (the viewer's own login still does every
+ *  read, so data never exceeds the viewer's), else your own. `hidden`: what the viewed person has and the viewer lacks. */
+export async function screenPerms(session: { supabase: SupabaseClient<Database>; perms: ReadonlySet<Permission> }, viewAs: ViewAs | null):
+  Promise<{ perms: Permission[]; hidden: Permission[] }> {
+  if (!viewAs) return { perms: [...session.perms], hidden: [] }
+  const { data, error } = await session.supabase.rpc('effective_permissions', { p_user: viewAs.id })
+  if (error) throw new Error(`Permission lookup failed: ${error.message}`)
+  const perms = data ?? []
+  return { perms, hidden: perms.filter((p) => !session.perms.has(p)) }
 }

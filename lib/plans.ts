@@ -5,6 +5,7 @@ import type { Database } from './database.types'
 import { signedWhen } from './closeout'
 import { uploadPhotos } from './field-log'
 import { JOB_FILES_BUCKET, MAX_FILE_BYTES, safeName } from './job-files'
+import { uploadFile } from './upload'
 import { fetchAll } from './paging'
 import type { DeviceStyle, DeviceType } from './device-types'
 import { deviceWord, fetchJobDevices, type PlanDevice } from './plan-devices'
@@ -179,10 +180,10 @@ export async function dropProblemPin(db: Db, userId: string, at: PinAt, p: { rea
 // <job>/plans/<uid>/<pin>/<file>: create_pinned_photo takes the pin's id from the folder.
 export const planPhotoPath = (jobId: string, userId: string, pinId: string, fileName: string) => `${jobId}/plans/${userId}/${pinId}/${safeName(fileName)}`
 export async function dropPhotoPin(db: Db, userId: string, at: PinAt, file: File): Promise<string> {
-  if (file.size > MAX_FILE_BYTES) throw new Error('This photo is over 50 MB.')
+  if (file.size > MAX_FILE_BYTES) throw new Error('This photo is over 5 GB.')
   const path = planPhotoPath(at.jobId, userId, crypto.randomUUID(), file.name)
   const bucket = db.storage.from(JOB_FILES_BUCKET)
-  const up = await bucket.upload(path, file, { contentType: file.type || undefined })
+  const up = await uploadFile(db, JOB_FILES_BUCKET, path, file, { contentType: file.type || undefined })
   if (up.error) throw new Error(up.error.message)
   try {
     return await call(db.rpc('create_pinned_photo', { ...where(at), p_storage_path: path, p_mime: file.type, p_size: file.size }))

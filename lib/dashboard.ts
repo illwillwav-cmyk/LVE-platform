@@ -16,6 +16,7 @@ import { priceEstimate, sumMoney, type Money } from '@/lib/pricing'
 import { isStale } from '@/lib/time'
 
 const HOUR = 3_600_000
+// Weekly only (Arizona follows the federal 40-hour week). The office sets it in Settings → Field rules; this is the default.
 export const OVERTIME_HOURS = 40
 
 // Arizona is UTC−7 all year, so a day's midnight is one fixed instant.
@@ -125,7 +126,7 @@ export function teamWeek(visits: DashVisit[], profiles: DashProfile[], weekStart
 export interface TechHours { userId: string; name: string; thisWeek: number; lastWeek: number; overtime: boolean }
 
 // Each person with time in either week; an entry crossing midnight Sunday is split between the weeks.
-export function hoursByTech(entries: DashEntry[], profiles: DashProfile[], weekStart: string, now: Date): TechHours[] {
+export function hoursByTech(entries: DashEntry[], profiles: DashProfile[], weekStart: string, now: Date, overtimeAfter = OVERTIME_HOURS): TechHours[] {
   const names = new Map(profiles.map((p) => [p.id, p.full_name]))
   const lastStart = azMidnight(addCalendarDays(weekStart, -7)), thisStart = azMidnight(weekStart), end = azMidnight(addCalendarDays(weekStart, 7))
   const by = new Map<string, TechHours>()
@@ -138,7 +139,7 @@ export function hoursByTech(entries: DashEntry[], profiles: DashProfile[], weekS
     by.set(e.user_id, row)
   }
   return [...by.values()]
-    .map((r) => ({ ...r, overtime: r.thisWeek > OVERTIME_HOURS }))
+    .map((r) => ({ ...r, overtime: r.thisWeek > overtimeAfter }))
     .sort((a, b) => b.thisWeek - a.thisWeek || b.lastWeek - a.lastWeek || a.name.localeCompare(b.name))
 }
 
@@ -241,7 +242,7 @@ export const dashboardKey = ['home', 'dashboard'] as const
 export const teamWeekKey = (weekStart: string) => ['home', 'team-week', weekStart] as const
 
 export interface DashboardData {
-  labor: LaborSummary; hours: TechHours[]; money: MoneySummary; margins: Margins
+  labor: LaborSummary; hours: TechHours[]; overtimeAfter: number; money: MoneySummary; margins: Margins
   weekly: { week: string; hours: number }[]; risk: JobRisk[]; backlog: BacklogRow[]
 }
 
@@ -294,7 +295,7 @@ export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): P
   // the trend's first Monday (last week's for Hours by tech is inside it); an entry lasts at most 16 h, so one starting
   // 16 h before that Monday is the earliest that reaches it
   const since = new Date(azMidnight(addCalendarDays(weekStart, -7 * (TREND_WEEKS - 1))).getTime() - 16 * HOUR).toISOString()
-  const [jobs, entries, profiles, estimates, tasks, billed, settings] = await Promise.all([
+  const [jobs, entries, profiles, estimates, tasks, billed, settings, rules] = await Promise.all([
     fetchAll<DashJob>((from, to) => db.from('jobs').select('id, job_number, phase_no, title, status').order('id').range(from, to)),
     fetchAll<DashEntry>((from, to) => db.from('time_entries').select('job_id, user_id, started_at, ended_at, task:tasks(section_id)')
       .gte('started_at', since).order('started_at').order('id').range(from, to)),
@@ -305,8 +306,11 @@ export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): P
     fetchWipTasks(db),
     fetchJobBilled(db),
     db.from('company_settings').select('margin_floor_bp').single(),
+    db.from('field_rules').select('overtime_after_hours').maybeSingle(),
   ])
   if (settings.error) throw settings.error
+  if (rules.error) throw rules.error
+  const overtimeAfter = Number(rules.data?.overtime_after_hours ?? OVERTIME_HOURS)   // Settings → Field rules
   const activeIds = jobs.filter((j) => j.status === 'active').map((j) => j.id)
   const [finished, priced] = await Promise.all([
     fetchLastCheckouts(db, jobs.filter((j) => j.status === 'complete').map((j) => j.id)),
@@ -321,7 +325,8 @@ export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): P
   const costs = await fetchJobCosts(db, [...activeIds, ...recentIds], baselines)
   return {
     labor: laborBidVsActual(jobs, costs, baselines, entries, weekStart, now),
-    hours: hoursByTech(entries, profiles, weekStart, now),
+    hours: hoursByTech(entries, profiles, weekStart, now, overtimeAfter),
+    overtimeAfter,
     money: moneySummary(estimates as HomeEstimateRow[], jobs, costs, tasks, billed, now),
     margins: margins(estimates as HomeEstimateRow[], priced, jobs, costs, finished, now, settings.data.margin_floor_bp),
     weekly: weeklyHours(entries, weekStart, now),

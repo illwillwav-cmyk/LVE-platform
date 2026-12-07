@@ -1,10 +1,10 @@
-import { InventoryBoard } from '@/components/inventory/inventory-board'
+import { OfficeInventory } from '@/components/inventory/office-inventory'
 import { StudioPage } from '@/components/ui/studio-page'
 
 export default function OfficeInventoryPage() {
   return (
     <StudioPage>
-      <InventoryBoard canManage />
+      <OfficeInventory />
     </StudioPage>
   )
 }

@@ -4,7 +4,7 @@ import { Nav } from '@/components/nav'
 import { Providers } from '@/components/providers'
 import { TechChrome } from '@/components/tech/ui/app-shell'
 import { getSessionRole } from '@/lib/auth'
-import { currentViewAs } from '@/lib/view-as'
+import { currentViewAs, screenPerms } from '@/lib/view-as'
 
 // The Field guide: every signed-in role reads it, under that role's own header, phone first.
 export default async function GuideLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +14,7 @@ export default async function GuideLayout({ children }: { children: React.ReactN
   // An office user viewing as someone reaches the guide from the field or tech screens: the banner and read only follow.
   const viewAs = await currentViewAs()
   return (
-    <Providers userId={session.userId} viewAs={viewAs} phoneBar={session.role !== 'office'}>
+    <Providers userId={session.userId} viewAs={viewAs} phoneBar={session.role !== 'office'} {...await screenPerms(session, viewAs)}>
       {session.role === 'office' ? (
         <div className="flex min-h-screen flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[48px_1fr]">
           <Nav />

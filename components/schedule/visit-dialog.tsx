@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { fieldRulesQuery, workday } from '@/lib/field-rules'
 import { jobLabel } from '@/lib/job-common'
 import {
   combineLocalDateTime, createScheduleVisit, deleteScheduleVisit, localTimeInput,
@@ -51,8 +52,9 @@ export function VisitDialog({
   const queryClient = useQueryClient()
   const [jobId, setJobId] = useState(visit?.job_id ?? defaultJobId ?? jobs[0]?.id ?? '')
   const [date, setDate] = useState(visit ? toLocalDateKey(new Date(visit.starts_at)) : defaultDate)
-  const [startTime, setStartTime] = useState(visit ? localTimeInput(visit.starts_at) : '08:00')
-  const [endTime, setEndTime] = useState(visit ? localTimeInput(visit.ends_at) : '16:00')
+  const day = workday(useQuery(fieldRulesQuery).data)   // Settings → Field rules; 8 to 4 until it loads
+  const [startTime, setStartTime] = useState(visit ? localTimeInput(visit.starts_at) : day.starts)
+  const [endTime, setEndTime] = useState(visit ? localTimeInput(visit.ends_at) : day.ends)
   const [title, setTitle] = useState(visit?.title ?? '')
   const [notes, setNotes] = useState(visit?.notes ?? '')
   const [allDay, setAllDay] = useState(visit?.all_day ?? false)

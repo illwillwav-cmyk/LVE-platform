@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { Nav } from '@/components/nav'
+import { PermsProvider } from '@/components/perms'
 
 const nav = vi.hoisted(() => ({ path: '/' }))
 vi.mock('next/navigation', () => ({
@@ -12,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 const render = (path: string) => {
   nav.path = path
-  return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><Nav /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><PermsProvider perms={['settings.edit', 'money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po', 'purchasing.receive'] as const}><Nav /></PermsProvider></QueryClientProvider>)
 }
 
 describe('Nav sidebar', () => {

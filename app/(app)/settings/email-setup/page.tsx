@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { emailConfigured } from '@/lib/email-server'
 import { requireOffice } from '@/lib/auth'
-import { CARD_BODY, CARD_ROW, CARD_ROWS, PageHead, StudioCard, StudioPage } from '@/components/ui/studio-page'
+import { CARD_BODY, CARD_ROW, CARD_ROWS, PageHead, StudioCard } from '@/components/ui/studio-page'
 
 const ROW = `${CARD_ROW} items-start`
 const NUM = 'grid size-6 shrink-0 place-items-center rounded-md bg-navy-50 font-mono text-xs font-semibold text-navy max-sm:text-base'
@@ -10,7 +10,7 @@ const NUM = 'grid size-6 shrink-0 place-items-center rounded-md bg-navy-50 font-
 export default async function EmailSetupPage() {
   await requireOffice()
   return (
-    <StudioPage className="text-base sm:text-sm">
+    <div className="flex flex-col gap-4 text-base sm:text-sm">
       <PageHead eyebrow="Settings" title="Sending proposals from LVE"
         meta={<p role="status" className="max-sm:text-base">{emailConfigured() ? 'Email is set up.' : 'Email isn’t set up yet. Until it is, use Copy link on the proposal.'}</p>} />
       <StudioCard title="Steps" count={4} className="max-w-3xl">
@@ -39,6 +39,6 @@ export default async function EmailSetupPage() {
           <Link className="ml-auto underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" href="/settings?tab=company">Back to Settings</Link>
         </div>
       </StudioCard>
-    </StudioPage>
+    </div>
   )
 }

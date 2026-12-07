@@ -7,10 +7,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Command as CommandPrimitive } from 'cmdk'
 import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Kbd } from '@/components/kbd'
 import { CommandDialog, Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
+import { usePerms } from '@/components/perms'
 import { filterCommands, isTypingTarget, paletteCommands, type PaletteCommand } from '@/lib/shell'
 import { createClient } from '@/lib/supabase/client'
 
@@ -18,7 +19,6 @@ const GROUPS = [
   ['estimate', 'Estimates'], ['job', 'Jobs'], ['request', 'Requests'], ['customer', 'Customers'], ['site', 'Sites'],
 ] as const
 
-const COMMANDS = paletteCommands()
 
 type Hit = { kind: string; id: string; label: string; detail: string }
 
@@ -41,7 +41,9 @@ const groupHeading = '**:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]
 export function PaletteList({ text, rows, status, onPage, onHit }: {
   text: string; rows: Hit[]; status: string | null; onPage: (cmd: PaletteCommand) => void; onHit: (kind: string, id: string) => void
 }) {
-  const pages = filterCommands(COMMANDS, text)
+  const perms = usePerms()
+  const commands = useMemo(() => paletteCommands(perms), [perms])
+  const pages = filterCommands(commands, text)
   return (
     <>
       {status ? <p className="px-3 py-2 text-sm text-ink-muted">{status}</p> : <CommandEmpty>Nothing found.</CommandEmpty>}

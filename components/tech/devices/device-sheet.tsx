@@ -80,7 +80,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
     mutationFn: async (recordNext: boolean) => {
       if (!f.location.trim()) setMissingLocation(true)
       const fields = formToInput(f)
-      if (photos.some(tooBig)) throw new Error('A photo is over 50 MB. Remove it first.')
+      if (photos.some(tooBig)) throw new Error('A photo is over 5 GB. Remove it first.')
       const input: DeviceInput = {
         ...fields, id, property_id: device?.property_id ?? job.property_id, job_id: device ? device.job_id : job.id,
         job_material_id: device ? device.job_material_id : slot?.materialId ?? null,

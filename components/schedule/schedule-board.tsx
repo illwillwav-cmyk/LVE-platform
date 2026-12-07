@@ -14,6 +14,7 @@ import { Segmented } from '@/components/plans/pin-list'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MonoId, STATUS_EDGE } from '@/components/ui/status-chip'
 import { CARD_COUNT, CARD_HEAD, PageHead } from '@/components/ui/studio-page'
+import { fieldRulesQuery, workday } from '@/lib/field-rules'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
 import { aheadDays, type AheadRange } from '@/lib/look-ahead'
 import {
@@ -252,14 +253,15 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
     onError: () => toast.error('Couldn’t move visit'),
   })
 
+  const day = workday(useQuery(fieldRulesQuery).data)   // new visits: Settings → Field rules' work day
   const quickDropJob = useMutation({
     mutationFn: ({ job, dayKey, userId }: { job: ScheduleJobInfo; dayKey: string; userId: string | null }) =>
       createScheduleVisit(createClient(), {
         jobId: job.id,
         title: '',
         notes: '',
-        startAt: combineLocalDateTime(dayKey, '08:00'),
-        endAt: combineLocalDateTime(dayKey, '16:00'),
+        startAt: combineLocalDateTime(dayKey, day.starts),
+        endAt: combineLocalDateTime(dayKey, day.ends),
         allDay: false,
         assigneeIds: userId ? [userId] : [],
       }),

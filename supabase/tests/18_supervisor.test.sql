@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(70);
+select plan(71);
 
 -- The field supervisor (Review Focus 1 and 2): reads every active job, its tasks and the pricing; changes and adds
 -- tasks and assignments; deletes no task and gets no office admin. Reads no bid labour, rate or sell total (Q17).
@@ -168,7 +168,7 @@ select throws_ok($$insert into items (name) values ('x')$$, '42501', null, 'cann
 select is_empty($$update labour_classes set cost_rate_cents = 1 returning id$$, 'cannot change a labour rate');
 select throws_ok($$insert into labour_classes (name, cost_rate_cents) values ('x', 1)$$, '42501', null, 'cannot add a labour class');
 select is_empty($$update company_settings set company_name = 'x' returning id$$, 'cannot change company settings');
-select is_empty($$update profiles set role = 'office' returning id$$, 'cannot change anyone''s role');
+select throws_ok($$update profiles set role = 'office'$$, '42501', null, 'cannot change anyone''s role');
 select throws_ok($$insert into profiles (id, full_name, role) values (gen_random_uuid(), 'x', 'tech')$$, '42501', null, 'cannot add a person');
 select is_empty(format($$update jobs set title = 'x' where id = %L returning id$$, :'j'), 'cannot edit the job');
 select throws_ok(format($$insert into job_files (job_id, kind, file_name, storage_path) values (%L, 'print', 'p.pdf', %L)$$, :'j', :'j' || '/x/p.pdf'), '42501', null, 'cannot upload a print');
@@ -191,7 +191,7 @@ select is(private.can_see_prices(), false, 'a tech cannot see prices');
 select is((select count(*)::int from job_budget()), 0, 'a tech gets no budget');
 select is(job_bom(:'e1'), null, 'nor a BOM');
 select is((select count(*)::int from tasks), 0, 'a tech taken off their task sees no task');   -- S removed T from a above
-update profiles set role = 'supervisor' where id = '00000000-0000-0000-0000-00000000000b';   -- zero rows under profiles_update
+select throws_ok($$update profiles set role = 'supervisor' where id = '00000000-0000-0000-0000-00000000000b'$$, '42501');   -- no column privilege
 reset role;
 select is((select role::text from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tech', 'a tech cannot make themselves a supervisor');
 

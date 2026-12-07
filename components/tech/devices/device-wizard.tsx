@@ -72,7 +72,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
   const save = useMutation({
     mutationFn: async () => {
       if (!f) throw new Error('Pick what you installed first.')
-      if (photos.some(tooBig)) throw new Error('A photo is over 50 MB. Remove it first.')
+      if (photos.some(tooBig)) throw new Error('A photo is over 5 GB. Remove it first.')
       const notes = [f.config_notes, lockLine(lock)].filter(Boolean).join('\n')
       const input: DeviceInput = {
         ...formToInput({ ...f, config_notes: notes }), id, property_id: propertyId, job_id: jobId,

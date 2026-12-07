@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Database } from '@/lib/database.types'
 import { readOnlyClient } from '@/lib/supabase/read-only'
 import { fetchMyJob, fetchMyJobs } from '@/lib/tech'
-import { readViewAs } from '@/lib/view-as'
+import { readViewAs, screenPerms } from '@/lib/view-as'
 
 const TECH = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
@@ -71,6 +71,24 @@ describe('readViewAs', () => {
   })
 })
 
+describe('screenPerms', () => {
+  const session = (asked: string[]) => ({
+    perms: new Set(['money.costs', 'money.labor'] as const),
+    supabase: { rpc: async (fn: string, args: { p_user: string }) => { asked.push(`${fn}:${args.p_user}`); return { data: ['money.costs', 'purchasing.requests'], error: null } } },
+  }) as unknown as Parameters<typeof screenPerms>[0]
+  it('is your own set when not viewing as anyone', async () => {
+    const asked: string[] = []
+    expect(await screenPerms(session(asked), null)).toEqual({ perms: ['money.costs', 'money.labor'], hidden: [] })
+    expect(asked).toEqual([])
+  })
+  it('is the viewed person\'s set while viewing as, with what the viewer lacks', async () => {
+    const asked: string[] = []
+    expect(await screenPerms(session(asked), { id: 's1', name: 'Sam', role: 'supervisor' }))
+      .toEqual({ perms: ['money.costs', 'purchasing.requests'], hidden: ['purchasing.requests'] })
+    expect(asked).toEqual(['effective_permissions:s1'])
+  })
+})
+
 describe('readOnlyClient', () => {
   const MSG = 'Read only while viewing as Terry Tech.'
   const calls: string[] = []
@@ -96,6 +114,12 @@ describe('readOnlyClient', () => {
       expect(() => db.rpc(fn, {})).toThrow(MSG)
     expect(() => db.storage.from('job-files').upload('a', new Blob())).toThrow(MSG)
     expect(() => db.storage.from('job-files').remove(['a'])).toThrow(MSG)
+    // permission editors are writes; reading a set is what View as needs
+    for (const fn of ['save_role', 'delete_role', 'set_role_permissions', 'set_person_permissions', 'set_person_role', 'add_person_profile', 'record_access_change'])
+      expect(() => db.rpc(fn, {})).toThrow(MSG)
+    expect(db.rpc('effective_permissions', {})).toBe('rpc')
+    expect(db.rpc('my_permissions', {})).toBe('rpc')
+    calls.length = 1
     expect(db.rpc('site_other_jobs', {})).toBe('rpc')
     expect(db.storage.from('job-files').createSignedUrl('a', 60)).toBe('url')
     expect(db.auth.getClaims()).toBe('claims')

@@ -93,7 +93,8 @@ export async function fetchFieldJob(db: SupabaseClient<Database>, id: string): P
 }
 
 export type JobEdit = { type: 'job.update'; patch: Partial<Pick<JobRow,
-  'title' | 'status' | 'customer_name' | 'site_address' | 'site_contact' | 'details' | 'scope_of_work' | 'pm_id' | 'property_id' | 'setup_hidden' | 'service_billing'>> }
+  'title' | 'status' | 'customer_name' | 'site_address' | 'site_contact' | 'details' | 'scope_of_work' | 'pm_id' | 'property_id' | 'setup_hidden' | 'service_billing'
+  | 'gc_daily_logs'>> }
 
 export function applyJobEdit(d: JobData, e: JobEdit): JobData {
   return { ...d, job: { ...d.job, ...e.patch } }

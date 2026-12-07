@@ -68,6 +68,14 @@ export function JobDetails({ data, office, uid, edit, onCancel }: {
             </div>
           </div>
         )}
+        <div className={ROW}>
+          <span className={LABEL}>Daily logs</span>
+          <label className={`flex min-w-0 items-center gap-2 text-sm max-sm:text-base ${TOUCH}`}>
+            <input type="checkbox" className="size-5" checked={job.gc_daily_logs} disabled={locked}
+              onChange={(e) => edit({ type: 'job.update', patch: { gc_daily_logs: e.target.checked } })} />
+            GC requires daily logs
+          </label>
+        </div>
         <JobField {...f} name="customer_name" label="Customer name" />
         <SitePicker customerId={job.customer_id} value={job.property_id} disabled={locked} id={`${uid}site`}
           onChange={(site) => edit({ type: 'job.update', patch: site ? { property_id: site.id, site_address: siteAddress(site) } : { property_id: null } })} />

@@ -4,6 +4,7 @@ import type { Database } from './database.types'
 import { fetchJobFiles, JOB_FILES_BUCKET, MAX_FILE_BYTES, photoPath, type JobFile } from './job-files'
 import { fetchAll } from './paging'
 import { createClient } from './supabase/client'
+import { uploadFile } from './upload'
 
 export type NoteRow = Database['public']['Tables']['job_notes']['Row']
 export type ReportRow = Database['public']['Tables']['daily_reports']['Row']
@@ -71,9 +72,9 @@ export async function uploadPhotos(db: SupabaseClient<Database>, userId: string,
   const failed: File[] = []
   for (const file of photos) {
     try {
-      if (file.size > MAX_FILE_BYTES) throw new Error('over 50 MB')
+      if (file.size > MAX_FILE_BYTES) throw new Error('over 5 GB')
       const storage_path = photoPath(jobId, userId, parentId, crypto.randomUUID(), file.name)
-      const uploaded = await db.storage.from(JOB_FILES_BUCKET).upload(storage_path, file, { contentType: file.type || undefined })
+      const uploaded = await uploadFile(db, JOB_FILES_BUCKET, storage_path, file, { contentType: file.type || undefined })
       if (uploaded.error) throw uploaded.error
       const { error } = await db.from('job_files')
         .insert({ job_id: jobId, kind: 'photo', ...parent, file_name: file.name, storage_path, mime_type: file.type || null, size_bytes: file.size })

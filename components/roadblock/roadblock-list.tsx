@@ -1,7 +1,8 @@
 'use client'
 
 // The leads' roadblocks (office and supervisors): problems on site and material requests in one list. No price: neither
-// row has one. Supervisors resolve problems; only the office sets a request's status.
+// row has one. Supervisors resolve problems; a request's status is set by whoever can Answer material requests (the office
+// by default; a supervisor only when given it).
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { Check, Package, TriangleAlert } from 'lucide-react'
@@ -12,6 +13,7 @@ import { SourceActions } from '@/components/guide/field-queue'
 import { Thumb } from '@/components/job/field-log'
 import { RequestStatusControl, REQUESTS_HINT, useRequests, type OnStatus } from '@/components/job/material-requests'
 import { LoadError } from '@/components/load-error'
+import { usePerm } from '@/components/perms'
 import { ResolveDialog } from '@/components/roadblock/resolve-dialog'
 import { Button } from '@/components/ui/button'
 import { MonoId, ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
@@ -87,12 +89,13 @@ export function RoadblockList({ rows, canResolve, canSetRequestStatus, showJob, 
 
 // The list with its filters (in the URL, as parseRoadblockFilter reads them). With `jobId` it is that job's list.
 // It reads the URL, so a page that can be prerendered must wrap it in <Suspense>.
-export function Roadblocks({ jobId, office, jobHref, phone }: { jobId?: string; office: boolean; jobHref: (jobId: string) => string; phone?: boolean }) {
+export function Roadblocks({ jobId, jobHref, phone }: { jobId?: string; office: boolean; jobHref: (jobId: string) => string; phone?: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const load = useQuery({ queryKey: allRoadblocksKey, queryFn: () => fetchAllRoadblocks(createClient()), refetchInterval: 15_000 })
   const requests = useRequests(requestsKey, () => fetchAllRequests(createClient()))
+  const answers = usePerm('purchasing.requests')
   const filter = { ...parseRoadblockFilter(new URLSearchParams(searchParams.toString())), ...(jobId && { jobId }) }
   // Rewrites only the filter's parts of the query string; the rest (the job page's ?tab=) stays.
   const go = (f: RoadblockFilter) => {
@@ -130,11 +133,11 @@ export function Roadblocks({ jobId, office, jobHref, phone }: { jobId?: string; 
           </label>
         )}
       </div>
-      <p className={`text-ink-muted ${phone ? '' : 'text-xs max-sm:text-base'}`}>{office ? REQUESTS_HINT : 'A resolution note is visible to the crew.'}</p>
+      <p className={`text-ink-muted ${phone ? '' : 'text-xs max-sm:text-base'}`}>{answers ? REQUESTS_HINT : 'A resolution note is visible to the crew.'}</p>
       <StudioCard title="Problems and material" count={shown?.filter((r) => r.open).length}>
         {!shown ? <div className={CARD_BODY}>{failed ? <LoadError phone={phone} what="the roadblocks" onRetry={() => failed.refetch()} /> : <p className="text-ink-muted">Loading…</p>}</div>
           : shown.length === 0 ? <EmptyState>{filter.status === 'open' ? 'No open roadblocks.' : 'No roadblocks match.'}</EmptyState>
-          : <RoadblockList rows={shown} canResolve canSetRequestStatus={office} showJob={!jobId} jobHref={jobHref} onStatus={requests.onStatus} phone={phone} />}
+          : <RoadblockList rows={shown} canResolve canSetRequestStatus={answers} showJob={!jobId} jobHref={jobHref} onStatus={requests.onStatus} phone={phone} />}
       </StudioCard>
     </div>
   )

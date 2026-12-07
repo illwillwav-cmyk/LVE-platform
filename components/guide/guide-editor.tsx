@@ -230,7 +230,7 @@ export function GuideEditor({ revisionId, userId, lead }: { revisionId: string; 
               }} />
             </label>
           )}
-          {attachments.uploading && <p className="text-muted-foreground">Uploading…</p>}
+          {attachments.uploading}
           {attachments.problems}
         </Section>
       </fieldset>

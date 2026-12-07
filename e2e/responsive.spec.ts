@@ -434,7 +434,7 @@ for (const { viewport, hasTouch } of sizes) {
     // Settings
     for (const [tab, landmark] of [['users', 'Add person'], ['company', 'Company name'], ['standards', 'Cable per camera (ft)'], ['labour-classes', 'Add class'], ['vendors', 'Add vendor'], ['jobber', 'Sync customers now']]) {
       await page.goto(`/settings?tab=${tab}`)
-      await expect(page.getByRole('tabpanel').getByText(landmark).first()).toBeVisible()
+      await expect(page.getByRole('main').getByText(landmark).first()).toBeVisible()
       await noSidewaysScroll(page, `settings ${tab}`)
     }
     await guidePages(page, noSidewaysScroll, 'office')

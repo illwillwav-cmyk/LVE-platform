@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { Uploading, useUploadProgress } from '@/components/upload-progress'
 import { PHOENIX } from '@/lib/az-clock'
 import { closeoutKey } from '@/lib/closeout'
 import { profilesQuery } from '@/lib/job-common'
@@ -31,9 +32,10 @@ export function FilesTab({ jobId, readOnly }: { jobId: string; readOnly: boolean
     staleTime: 5 * 60_000, refetchInterval: 5 * 60_000,
   })
   const { data: profiles } = useQuery(profilesQuery)
+  const progress = useUploadProgress()
   const upload = useMutation({
     mutationKey: uploadKey,
-    mutationFn: (u: Upload) => uploadJobFile(createClient(), { jobId, ...u }),
+    mutationFn: (u: Upload) => uploadJobFile(createClient(), { jobId, ...u, onProgress: progress.track(u.file) }),
     onError: (error, u) => void toast.error(`Could not upload ${u.file.name}: ${error.message}`),
     onSettled: () => { void queryClient.invalidateQueries({ queryKey: key }); void queryClient.invalidateQueries({ queryKey: closeoutKey(jobId) }) },
   })
@@ -53,7 +55,7 @@ export function FilesTab({ jobId, readOnly }: { jobId: string; readOnly: boolean
       {SECTIONS.map((s) => (
         <Section key={s.kind} {...s} readOnly={readOnly}
           files={files.data.filter((f) => f.kind === s.kind)}
-          uploading={uploading.filter((u) => u.kind === s.kind).map((u) => u.file.name)}
+          uploading={uploading.filter((u) => u.kind === s.kind).map((u) => ({ name: u.file.name, percent: progress.percent(u.file) }))}
           uploaderName={(id) => profiles?.find((p) => p.id === id)?.full_name ?? ''}
           onUpload={(picked, asBuilt) => picked.forEach((file) => upload.mutate({ kind: s.kind, file, asBuilt }))}
           onDelete={(f) => confirm(`Delete “${f.file_name}”?`) && remove.mutate(f)} />
@@ -63,7 +65,7 @@ export function FilesTab({ jobId, readOnly }: { jobId: string; readOnly: boolean
 }
 
 function Section({ kind, title, hint, files, uploading, readOnly, uploaderName, onUpload, onDelete }: {
-  kind: Kind; title: string; hint: string; files: JobFile[]; uploading: string[]; readOnly: boolean
+  kind: Kind; title: string; hint: string; files: JobFile[]; uploading: { name: string; percent?: number }[]; readOnly: boolean
   uploaderName: (id: string) => string; onUpload: (files: File[], asBuilt: boolean) => void; onDelete: (f: JobFile) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -90,10 +92,10 @@ function Section({ kind, title, hint, files, uploading, readOnly, uploaderName, 
       <p className="text-sm text-ink-muted">{hint}</p>
       {files.length + uploading.length === 0 && <p className="text-sm text-ink-muted">No files yet.</p>}
       <ul className="flex flex-col text-sm">
-        {uploading.map((name, i) => (
+        {uploading.map((u, i) => (
           <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 text-ink-muted">
-            <span className="min-w-0 flex-1 break-words">{name}</span>
-            <span>Uploading…</span>
+            <span className="min-w-0 flex-1 break-words">{u.name}</span>
+            <Uploading percent={u.percent} className="" />
           </li>
         ))}
         {files.map((f) => (

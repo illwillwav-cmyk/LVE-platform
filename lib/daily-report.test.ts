@@ -78,7 +78,7 @@ it('treats a photo whose row could not be saved as failed', async () => {
   expect((await submitDailyReport(f.db, 'u', { ...input2photos, photos: [photo1] }) as { failedPhotos: File[] }).failedPhotos).toEqual([photo1])
 })
 
-it('does not upload a photo over 50 MB', async () => {
+it('does not upload a photo over 5 GB', async () => {
   expect(await submitDailyReport(f.db, 'u', { ...input2photos, photos: [huge] })).toEqual({ ok: true, failedPhotos: [huge] })
   expect(f.ops).toEqual(['insert daily_reports'])
 })

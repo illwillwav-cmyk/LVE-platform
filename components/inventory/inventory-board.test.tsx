@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { InventoryBoard } from './inventory-board'
 
 const loc = { id: 'l1', name: 'Main Warehouse', location_type: 'warehouse', notes: null }
-const item = { id: 'i1', name: 'Dome camera', part_number: 'DC-1', unit: 'ea', manufacturer: '' }
+const item = { id: 'i1', name: 'Dome camera', part_number: 'DC-1', unit: 'ea', manufacturer: 'Axis' }
 const stock = [{ id: 's1', location_id: 'l1', item_id: 'i1', quantity: 1, min_quantity: 2, bin_location: 'A1' }]
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -36,5 +36,22 @@ describe('InventoryBoard', () => {
     const html = renderToStaticMarkup(<InventoryBoard canManage />)
     const group = html.slice(html.indexOf('aria-label="Stock view"'))
     expect(group.slice(0, group.indexOf('</div>')).match(/<button/g)).toHaveLength(4)
+  })
+  it('rows name the manufacturer and part number; the crew board shows no money', () => {
+    const html = renderToStaticMarkup(<InventoryBoard canManage={false} phone />)
+    expect(html).toContain('Axis')
+    expect(html).toContain('DC-1')
+    expect(html).not.toContain('$')
+  })
+  it('the office slots: a card on top, an action, and extra columns as finished text', () => {
+    const html = renderToStaticMarkup(<InventoryBoard canManage office={{
+      top: <p>TOP CARD</p>, actions: <button>Receive items</button>,
+      columns: { heads: ['Unit cost', 'Value'], cells: (id, q) => [`c-${id}`, `v-${q}`] },
+    }} />)
+    expect(html).toContain('TOP CARD')
+    expect(html).toContain('Receive items')
+    expect(html).toMatch(/<th[^>]*>Unit cost<\/th><th[^>]*>Value<\/th>/)
+    expect(html).toContain('>c-i1</td>')
+    expect(html).toContain('Value v-1')   // the phone row says what each figure is
   })
 })

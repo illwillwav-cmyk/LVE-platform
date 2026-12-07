@@ -8,6 +8,7 @@ import { jobLabel } from './job-common'
 import { JOB_FILES_BUCKET, LINK_SECONDS, MAX_FILE_BYTES, safeName, type JobFile } from './job-files'
 import { fetchAll } from './paging'
 import type { Roadblock } from './roadblocks'
+import { uploadFile } from './upload'
 
 export type GuideCategory = Database['public']['Enums']['guide_category']
 export type GuideRow = Database['public']['Tables']['guides']['Row']
@@ -396,16 +397,16 @@ export async function removeGuideFile(db: SupabaseClient<Database>, id: string):
 // shortcut: an object whose row was refused stays in Storage, readable by nobody; sweep them if they pile up.
 // A file hangs on a version (`revisionId`, and `stepId` for a step photo), a review request (`reviewId`) or a tip (`commentId`).
 export async function uploadGuideFiles(db: SupabaseClient<Database>, a: { guideId: string; revisionId: string | null; stepId: string | null;
-  reviewId?: string; commentId?: string; kind: 'photo' | 'attachment'; files: File[] }): Promise<File[]> {
+  reviewId?: string; commentId?: string; kind: 'photo' | 'attachment'; files: File[]; onProgress?: (file: File, percent: number) => void }): Promise<File[]> {
   const failed: File[] = []
   // each uploader has their own folder: a file row may only name an upload in it (guide_files_insert*)
   const uid = (await db.auth.getSession()).data.session?.user.id
   for (const file of a.files) {
     try {
-      if (file.size > MAX_FILE_BYTES) throw new Error('over 50 MB')
+      if (file.size > MAX_FILE_BYTES) throw new Error('over 5 GB')
       if (!uid) throw new Error('signed out')
       const storage_path = `guides/${a.guideId}/${uid}/${crypto.randomUUID()}-${safeName(file.name)}`
-      const uploaded = await db.storage.from(GUIDE_FILES_BUCKET).upload(storage_path, file, { contentType: file.type || undefined })
+      const uploaded = await uploadFile(db, GUIDE_FILES_BUCKET, storage_path, file, { contentType: file.type || undefined, onProgress: (p) => a.onProgress?.(file, p) })
       if (uploaded.error) throw uploaded.error
       const { error } = await db.from('guide_files').insert({ guide_id: a.guideId, revision_id: a.revisionId, step_id: a.stepId, review_id: a.reviewId ?? null, comment_id: a.commentId ?? null, kind: a.kind,
         file_name: file.name, storage_path, mime_type: file.type || null, size_bytes: file.size })
@@ -425,11 +426,11 @@ export const pendingStepPhotosKey = ['guides', 'step-photos', 'pending'] as cons
 
 // The object in the adder's own folder, then its row; a row refused leaves the object unread by anyone (as uploadGuideFiles).
 export async function addStepPhoto(db: SupabaseClient<Database>, a: { guideId: string; stepKey: string; file: File }): Promise<void> {
-  if (a.file.size > MAX_FILE_BYTES) throw new Error('That photo is over 50 MB.')
+  if (a.file.size > MAX_FILE_BYTES) throw new Error('That photo is over 5 GB.')
   const uid = (await db.auth.getSession()).data.session?.user.id
   if (!uid) throw new Error('Signed out. Sign in again to add a photo.')
   const storage_path = `guides/${a.guideId}/${uid}/${crypto.randomUUID()}-${safeName(a.file.name)}`
-  const uploaded = await db.storage.from(GUIDE_FILES_BUCKET).upload(storage_path, a.file, { contentType: a.file.type || undefined })
+  const uploaded = await uploadFile(db, GUIDE_FILES_BUCKET, storage_path, a.file, { contentType: a.file.type || undefined })
   if (uploaded.error) throw new Error(uploaded.error.message, { cause: uploaded.error })
   check(await db.from('guide_step_photos').insert({ guide_id: a.guideId, step_key: a.stepKey, file_name: a.file.name, storage_path,
     mime_type: a.file.type || null, size_bytes: a.file.size }).select('id'), true, 'This guide changed. Reload it and try again.')

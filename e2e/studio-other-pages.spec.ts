@@ -18,8 +18,8 @@ const pages = [
   '/customers', `/customers/${ids.customer}`, '/sites', '/sites?view=map', `/sites/${ids.site}`, `/sites/${ids.site}?tab=notes`,
   `/sites/${ids.site}?tab=files`, `/sites/${ids.site}?tab=devices`, `/sites/${ids.site}?tab=logins`, '/vault',
   '/roadblocks', '/requests', '/service', '/walks', `/walks/${ids.walk}`, '/tasks',
-  '/settings', '/settings?tab=company', '/settings?tab=standards', '/settings?tab=checks', '/settings?tab=vendors',
-  '/settings?tab=rfi-templates', '/settings?tab=jobber', '/settings?tab=vault', '/settings/email-setup',
+  '/settings', '/settings/company', '/settings/estimating', '/settings/purchasing', '/settings/documents', '/settings/people',
+  '/settings/roles', '/settings/field-rules', '/settings/integrations', '/settings/security', '/settings/email-setup',
   '/purchasing', '/inventory', '/time', '/costs', '/costs?tab=profit', '/costs?tab=wip',
 ]
 // The page's own controls; shared bodies (task views, the DataGrid) are checked by their own specs.

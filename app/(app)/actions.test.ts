@@ -1,55 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addPerson, resetPassword, sendProjectProposal, sendProposal, setAccess } from './actions'
-import { ForbiddenError, requireOffice } from '@/lib/auth'
+import { ForbiddenError, requireOffice, requirePerm } from '@/lib/auth'
 import { fetchEstimateData } from '@/lib/estimate-data'
 import { example, line } from '@/lib/estimate-fixture'
 import { fetchProject, type PhaseRow } from '@/lib/project'
 
-const { admin, profileUpsert, profileFound, assigneesDelete } = vi.hoisted(() => {
-  const profileUpsert = vi.fn()
-  const profileFound = vi.fn()
+const { admin, session, sessionRpc, assigneesDelete } = vi.hoisted(() => {
+  const sessionRpc = vi.fn()
+  const session = { supabase: { rpc: sessionRpc } as never, userId: 'u1', perms: new Set(['people.manage'] as const) }
   const assigneesDelete = vi.fn()
   const admin = {
     auth: { admin: { createUser: vi.fn(), deleteUser: vi.fn(), updateUserById: vi.fn() } },
-    from: vi.fn(() => ({
-      upsert: profileUpsert,
-      select: () => ({ eq: () => ({ maybeSingle: profileFound }) }),
-      delete: () => ({ eq: assigneesDelete }),
-    })),
+    from: vi.fn(() => ({ delete: () => ({ eq: assigneesDelete }) })),
   }
-  return { admin, profileUpsert, profileFound, assigneesDelete }
+  return { admin, session, sessionRpc, assigneesDelete }
 })
 
 // No View as cookie: the actions' read-only guard lets them through (lib/view-as-guard.test.ts covers it).
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }))
 vi.mock('@/lib/auth', () => {
   class ForbiddenError extends Error {}
-  return { ForbiddenError, requireOffice: vi.fn() }
+  return { ForbiddenError, requireOffice: vi.fn(), requirePerm: vi.fn() }
 })
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
 vi.mock('@/lib/estimate-data', async (actual) => ({ ...(await actual<object>()), fetchEstimateData: vi.fn() }))
 vi.mock('@/lib/project', async (actual) => ({ ...(await actual<object>()), fetchProject: vi.fn() }))
 
-const input = { email: 'a@example.test', fullName: 'A', role: 'tech' as const }
+const input = { email: 'a@example.test', fullName: 'A', roleId: 'role-tech' }
 // Three groups of four from an alphabet without look-alikes (no 0/o, 1/l/i).
 const STARTING = /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/
 
 describe('addPerson', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(requireOffice).mockResolvedValue({ supabase: {} as never, userId: 'u1' })
+    vi.mocked(requirePerm).mockResolvedValue(session as never)
     admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: 'u9' } }, error: null })
-    profileUpsert.mockResolvedValue({ error: null })
-    profileFound.mockResolvedValue({ data: null, error: null })
+    sessionRpc.mockResolvedValue({ error: null })
   })
 
-  it('refuses a caller who is not office and creates nothing', async () => {
-    vi.mocked(requireOffice).mockRejectedValue(new ForbiddenError())
-    expect(await addPerson({ ...input, role: 'office' })).toEqual({ ok: false, message: expect.any(String) })
+  it('refuses a caller without Manage people and creates nothing', async () => {
+    vi.mocked(requirePerm).mockRejectedValue(new ForbiddenError())
+    expect(await addPerson(input)).toEqual({ ok: false, message: expect.any(String) })
+    expect(requirePerm).toHaveBeenCalledWith('people.manage')
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled()
   })
 
-  it('creates a confirmed login with a readable starting password, flags it, and writes the profile', async () => {
+  it('creates a confirmed login with a readable starting password, flags it, and writes the profile as the admin', async () => {
     const result = await addPerson(input)
     if (!result.ok) throw new Error(result.message)
     expect(result.password).toMatch(STARTING)
@@ -59,18 +55,14 @@ describe('addPerson', () => {
       email_confirm: true,
       app_metadata: { must_change_password: true },
     })
-    expect(profileUpsert).toHaveBeenCalledWith({ id: 'u9', full_name: 'A', role: 'tech' }, { onConflict: 'id' })
+    expect(sessionRpc).toHaveBeenCalledWith('add_person_profile', { p_id: 'u9', p_name: 'A', p_role: 'role-tech' })
+    expect(admin.from).not.toHaveBeenCalled()   // never the secret key for the profile: the history must name the admin
   })
 
   it('gives each person a different starting password', async () => {
     const a = await addPerson(input)
     const b = await addPerson(input)
     expect(a.ok && b.ok && a.password !== b.password).toBe(true)
-  })
-
-  it('adds a supervisor with that role', async () => {
-    expect(await addPerson({ ...input, role: 'supervisor' })).toMatchObject({ ok: true })
-    expect(profileUpsert).toHaveBeenCalledWith({ id: 'u9', full_name: 'A', role: 'supervisor' }, { onConflict: 'id' })
   })
 
   it('says plainly when the email already has a login, and touches no profile', async () => {
@@ -80,40 +72,39 @@ describe('addPerson', () => {
     })
     expect(await addPerson(input)).toEqual({
       ok: false,
-      message: 'a@example.test already has a login. Use Reset password on their row.',
+      message: 'a@example.test already has a login. Use Reset password on their page.',
     })
-    expect(profileUpsert).not.toHaveBeenCalled()
+    expect(sessionRpc).not.toHaveBeenCalled()
   })
 
   it('reports another failure instead of throwing', async () => {
     admin.auth.admin.createUser.mockResolvedValue({ data: { user: null }, error: { message: 'boom' } })
     expect(await addPerson(input)).toEqual({ ok: false, message: 'boom' })
-    expect(profileUpsert).not.toHaveBeenCalled()
+    expect(sessionRpc).not.toHaveBeenCalled()
   })
 
-  it('removes the new login when the profile write fails', async () => {
-    profileUpsert.mockResolvedValue({ error: { message: 'no profile' } })
+  it('removes the brand-new login when the database refuses the profile', async () => {
+    sessionRpc.mockResolvedValue({ error: { message: 'no profile' } })
     expect(await addPerson(input)).toEqual({ ok: false, message: 'no profile' })
     expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith('u9')
-  })
-
-  it('never deletes a user who already had a profile when the profile write fails', async () => {
-    profileUpsert.mockResolvedValue({ error: { message: 'no profile' } })
-    profileFound.mockResolvedValue({ data: { id: 'u9' }, error: null })
-    expect(await addPerson(input)).toEqual({ ok: false, message: 'no profile' })
-    expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled()
   })
 })
 
 describe('resetPassword', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(requireOffice).mockResolvedValue({ supabase: {} as never, userId: 'u1' })
+    vi.mocked(requirePerm).mockResolvedValue(session as never)
     admin.auth.admin.updateUserById.mockResolvedValue({ data: { user: { id: 'u2' } }, error: null })
+    sessionRpc.mockResolvedValue({ error: null })
   })
 
-  it('refuses a caller who is not office and changes nothing', async () => {
-    vi.mocked(requireOffice).mockRejectedValue(new ForbiddenError())
+  it('records the reset in the history, as the admin', async () => {
+    expect(await resetPassword('u2')).toMatchObject({ ok: true })
+    expect(sessionRpc).toHaveBeenCalledWith('record_access_event', { p_user: 'u2', p_event: 'password_reset' })
+  })
+
+  it('refuses a caller without Manage people and changes nothing', async () => {
+    vi.mocked(requirePerm).mockRejectedValue(new ForbiddenError())
     expect(await resetPassword('u2')).toEqual({ ok: false, message: expect.any(String) })
     expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
   })
@@ -145,13 +136,14 @@ describe('resetPassword', () => {
 describe('setAccess', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(requireOffice).mockResolvedValue({ supabase: {} as never, userId: 'u1' })
+    vi.mocked(requirePerm).mockResolvedValue(session as never)
+    sessionRpc.mockResolvedValue({ error: null })
     admin.auth.admin.updateUserById.mockResolvedValue({ data: { user: { id: 'u2' } }, error: null })
     assigneesDelete.mockResolvedValue({ error: null })
   })
 
-  it('refuses a caller who is not office and changes nothing', async () => {
-    vi.mocked(requireOffice).mockRejectedValue(new ForbiddenError())
+  it('refuses a caller without Manage people and changes nothing', async () => {
+    vi.mocked(requirePerm).mockRejectedValue(new ForbiddenError())
     expect(await setAccess('u2', false)).toEqual({ ok: false, message: expect.any(String) })
     expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
     expect(assigneesDelete).not.toHaveBeenCalled()
@@ -162,8 +154,24 @@ describe('setAccess', () => {
     expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
   })
 
+  it('checks first; a refusal stops it', async () => {
+    sessionRpc.mockResolvedValue({ error: { message: 'Someone must still be able to manage people' } })
+    expect(await setAccess('u2', false)).toEqual({ ok: false, message: 'Someone must still be able to manage people' })
+    expect(sessionRpc).toHaveBeenCalledWith('record_access_change', { p_user: 'u2', p_removed: true, p_check_only: true })
+    expect(assigneesDelete).not.toHaveBeenCalled()
+    expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
+  })
+
+  it('records the ban only after it took; a refused record undoes the ban', async () => {
+    sessionRpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: 'Someone must still be able to manage people' } })
+    expect(await setAccess('u2', false)).toEqual({ ok: false, message: 'Someone must still be able to manage people' })
+    expect(sessionRpc).toHaveBeenLastCalledWith('record_access_change', { p_user: 'u2', p_removed: true })
+    expect(admin.auth.admin.updateUserById.mock.calls).toEqual([['u2', { ban_duration: '876000h' }], ['u2', { ban_duration: 'none' }]])
+  })
+
   it('removing bans the login for good and takes them off every task, and nothing else', async () => {
     expect(await setAccess('u2', false)).toEqual({ ok: true })
+    expect(sessionRpc).toHaveBeenLastCalledWith('record_access_change', { p_user: 'u2', p_removed: true })
     expect(admin.auth.admin.updateUserById).toHaveBeenCalledWith('u2', { ban_duration: '876000h' })
     expect(admin.from).toHaveBeenCalledWith('task_assignees')
     expect(admin.from).toHaveBeenCalledTimes(1) // time entries, notes and reports stay
@@ -185,6 +193,7 @@ describe('setAccess', () => {
 
   it('restoring lifts the ban and assigns nothing', async () => {
     expect(await setAccess('u2', true)).toEqual({ ok: true })
+    expect(sessionRpc).toHaveBeenCalledWith('record_access_change', { p_user: 'u2', p_removed: false })
     expect(admin.auth.admin.updateUserById).toHaveBeenCalledWith('u2', { ban_duration: 'none' })
     expect(admin.from).not.toHaveBeenCalled()
   })

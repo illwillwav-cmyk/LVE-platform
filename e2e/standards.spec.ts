@@ -38,8 +38,7 @@ test('a supervisor edits house standards in the field app', async ({ page }) => 
 test('the office sees the history and labour rates', async ({ page }) => {
   await page.goto('/login')
   await signIn(page)
-  await page.goto('/settings')
-  await page.getByRole('tab', { name: 'House standards' }).click()
+  await page.goto('/settings/estimating')
   await expect(page.getByRole('heading', { name: 'Labor rates (office only)' })).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: 'Dev Supervisor' })
   await expect(row).toContainText('Cable per camera (ft)')

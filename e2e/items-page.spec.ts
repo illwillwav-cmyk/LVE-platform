@@ -8,7 +8,7 @@ test('the office adds a vendor, makes and edits an item in the side panel, filte
 
   // Settings → Vendors: add one.
   await page.goto('/settings?tab=vendors')
-  const panel = page.getByRole('tabpanel')
+  const panel = page.getByRole('main')
   await panel.getByLabel('New vendor name').fill('UX Vendor Test')
   await panel.getByRole('button', { name: 'Add vendor' }).click()
   const vendorRow = panel.getByRole('listitem').filter({ has: page.getByLabel('Rename UX Vendor Test') })

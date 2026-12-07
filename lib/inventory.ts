@@ -143,3 +143,42 @@ export async function fetchJobStockUsed(db: SupabaseClient<Database>, jobId: str
   if (error) throw error
   return data as unknown as StockUsedRow[]
 }
+
+// Receive items (office): many lines into one location in one call (receive_inventory, the single receive per line).
+export async function receiveInventory(
+  db: SupabaseClient<Database>,
+  locationId: string,
+  lines: { itemId: string; quantity: number; bin: string }[],
+): Promise<number> {
+  const { data, error } = await db.rpc('receive_inventory', {
+    p_location: locationId,
+    p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, bin: l.bin.trim() })),
+  })
+  if (error) throw error
+  return data
+}
+
+// Paste: `PART#<tab or comma>QTY` per line, from a spreadsheet or a packing slip. No quantity is 1; a bad one is null,
+// so the row is flagged rather than dropped. A header row ("Part #  Qty", "SKU,Quantity") is skipped.
+export function parsePastedLines(text: string): { part: string; qty: number | null }[] {
+  const rows = text.split(/\r?\n/).map((line) => line.split(/\t|,/).map((c) => c.trim())).filter((c) => c[0])
+  if (rows[0] && /^(part|sku|item|mfr|model)/i.test(rows[0][0]) && rows[0][1] !== undefined && !Number(rows[0][1])) rows.shift()
+  return rows.map(([part, qty]) => {
+    const n = qty === undefined || qty === '' ? 1 : Number(qty)
+    return { part, qty: Number.isFinite(n) && n > 0 ? n : null }
+  })
+}
+
+// A typed, scanned or pasted part number to its one catalog item: the part number first, then a vendor's part number,
+// ignoring case, spaces and dashes. Two items with the same number (or none) is no match, so the row is flagged.
+const partKey = (s: string | null | undefined) => (s ?? '').toUpperCase().replace(/[\s-]/g, '')
+export function matchPart<T extends { id: string; part_number: string }>(
+  part: string, items: T[], vendorParts: { item_id: string; vendor_part_number: string | null }[] = [],
+): T | undefined {
+  const key = partKey(part)
+  if (!key) return undefined
+  const byPart = items.filter((i) => partKey(i.part_number) === key)
+  if (byPart.length) return byPart.length === 1 ? byPart[0] : undefined
+  const ids = new Set(vendorParts.filter((v) => partKey(v.vendor_part_number) === key).map((v) => v.item_id))
+  return ids.size === 1 ? items.find((i) => ids.has(i.id)) : undefined
+}

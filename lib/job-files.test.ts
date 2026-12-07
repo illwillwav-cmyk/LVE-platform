@@ -50,8 +50,8 @@ it('makes a safe object name and keeps the extension', () => { expect(safeName('
   expect(safeName('')).toBe('file'); expect(safeName('a'.repeat(200) + '.pdf')).toHaveLength(100); expect(safeName('a'.repeat(200) + '.pdf').endsWith('.pdf')).toBe(true) })
 it('builds the two path shapes', () => { expect(officePath('j', 'f', 'a b.pdf')).toBe('j/f/a_b.pdf')
   expect(photoPath('j', 'u', 'r', 'f', 'IMG 1.jpg')).toBe('j/reports/u/r/f-IMG_1.jpg') })
-it('refuses a file over 50 MB before touching storage', async () => {
-  await expect(uploadJobFile(db, { jobId: 'j', kind: 'print', file: big })).rejects.toThrow('File is over 50 MB'); expect(calls).toEqual([]) })
+it('refuses a file over 5 GB before touching storage', async () => {
+  await expect(uploadJobFile(db, { jobId: 'j', kind: 'print', file: big })).rejects.toThrow('File is over 5 GB'); expect(calls).toEqual([]) })
 it('uploads, then records the row with the display name', async () => { await uploadJobFile(db, { jobId: 'j', kind: 'office', file })
   expect(calls.map((c) => c.op)).toEqual(['upload', 'insert']); expect(calls[1].row).toMatchObject({ job_id: 'j', kind: 'office', file_name: 'Plan A.pdf', size_bytes: file.size })
   expect(calls[1].row!.storage_path).toBe(calls[0].path); expect(calls[0].path).toBe(`j/${calls[1].row!.id}/Plan_A.pdf`) })

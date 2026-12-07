@@ -27,7 +27,7 @@ async function findUserId(email) {
   return data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase())?.id
 }
 
-async function ensureUser(email, password, full_name, role) {
+async function ensureUser(email, password, full_name, role, manager = false) {
   let userId = await findUserId(email)
   if (!userId) {
     const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
@@ -36,10 +36,14 @@ async function ensureUser(email, password, full_name, role) {
   }
   const { error, status } = await admin.from('profiles').upsert({ id: userId, full_name, role })
   if (error) throw { ...error, status } // the HTTP status is how a gateway 502/503 is told from a real refusal
+  if (!manager) return
+  // The dev office login manages people, as the office people present at setup do.
+  const grant = await admin.from('person_permissions').upsert({ user_id: userId, perm: 'people.manage', allowed: true })
+  if (grant.error) throw { ...grant.error, status: grant.status }
 }
 
 async function ensureUsers() {
-  await ensureUser(SEED_OFFICE_EMAIL, SEED_OFFICE_PASSWORD, 'Office Admin', 'office')
+  await ensureUser(SEED_OFFICE_EMAIL, SEED_OFFICE_PASSWORD, 'Office Admin', 'office', true)
   if (SEED_TECH_EMAIL && SEED_TECH_PASSWORD) await ensureUser(SEED_TECH_EMAIL, SEED_TECH_PASSWORD, 'Dev Tech', 'tech')
   if (SEED_SUPERVISOR_EMAIL && SEED_SUPERVISOR_PASSWORD) {
     await ensureUser(SEED_SUPERVISOR_EMAIL, SEED_SUPERVISOR_PASSWORD, 'Dev Supervisor', 'supervisor')

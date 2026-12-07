@@ -188,7 +188,9 @@ for (const width of widths) {
     await check('assemblies', '/library/assemblies')
     await check('guides', '/guides')
     await check('guide', `/guides/${ids.guide}`)
-    for (const tab of ['users', 'company', 'standards', 'checks', 'labour-classes', 'vendors', 'jobber', 'vault']) await check(`settings ${tab}`, `/settings?tab=${tab}`)
+    for (const section of ['', '/company', '/estimating', '/purchasing', '/documents', '/people', '/roles', '/field-rules', '/integrations', '/security']) {
+      await check(`settings${section}`, `/settings${section}`)
+    }
     await check('vault', '/vault')
     await page.context().close()
   })

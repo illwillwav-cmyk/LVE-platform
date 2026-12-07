@@ -9,6 +9,7 @@ import { meQuery } from '@/components/tech/check-in-card'
 import { PhotoInput } from '@/components/tech/photo-input'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { Uploading, useUploadProgress } from '@/components/upload-progress'
 import { CARD_BAR, CARD_FRAME, CARD_HEAD, CARD_PILL, CARD_ROWS } from '@/components/ui/studio-page'
 import { PHOENIX } from '@/lib/az-clock'
 import { profilesQuery } from '@/lib/job-common'
@@ -38,10 +39,11 @@ function OfficeFiles({ propertyId, files, who }: { propertyId: string; files: Si
   const queryClient = useQueryClient()
   const uploadKey = useMemo(() => ['site-file-upload', propertyId], [propertyId])
   const refresh = () => queryClient.invalidateQueries({ queryKey: siteInfoKey(propertyId) })
+  const progress = useUploadProgress()
   const upload = useMutation({
     mutationKey: uploadKey,
     mutationFn: async (u: { kind: Kind; file: File }) => {
-      const row = await uploadSiteFile(createClient(), { propertyId, ...u })
+      const row = await uploadSiteFile(createClient(), { propertyId, ...u, onProgress: progress.track(u.file) })
       // the server reads the words in a PDF or document once, for site search; the upload never waits on it
       void fetch(`/api/site-files/${row.id}/text`, { method: 'POST' }).catch(() => {})
       return row
@@ -59,7 +61,7 @@ function OfficeFiles({ propertyId, files, who }: { propertyId: string; files: Si
     <div className="flex flex-col gap-4">
       {SECTIONS.map((s) => (
         <OfficeSection key={s.kind} {...s} files={files.filter((f) => f.kind === s.kind)} who={who}
-          uploading={uploading.filter((u) => u.kind === s.kind).map((u) => u.file.name)}
+          uploading={uploading.filter((u) => u.kind === s.kind).map((u) => ({ name: u.file.name, percent: progress.percent(u.file) }))}
           onUpload={(picked) => picked.forEach((file) => upload.mutate({ kind: s.kind, file }))}
           onDelete={(f) => confirm(`Delete “${f.file_name}”?`) && remove.mutate(f)} />
       ))}
@@ -68,7 +70,7 @@ function OfficeFiles({ propertyId, files, who }: { propertyId: string; files: Si
 }
 
 function OfficeSection({ kind, title, hint, files, uploading, who, onUpload, onDelete }: {
-  kind: Kind; title: string; hint: string; files: SiteFile[]; uploading: string[]
+  kind: Kind; title: string; hint: string; files: SiteFile[]; uploading: { name: string; percent?: number }[]
   who: (id: string) => string; onUpload: (files: File[]) => void; onDelete: (f: SiteFile) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -85,9 +87,9 @@ function OfficeSection({ kind, title, hint, files, uploading, who, onUpload, onD
       <p className="px-4 pt-3 text-sm text-ink-muted max-sm:text-base">{hint}</p>
       {files.length + uploading.length === 0 && <p className="px-4 pt-2 text-sm text-ink2 max-sm:text-base">No files yet.</p>}
       <ul className={`${CARD_ROWS} pb-1 text-sm max-sm:text-base`}>
-        {uploading.map((name, i) => (
+        {uploading.map((u, i) => (
           <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 pr-4 pl-[18px] text-ink-muted">
-            <span className="min-w-0 flex-1 break-words">{name}</span><span>Uploading…</span>
+            <span className="min-w-0 flex-1 break-words">{u.name}</span><Uploading percent={u.percent} className="" />
           </li>
         ))}
         {files.map((f) => (
@@ -122,7 +124,7 @@ function CrewFiles({ propertyId, files, who }: { propertyId: string; files: Site
     mutationFn: (p: Pending) => uploadSitePhoto(createClient(), me!, { propertyId, file: p.file, fileId: p.id }),
     onMutate: (p) => setPending((old) => old.map((o) => (o.id === p.id ? { ...o, problem: undefined } : o))),
     onSuccess: (_, p) => { setPending((old) => old.filter((o) => o.id !== p.id)); void queryClient.invalidateQueries({ queryKey: siteInfoKey(propertyId) }) },
-    onError: (error, p) => setPending((old) => old.map((o) => (o.id === p.id ? { ...o, problem: error.message === 'File is over 50 MB' ? 'Too big (over 50 MB)' : saveProblem(error) } : o))),
+    onError: (error, p) => setPending((old) => old.map((o) => (o.id === p.id ? { ...o, problem: error.message === 'File is over 5 GB' ? 'Too big (over 5 GB)' : saveProblem(error) } : o))),
   })
   const send = (picked: File[]) => {
     const added = picked.map((file) => ({ id: crypto.randomUUID(), file }))

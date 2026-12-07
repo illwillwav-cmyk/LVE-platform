@@ -163,7 +163,7 @@ function PhotoForm({ where, userId, onDone, onCancel }: { where: PinAt; userId: 
           <label className={pick}>Take photo<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={take} /></label>
           <label className={pick}>Choose a picture<input type="file" accept="image/*" className="sr-only" onChange={take} /></label>
         </div>
-        {file && <p className="break-all">{file.name}{tooBig(file) && <span className="text-destructive"> · Too big (over 50 MB)</span>}</p>}
+        {file && <p className="break-all">{file.name}{tooBig(file) && <span className="text-destructive"> · Too big (over 5 GB)</span>}</p>}
         <Actions busy={save.isPending} label="Save photo" disabled={!file || tooBig(file)} onCancel={onCancel} error={save.error} />
       </fieldset>
     </form>

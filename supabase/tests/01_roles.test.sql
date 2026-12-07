@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 -- fixtures, as postgres: O = office, T and T2 = tech, S = supervisor
 insert into auth.users (id, email) values
@@ -20,7 +20,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","r
 select is(auth.uid(), '00000000-0000-0000-0000-00000000000b'::uuid, 'claims setting reaches auth.uid()');
 select is(private.is_office(), false, 'tech is not office');
 select results_eq('select id from profiles', $$values ('00000000-0000-0000-0000-00000000000b'::uuid)$$, 'tech sees only own profile');
-update profiles set role = 'office' where id = '00000000-0000-0000-0000-00000000000b';
+select throws_ok($$update profiles set role = 'office' where id = '00000000-0000-0000-0000-00000000000b'$$, '42501', null, 'the role column is not writable from the browser');
 select is((select role::text from profiles where id = '00000000-0000-0000-0000-00000000000b'), 'tech', 'tech cannot promote self');
 select throws_ok($$insert into profiles (id, full_name, role) values ('00000000-0000-0000-0000-00000000000c', 'x', 'office')$$, '42501');
 
@@ -42,7 +42,7 @@ select is_empty($$select table_name from information_schema.role_table_grants
                   where table_schema = 'public' and grantee = 'anon'$$, 'anon has no table privileges');
 -- the `not in` list is the allow-list of tables a tech may read; a later stage adds a table to it by name, and only one with no money columns
 select is_empty($$select tablename, policyname from pg_policies where schemaname = 'public'
-                  and tablename not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins')
+                  and tablename not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins','field_rules')
                   and coalesce(qual,'') || coalesce(with_check,'') !~ '(is_office|version_editable|can_see_prices)'$$,
                 'every policy outside the allow-list is office-only');
 -- the supervisor's price arm reads and never writes
@@ -63,7 +63,7 @@ select is_empty($$select c.table_name::text, c.column_name::text from informatio
 -- a tech table may gain a column only by also editing this guard
 select is_empty($$select table_name::text, column_name::text from information_schema.columns
                   where table_schema = 'public'
-                    and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins')
+                    and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins','field_rules')
                     and column_name ~ '(^|_)(cost|price|cents|msrp|markup|margin|sell|rate|value|total|tax|budget|overhead|amount|bp)(_|$)'
                     and (table_name, column_name) not in (('tasks', 'progress_total'))$$,
                 'no table a tech can read has a money-named column (progress_total is a task count, not money)');
@@ -84,14 +84,28 @@ select is_empty($$select tablename, policyname from pg_policies where schemaname
                 'customer requests and proposal emails are office-only');
 select results_eq($$select proname::text collate "default" from pg_proc where pronamespace = 'public'::regnamespace
                   and prosecdef order by 1$$,
-                  $$values ('add_job_sheet'), ('answer_rfi'), ('clock_in_by_job_number'), ('confirm_material_fulfillment'),
+                  $$values ('add_job_sheet'), ('add_person_profile'), ('answer_rfi'), ('clock_in_by_job_number'), ('confirm_material_fulfillment'),
                           ('convert_job_walk_to_estimate'), ('create_pinned_device'), ('create_pinned_photo'), ('create_pinned_problem'), ('create_pinned_task'),
-                          ('create_service_call'), ('delete_pin'), ('generate_job_pos_from_bom'), ('get_proposal_by_token'), ('get_rfi_by_token'),
+                          ('create_service_call'), ('delete_pin'), ('delete_role'), ('effective_permissions'), ('generate_job_pos_from_bom'), ('get_proposal_by_token'), ('get_rfi_by_token'),
                           ('house_standards'), ('import_jobber_job_details'), ('import_jobber_jobs'), ('job_bom'), ('job_budget'), ('job_device_marks'), ('job_rfi_pins'),
                           ('list_crew_catalog_items'), ('mark_materials_ordered'), ('mark_po_sent'), ('mark_proposal_viewed'), ('mark_rfi_viewed'), ('move_pin'), ('pin_rfi'),
-                          ('record_inventory_transaction'), ('save_house_standards'), ('seed_job_sheets'), ('send_rfi'), ('service_call_site'),
+                          ('record_access_change'), ('record_access_event'), ('record_inventory_transaction'), ('save_house_standards'), ('save_role'), ('seed_job_sheets'), ('send_rfi'), ('service_call_site'), ('set_person_permissions'), ('set_person_role'), ('set_role_permissions'),
                           ('sign_proposal'), ('site_other_jobs'), ('site_summaries'), ('unmark_materials_ordered'), ('vault_events'), ('vault_revealed_by'), ('visit_crew')$$,
-                  'the only security-definer functions in public are the proposal-link, supervisor bid read, house-standards, open-job clock-in, purchasing (with Mark ordered and PO sent), job-walk, inventory, site other-jobs, office Sites list, Jobber job import, proposal signing, take-a-call, office vault-activity, RFI, job plans, device icons and visit-crew names ones');
+                  'the only security-definer functions in public are the proposal-link, supervisor bid read, house-standards, open-job clock-in, purchasing (with Mark ordered and PO sent), job-walk, inventory, site other-jobs, office Sites list, Jobber job import, proposal signing, take-a-call, office vault-activity, RFI, job plans, device icons, visit-crew names and permission ones');
+
+-- Permissions (20261207012000): every table with a money-named column reads only through a money permission (its bucket:
+-- bids, costs, labor or sell), so a new money table must pick a bucket. Office-wide in phase 1: company_settings. Not
+-- money: tasks.progress_total (a count), job_walk_photos.markup (a drawing), rfis.cost_impact (yes/no/tbd).
+select is_empty($$select p.tablename::text, p.policyname::text from pg_policies p
+  where p.schemaname = 'public' and p.cmd in ('SELECT', 'ALL')
+    and p.tablename in (select table_name from information_schema.columns where table_schema = 'public'
+                        and column_name ~ '(^|_)(cost|price|cents|msrp|markup|margin|sell|rate|value|total|tax|budget|overhead|amount|bp)(_|$)')
+    and p.tablename not in ('company_settings', 'tasks', 'job_walk_photos', 'rfis')
+    and coalesce(p.qual, '') !~ '(can\(''(money\.|purchasing\.po)|sees_bids)'
+    -- the supervisor price arm (can_see_prices: See costs) opens only cost-bucket tables, never labor or sell
+    and not (coalesce(p.qual, '') ~ 'can_see_prices'
+             and p.tablename in ('items', 'item_vendor_prices', 'customer_item_costs', 'job_purchase_order_item_costs', 'check_dismissals'))$$,
+  'every money table''s read policies are gated by a money permission (the price arm on cost tables only)');
 
 select * from finish();
 rollback;

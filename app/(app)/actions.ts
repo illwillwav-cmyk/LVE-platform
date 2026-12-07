@@ -2,7 +2,7 @@
 
 import { randomBytes, randomInt } from 'node:crypto'
 import { viewingAsRefusal } from '@/lib/view-as'
-import { ForbiddenError, requireOffice, type Role } from '@/lib/auth'
+import { ForbiddenError, requireOffice, requirePerm } from '@/lib/auth'
 import { phoenixToday } from '@/lib/az-clock'
 import type { Json } from '@/lib/database.types'
 import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
@@ -24,13 +24,14 @@ function startingPassword(): string {
 
 // No email is sent: the office hands the starting password over in person, and the person must replace it the
 // first time they sign in. It is returned once and never stored or logged by the app.
-export async function addPerson(input: { email: string; fullName: string; role: Role }): Promise<PasswordResult> {
+export async function addPerson(input: { email: string; fullName: string; roleId: string }): Promise<PasswordResult> {
   const readOnly = await viewingAsRefusal()
   if (readOnly) return readOnly
+  let db
   try {
-    await requireOffice()
+    db = (await requirePerm('people.manage')).supabase
   } catch (e) {
-    if (e instanceof ForbiddenError) return { ok: false, message: 'Only office users can add people.' }
+    if (e instanceof ForbiddenError) return { ok: false, message: 'Only people who can manage people can add people.' }
     throw e
   }
   const admin = createAdminClient()
@@ -41,16 +42,14 @@ export async function addPerson(input: { email: string; fullName: string; role: 
     email_confirm: true,
     app_metadata: { must_change_password: true },
   })
-  if (error?.code === 'email_exists') return { ok: false, message: `${input.email} already has a login. Use Reset password on their row.` }
+  if (error?.code === 'email_exists') return { ok: false, message: `${input.email} already has a login. Use Reset password on their page.` }
   if (error || !data.user) return { ok: false, message: error?.message ?? 'Could not add them.' }
-  // The role comes from the form, never from user metadata.
-  const { error: profileError } = await admin
-    .from('profiles')
-    .upsert({ id: data.user.id, full_name: input.fullName, role: input.role }, { onConflict: 'id' })
+  // The role comes from the form, never from user metadata. The profile is written as the signed-in admin (the
+  // database checks Manage people again and records who added them); the login above is brand new, so a refusal
+  // deletes it rather than leaving a login with no profile.
+  const { error: profileError } = await db.rpc('add_person_profile', { p_id: data.user.id, p_name: input.fullName, p_role: input.roleId })
   if (profileError) {
-    // Don't leave a new login with no profile, but never delete someone who was already here.
-    const existing = await admin.from('profiles').select('id').eq('id', data.user.id).maybeSingle()
-    if (!existing.error && !existing.data) await admin.auth.admin.deleteUser(data.user.id)
+    await admin.auth.admin.deleteUser(data.user.id)
     return { ok: false, message: profileError.message }
   }
   return { ok: true, password }
@@ -61,14 +60,14 @@ export async function addPerson(input: { email: string; fullName: string; role: 
 export async function resetPassword(userId: string): Promise<PasswordResult> {
   const readOnly = await viewingAsRefusal()
   if (readOnly) return readOnly
-  let me: string
+  let session
   try {
-    me = (await requireOffice()).userId
+    session = await requirePerm('people.manage')
   } catch (e) {
-    if (e instanceof ForbiddenError) return { ok: false, message: 'Only office users can reset passwords.' }
+    if (e instanceof ForbiddenError) return { ok: false, message: 'Only people who can manage people can reset passwords.' }
     throw e
   }
-  if (userId === me) return { ok: false, message: 'You cannot reset your own password here.' }
+  if (userId === session.userId) return { ok: false, message: 'You cannot reset your own password here.' }
   const password = startingPassword()
   const { error } = await createAdminClient().auth.admin.updateUserById(userId, {
     password,
@@ -76,31 +75,44 @@ export async function resetPassword(userId: string): Promise<PasswordResult> {
     app_metadata: { must_change_password: true },
   })
   if (error) return { ok: false, message: error.message }
+  // Done: into the history. A failed record must not lose the password just made, so it is reported and the reset stands.
+  const { error: recordError } = await session.supabase.rpc('record_access_event', { p_user: userId, p_event: 'password_reset' })
+  if (recordError) console.error(`Password reset for ${userId} not recorded: ${recordError.message}`)
   return { ok: true, password }
 }
 
 // Remove access bans the login (about 100 years; Supabase refuses a banned user's sign-in, refresh and getUser)
 // and takes them off every task, so row-level security closes every job at once. Never deletes the auth user:
 // their notes, reports and time entries reference them. Restore lifts the ban; the office reassigns tasks.
+// The database checks first (record_access_change, check only): not Manage people, yourself, or the last person who can
+// manage people stops it. After the ban or restore it records it, checking the last-manager rule again with the ban in
+// place; if that fails (two admins removing each other at once) the ban is undone.
 export async function setAccess(userId: string, restore: boolean): Promise<Result> {
   const readOnly = await viewingAsRefusal()
   if (readOnly) return readOnly
-  let me: string
+  let session
   try {
-    me = (await requireOffice()).userId
+    session = await requirePerm('people.manage')
   } catch (e) {
-    if (e instanceof ForbiddenError) return { ok: false, message: 'Only office users can remove or restore access.' }
+    if (e instanceof ForbiddenError) return { ok: false, message: 'Only people who can manage people can remove or restore access.' }
     throw e
   }
-  if (userId === me) return { ok: false, message: 'You cannot remove your own access.' }
+  if (userId === session.userId) return { ok: false, message: 'You cannot remove your own access.' }
+  const { error: checkError } = await session.supabase.rpc('record_access_change', { p_user: userId, p_removed: !restore, p_check_only: true })
+  if (checkError) return { ok: false, message: checkError.message }
   const admin = createAdminClient()
-  // Unassign before banning: if the ban then fails, the row still offers Remove, so the office can retry.
+  // Unassign before banning: if the ban then fails, the person still offers Remove, so it can be tried again.
   if (!restore) {
     const { error: unassignError } = await admin.from('task_assignees').delete().eq('user_id', userId)
     if (unassignError) return { ok: false, message: unassignError.message }
   }
   const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: restore ? 'none' : '876000h' })
   if (error) return { ok: false, message: error.message }
+  const { error: recordError } = await session.supabase.rpc('record_access_change', { p_user: userId, p_removed: !restore })
+  if (recordError) {
+    await admin.auth.admin.updateUserById(userId, { ban_duration: restore ? '876000h' : 'none' })
+    return { ok: false, message: recordError.message }
+  }
   return { ok: true }
 }
 

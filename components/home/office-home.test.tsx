@@ -34,7 +34,7 @@ it('dashboard: four number tiles, then the mockup cards in order; problems leave
   client.setQueryData(officeHomeKey, home)
   const dash: DashboardData = {
     labor: { rows: [], weekHours: 0, weekLabourCents: 0, weekUnrated: false },
-    hours: [],
+    hours: [], overtimeAfter: 40,
     money: { openEstimatesCents: 0, wonThisMonthCents: 0, wipCents: 0, billedCents: 0, unbilledCents: 0 },
     margins: { open: { grossBp: null, netBp: null }, won: { grossBp: null, netBp: null }, finished: { grossBp: null, netBp: null }, floorBp: 2000 },
     weekly: [{ week: '2026-11-23', hours: 120 }, { week: '2026-11-30', hours: 146 }],

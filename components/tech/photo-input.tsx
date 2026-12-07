@@ -43,7 +43,7 @@ export function PhotoInput({ files, onChange }: { files: File[]; onChange: (file
           <label className={add}><ImagePlus className="mx-auto size-6" aria-hidden />Library<input type="file" accept="image/*" multiple className="sr-only" onChange={pick} /></label>
         </li>
       </ul>
-      {files.some(tooBig) && <p className="text-destructive">A photo over 50 MB won’t be sent.</p>}
+      {files.some(tooBig) && <p className="text-destructive">A photo over 5 GB won’t be sent.</p>}
     </div>
   )
 }

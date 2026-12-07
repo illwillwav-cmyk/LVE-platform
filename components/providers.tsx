@@ -3,11 +3,13 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { PermsProvider } from '@/components/perms'
 import { Toaster } from '@/components/ui/sonner'
 import { ViewAsBanner } from '@/components/view-as/banner'
 import { ViewAsProvider } from '@/components/view-as/context'
 import { attachOfflineCache, markStaleAfterSave, queryDefaults } from '@/lib/offline-cache'
 import { isStaleDeployError } from '@/lib/stale-deploy'
+import type { Permission } from '@/lib/permissions'
 import type { ViewAs } from '@/lib/view-as'
 
 // One notice however many loads or saves hit it; reloading picks up the new build.
@@ -25,8 +27,10 @@ function showUpdated() {
 // closes, so one sitting on "Need material" blocked it on a Surface with a mouse).
 const BELOW_HEADER = 'calc(4rem + env(safe-area-inset-top))'
 
-export function Providers({ userId, viewAs = null, office = false, phoneBar = false, children }: {
-  userId: string; viewAs?: ViewAs | null; office?: boolean; phoneBar?: boolean; children: React.ReactNode
+// perms: the permission set the screens follow (lib/view-as screenPerms: the viewed person's while viewing as).
+export function Providers({ userId, viewAs = null, office = false, phoneBar = false, perms = [], hidden = [], children }: {
+  userId: string; viewAs?: ViewAs | null; office?: boolean; phoneBar?: boolean; perms?: readonly Permission[]; hidden?: readonly Permission[]
+  children: React.ReactNode
 }) {
   // Every failed load says so, on every screen (not while offline); a screen may also show its own retry state.
   // Loaded data is kept 24 h and is fresh for a minute (queryDefaults, lib/offline-cache.ts). The other defaults
@@ -58,8 +62,10 @@ export function Providers({ userId, viewAs = null, office = false, phoneBar = fa
   return (
     <QueryClientProvider client={queryClient}>
       <ViewAsProvider viewAs={viewAs} office={office}>
-        <ViewAsBanner />
-        {children}
+        <PermsProvider perms={perms}>
+          <ViewAsBanner hidden={hidden} />
+          {children}
+        </PermsProvider>
       </ViewAsProvider>
       <Toaster {...(phoneBar ? { position: 'top-center' as const, offset: { top: BELOW_HEADER }, mobileOffset: { top: BELOW_HEADER } } : {})} />
     </QueryClientProvider>

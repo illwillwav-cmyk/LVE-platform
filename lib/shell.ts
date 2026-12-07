@@ -3,6 +3,7 @@ import {
   AlertTriangle, BookOpen, Boxes, Briefcase, CalendarDays, Camera, CheckSquare, Clock, FileText, Home, Inbox, KeyRound, Layers,
   MapPin, Package, Settings, ShoppingCart, TrendingUp, Users, Wrench, type LucideIcon,
 } from 'lucide-react'
+import type { Permission } from '@/lib/permissions'
 
 export type NavItem = {
   href: string
@@ -87,6 +88,22 @@ const MAIN: [href: string, goKey?: string][] = [['/', 'H'], ['/jobs', 'J'], ['/s
 
 export type MainNavItem = NavItem & { goKey?: string }
 
+// Pages a permission switches off (spec section 6). The database decides; this only hides the link.
+const NAV_GATES: Record<string, (has: (p: Permission) => boolean) => boolean> = {
+  '/estimates': (has) => has('money.costs') && has('money.labor') && has('money.sell'),   // estimate rows mix all three
+  '/costs': (has) => has('money.costs') && has('money.labor'),
+  '/purchasing': (has) => has('purchasing.requests') || has('purchasing.po'),
+}
+
+/** Whether a gated page is open to this set (pages without a gate always are). */
+export const pageAllowed = (href: string, perms: ReadonlySet<Permission>) => NAV_GATES[href]?.((p) => perms.has(p)) ?? true
+
+/** The nav as this person sees it: gated pages dropped, empty groups dropped. */
+export function navFor(perms: ReadonlySet<Permission>, groups: NavGroup[] = navGroups): NavGroup[] {
+  const has = (p: Permission) => perms.has(p)
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => NAV_GATES[i.href]?.(has) ?? true) })).filter((g) => g.items.length > 0)
+}
+
 /** The short main list and the groups left for "Other pages" (empty groups dropped). Every item lands in exactly one. */
 export function splitNav(groups: NavGroup[] = navGroups): { main: MainNavItem[]; more: NavGroup[] } {
   const items = groups.flatMap((g) => g.items)
@@ -140,8 +157,9 @@ export function crumbFor(pathname: string): { section?: string; page: string } {
 export type PaletteCommand = { id: string; label: string; href: string; group: 'Go to'; icon: LucideIcon }
 
 /** One "Go to" command per nav item, in sidebar order. */
-export function paletteCommands(): PaletteCommand[] {
-  return allItems().map(({ item }) => ({
+export function paletteCommands(perms?: ReadonlySet<Permission>): PaletteCommand[] {
+  const shown = perms ? new Set(navFor(perms).flatMap((g) => g.items.map((i) => i.href))) : null
+  return allItems().filter(({ item }) => !shown || shown.has(item.href)).map(({ item }) => ({
     id: `go:${item.href}`, label: item.label, href: item.href, group: 'Go to', icon: item.icon,
   }))
 }

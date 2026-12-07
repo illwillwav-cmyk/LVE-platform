@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  crumbFor, filterCommands, goHref, isActive, isTypingTarget, navGroups, openJobId, paletteCommands, parsePins, shortcutLabel, splitNav, togglePin,
+  crumbFor, filterCommands, goHref, isActive, isTypingTarget, navFor, navGroups, openJobId, paletteCommands, parsePins, shortcutLabel, splitNav, togglePin,
 } from '@/lib/shell'
 
 const items = navGroups.flatMap((g) => g.items)
@@ -115,4 +115,19 @@ describe('pins', () => {
     expect(togglePin([a], b)).toEqual([a, b])
     expect(togglePin([a, b], a)).toEqual([b])
   })
+})
+
+describe('navFor (permissions)', () => {
+  const all = new Set(['money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po'] as const)
+  const hrefs = (p: ReadonlySet<import('@/lib/permissions').Permission>) => navFor(p).flatMap((g) => g.items.map((i) => i.href))
+  it('shows every page with the default office set', () => expect(hrefs(all)).toEqual(navGroups.flatMap((g) => g.items.map((i) => i.href))))
+  it('hides Estimates and Job costs from a costs-and-purchasing role', () => {
+    const h = hrefs(new Set(['money.costs', 'purchasing.requests', 'purchasing.po']))
+    expect(h).not.toContain('/estimates')
+    expect(h).not.toContain('/costs')
+    expect(h).toContain('/purchasing')
+    expect(h).toContain('/settings')
+  })
+  it('hides Purchasing without requests or POs', () => expect(hrefs(new Set(['money.costs', 'money.labor', 'money.sell']))).not.toContain('/purchasing'))
+  it('the palette follows the nav', () => expect(paletteCommands(new Set()).map((c) => c.href)).not.toContain('/estimates'))
 })

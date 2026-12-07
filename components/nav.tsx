@@ -13,12 +13,13 @@ import { NotificationBell } from '@/components/notification-bell'
 import { QuickSearch, SearchButton } from '@/components/quick-search'
 import { SaveStatus } from '@/components/save-status'
 import { BrandMark, ShellHeader } from '@/components/shell-header'
+import { usePerms } from '@/components/perms'
 import { Button } from '@/components/ui/button'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { jobLabel } from '@/lib/job-common'
 import { JOB_GROUPS, jobSection } from '@/lib/job-sections'
 import {
-  goHref, isActive, isTypingTarget, openJobId, parsePins, PINS_KEY, splitNav, togglePin, type MainNavItem, type PinnedJob,
+  goHref, isActive, isTypingTarget, navFor, openJobId, parsePins, PINS_KEY, splitNav, togglePin, type MainNavItem, type PinnedJob,
 } from '@/lib/shell'
 import { fetchFromTheFieldCount, fromTheFieldCountKey } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
@@ -69,7 +70,6 @@ function writePins(pins: PinnedJob[]) {
   storeListeners.forEach((f) => f())
 }
 
-const { main: mainItems, more: moreGroups } = splitNav()
 const JOB_ICONS: Record<string, typeof Flag> = { overview: Flag, 'plan-group': MapIcon, money: TrendingUp, field: HardHat, closeout: ClipboardCheck }
 const linkClass = (active: boolean, compact = false) =>
   `relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-sm transition-colors lg:pointer-fine:min-h-[34px] ${
@@ -132,6 +132,8 @@ function JobSection({ id, pinned, onTogglePin, onNavigate }: {
 }
 
 export function Nav() {
+  const perms = usePerms()
+  const { main: mainItems, more: moreGroups } = useMemo(() => splitNav(navFor(perms)), [perms])
   const pathname = usePathname()
   const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)

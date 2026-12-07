@@ -5,7 +5,7 @@
 import { cn } from 'cn'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeftRight, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { Segmented } from '@/components/plans/pin-list'
@@ -38,8 +38,16 @@ const TABS: { id: Tab; label: string }[] = [
 const CTRL = 'h-10 max-lg:h-11 max-sm:text-base'
 const SELECT = `${CTRL} rounded-md border border-line bg-surface px-2 text-sm`
 
+// The office page's extras (components/inventory/office-inventory.tsx): a card over the stock, a page action, and extra
+// columns whose cells arrive as finished text ('' for none). The board itself never knows what they hold, so it stays crew safe.
+export interface InventoryOfficeSlots {
+  top?: ReactNode
+  actions?: ReactNode
+  columns?: { heads: string[]; cells: (itemId: string, quantity: number) => string[] }
+}
+
 // `phone`: the field and tech pages (LargeTitle in their own <main>); the office page wraps the board in StudioPage.
-export function InventoryBoard({ canManage, phone = false }: { canManage: boolean; phone?: boolean }) {
+export function InventoryBoard({ canManage, phone = false, office }: { canManage: boolean; phone?: boolean; office?: InventoryOfficeSlots }) {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('warehouse')
   const [search, setSearch] = useState('')
@@ -177,6 +185,7 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
   )
   const actions = (
     <div className="flex flex-wrap gap-2">
+      {office?.actions}
       <Button className="h-9 max-lg:h-11 max-sm:text-base" onClick={() => setShowTx((s) => !s)}>
         <ArrowLeftRight className="mr-1.5 h-4 w-4" />
         Move / Update Stock
@@ -200,6 +209,7 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
       ) : (
         <PageHead eyebrow={<>Warehouse, vans and sites{lowChip}</>} title="Inventory" actions={actions} />
       )}
+      {office?.top}
 
       {showAddLoc && canManage && (
         <StudioCard title="Add Inventory Location">
@@ -506,7 +516,7 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
               .filter((s) => {
                 const q = search.trim().toLowerCase()
                 if (!q) return true
-                return `${s.item?.name ?? ''} ${s.item?.part_number ?? ''} ${s.bin_location}`.toLowerCase().includes(q)
+                return `${s.item?.name ?? ''} ${s.item?.manufacturer ?? ''} ${s.item?.part_number ?? ''} ${s.bin_location}`.toLowerCase().includes(q)
               })
             return (
               <StudioCard key={loc.id} title={loc.name} actions={<span className={CARD_COUNT}>{locRows.length} SKUs in stock</span>}>
@@ -528,7 +538,8 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
                             <span className="shrink-0 font-semibold text-ink tabular-nums">{Number(row.quantity)} {row.item?.unit ?? ''}</span>
                           </div>
                           <span className="text-base break-words text-ink-muted">
-                            {[Number(row.min_quantity) ? `Min ${Number(row.min_quantity)}` : '', row.bin_location, row.item?.part_number].filter(Boolean).join(' · ') || 'No bin or part #'}
+                            {[row.item?.manufacturer, row.item?.part_number, row.bin_location, Number(row.min_quantity) ? `Min ${Number(row.min_quantity)}` : '',
+                              ...(office?.columns?.cells(row.item_id, Number(row.quantity)).map((c, i) => c && `${office.columns!.heads[i]} ${c}`) ?? [])].filter(Boolean).join(' · ') || 'No bin or part #'}
                           </span>
                         </li>
                       )
@@ -542,6 +553,7 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
                           <th className={TBL_HEAD}>Bin</th>
                           <th className={cn(TBL_HEAD, 'text-right')}>On Hand</th>
                           <th className={cn(TBL_HEAD, 'text-right')}>Min</th>
+                          {office?.columns?.heads.map((h) => <th key={h} className={cn(TBL_HEAD, 'text-right')}>{h}</th>)}
                         </tr>
                       </thead>
                       <tbody className="tabular-nums">
@@ -552,11 +564,19 @@ export function InventoryBoard({ canManage, phone = false }: { canManage: boolea
                               <td className={TBL_CELL}>
                                 <span className="font-semibold text-ink">{row.item?.name ?? 'Catalog Item'}</span>
                                 {low && <StatusChip tone="prog" icon={<AlertTriangle aria-hidden />} className="ml-2 align-middle">Low</StatusChip>}
-                                {row.item?.part_number && <span className={cn(CELL_SUB, 'font-mono')}>{row.item.part_number}</span>}
+                                {(row.item?.manufacturer || row.item?.part_number) && (
+                                  <span className={CELL_SUB}>
+                                    {row.item.manufacturer}{row.item.manufacturer && row.item.part_number && ' · '}
+                                    {row.item.part_number && <span className="font-mono">{row.item.part_number}</span>}
+                                  </span>
+                                )}
                               </td>
                               <td className={cn(TBL_CELL, 'text-ink-muted')}>{row.bin_location || '—'}</td>
                               <td className={cn(TBL_CELL, 'text-right font-semibold text-ink')}>{Number(row.quantity)} {row.item?.unit ?? ''}</td>
                               <td className={cn(TBL_CELL, 'text-right text-ink-muted')}>{Number(row.min_quantity) || '—'}</td>
+                              {office?.columns?.cells(row.item_id, Number(row.quantity)).map((c, i) => (
+                                <td key={i} className={cn(TBL_CELL, 'text-right whitespace-nowrap text-ink2')}>{c || '—'}</td>
+                              ))}
                             </tr>
                           )
                         })}

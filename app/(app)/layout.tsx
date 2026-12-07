@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Viewing as someone (cookie still set): the office pages show the banner and Exit, and are read only like the rest.
   const viewAs = await currentViewAs()
   return (
-    <Providers userId={session.userId} viewAs={viewAs}>
+    <Providers userId={session.userId} viewAs={viewAs} perms={[...session.perms]}>
       <div className="flex min-h-screen flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[48px_1fr]">
         <Nav />
         <main className="min-w-0 flex-1 p-3 pb-6 sm:p-4 lg:p-6">{children}</main>

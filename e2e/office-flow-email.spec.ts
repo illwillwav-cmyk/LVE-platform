@@ -52,7 +52,7 @@ test('without email set up, Email proposal is hidden, Copy link stays, and Setti
   await openProposal(page)
   await expect(page.getByRole('button', { name: 'Lock and download' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Email proposal' })).toHaveCount(0)
-  await page.goto('/settings?tab=company')
+  await page.goto('/settings/integrations')
   await expect(page.getByText('Email isn’t set up yet')).toBeVisible()
   await page.getByRole('link', { name: 'Setup notes' }).click()
   await expect(page.getByRole('heading', { name: 'Sending proposals from LVE' })).toBeVisible()

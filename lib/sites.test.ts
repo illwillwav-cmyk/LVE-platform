@@ -53,8 +53,8 @@ const failInsert = () => { insertError = { message: 'refused' } }
 beforeEach(() => { calls = []; signCalls = []; kindFilters = []; orFilters = []; insertError = null; uploadError = null; removeError = null })
 
 it('puts site files under their own prefix', () => expect(sitePath('p', 'f', 'Rack A (rev 2).pdf')).toBe('sites/p/f/Rack_A__rev_2_.pdf'))
-it('refuses a file over 50 MB before touching storage', async () => {
-  await expect(uploadSiteFile(db, { propertyId: 'p', kind: 'crew', file: big })).rejects.toThrow('File is over 50 MB'); expect(calls).toEqual([]) })
+it('refuses a file over 5 GB before touching storage', async () => {
+  await expect(uploadSiteFile(db, { propertyId: 'p', kind: 'crew', file: big })).rejects.toThrow('File is over 5 GB'); expect(calls).toEqual([]) })
 it('uploads, then records the row; removes the object when the row cannot be saved', async () => {
   await uploadSiteFile(db, { propertyId: 'p', kind: 'office', file }); expect(calls.map((c) => c.op)).toEqual(['upload', 'insert'])
   expect(calls[1].row).toMatchObject({ property_id: 'p', kind: 'office', file_name: 'Plan A.pdf' })

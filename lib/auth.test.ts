@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { accessRemoved, ForbiddenError, homeFor, requireOffice, requirePrices } from '@/lib/auth'
+import { accessRemoved, ForbiddenError, homeFor, requireOffice, requirePerm, requirePrices } from '@/lib/auth'
 
 const state = vi.hoisted(() => ({
   sub: null as string | null,
@@ -9,7 +9,13 @@ const state = vi.hoisted(() => ({
   role: null as string | null,
   profileError: null as { message: string } | null,
   profileQueriedFor: null as string | null,
+  perms: null as string[] | null,   // null: the role's defaults (what my_permissions answers with the seeded roles)
+  permError: null as { message: string } | null,
 }))
+const DEFAULTS: Record<string, string[]> = {
+  office: ['settings.edit', 'money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po', 'purchasing.receive'],
+  supervisor: ['money.costs', 'purchasing.receive'],
+}
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
@@ -22,6 +28,9 @@ vi.mock('@/lib/supabase/server', () => ({
           ? { data: { user: { id: state.sub, app_metadata: { must_change_password: state.mustChange } } }, error: null }
           : { data: { user: null }, error: { message: state.banned ? 'User is banned' : 'no session' } },
     },
+    rpc: async (fn: string) => fn === 'my_permissions' && !state.permError
+      ? { data: state.perms ?? DEFAULTS[state.role ?? ''] ?? [], error: null }
+      : { data: null, error: state.permError ?? { message: `unexpected rpc ${fn}` } },
     from: (table: string) => ({
       select: () => ({
         eq: (column: string, value: string) => ({
@@ -119,6 +128,46 @@ describe('requirePrices', () => {
     state.role = 'tech'
     await expect(requirePrices()).rejects.toBeInstanceOf(ForbiddenError)
     state.sub = null
+    await expect(requirePrices()).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})
+
+describe('requirePerm', () => {
+  beforeEach(() => {
+    state.sub = 'u1'
+    state.banned = false
+    state.role = 'office'
+    state.profileError = null
+    state.perms = null
+    state.permError = null
+  })
+
+  it('lets an office user holding the permission through', async () => {
+    state.perms = ['people.manage']
+    expect(await requirePerm('people.manage')).toMatchObject({ userId: 'u1' })
+  })
+  it('refuses an office user without it', async () => {
+    await expect(requirePerm('people.manage')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+  it('refuses the wrong base even with the permission (office pages live under (app))', async () => {
+    state.role = 'supervisor'
+    state.perms = ['money.costs', 'purchasing.requests']
+    await expect(requirePerm('purchasing.requests')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+  it('refuses a removed user', async () => {
+    state.perms = ['people.manage']
+    state.banned = true
+    await expect(requirePerm('people.manage')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+  it('rethrows a failed permission lookup instead of treating it as forbidden', async () => {
+    state.permError = { message: 'timeout' }
+    await expect(requirePerm('settings.edit')).rejects.toThrow('timeout')
+  })
+  it('requirePrices needs See costs', async () => {
+    state.perms = ['money.labor']
+    await expect(requirePrices()).rejects.toBeInstanceOf(ForbiddenError)
+    state.role = 'supervisor'
+    state.perms = []
     await expect(requirePrices()).rejects.toBeInstanceOf(ForbiddenError)
   })
 })

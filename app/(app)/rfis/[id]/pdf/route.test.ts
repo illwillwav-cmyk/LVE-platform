@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
     getClaims: async () => ({ data: state.role ? { claims: { sub: 'u1' } } : null }),
     getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }),
   },
+  rpc: async () => ({ data: (state.role === 'office' ? ['settings.edit', 'money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po', 'purchasing.receive'] : state.role === 'supervisor' ? ['money.costs', 'purchasing.receive'] : []), error: null }),   // my_permissions: the seeded roles' defaults
   from: (table: string) => ({
     select: () => ({
       eq: () => ({

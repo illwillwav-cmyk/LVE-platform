@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
 import { JOB_FILES_BUCKET, LINK_SECONDS, MAX_FILE_BYTES, safeName } from './job-files'
+import { uploadFile, type UploadOptions } from './upload'
 import { fetchAll } from './paging'
 
 type Db = SupabaseClient<Database>
@@ -66,9 +67,9 @@ export async function addSiteNote(db: Db, propertyId: string, body: string, id?:
 // It does not remove the object after a failed insert: a tech has no delete right in Storage, and an object
 // with no row can be opened by the office only.
 export async function uploadSitePhoto(db: Db, userId: string, a: { propertyId: string; file: File; fileId: string; deviceId?: string }): Promise<SiteFileRow> {
-  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 50 MB')
+  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 5 GB')
   const storage_path = techSitePath(a.propertyId, userId, a.fileId, a.file.name)
-  const uploaded = await db.storage.from(JOB_FILES_BUCKET).upload(storage_path, a.file, { contentType: a.file.type || undefined })
+  const uploaded = await uploadFile(db, JOB_FILES_BUCKET, storage_path, a.file, { contentType: a.file.type || undefined })
   if (uploaded.error) {
     if (/row-level security/i.test(uploaded.error.message)) throw new Error(SITE_REFUSED)
     if (!/already exists/i.test(uploaded.error.message)) throw uploaded.error   // "already exists": the earlier upload landed
@@ -98,12 +99,12 @@ export async function deleteSiteNote(db: Db, id: string): Promise<void> {
 }
 
 // The office's upload: same order and clean-up as uploadJobFile.
-export async function uploadSiteFile(db: Db, a: { propertyId: string; kind: 'crew' | 'office'; file: File; deviceId?: string }): Promise<SiteFileRow> {
-  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 50 MB')
+export async function uploadSiteFile(db: Db, a: { propertyId: string; kind: 'crew' | 'office'; file: File; deviceId?: string } & Pick<UploadOptions, 'onProgress' | 'signal'>): Promise<SiteFileRow> {
+  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 5 GB')
   const id = crypto.randomUUID()
   const storage_path = sitePath(a.propertyId, id, a.file.name)
   const bucket = db.storage.from(JOB_FILES_BUCKET)
-  const uploaded = await bucket.upload(storage_path, a.file, { contentType: a.file.type || undefined })
+  const uploaded = await uploadFile(db, JOB_FILES_BUCKET, storage_path, a.file, { contentType: a.file.type || undefined, onProgress: a.onProgress, signal: a.signal })
   if (uploaded.error) throw uploaded.error
   const { data, error } = await db.from('site_files')
     .insert({ id, property_id: a.propertyId, kind: a.kind, file_name: a.file.name, storage_path, mime_type: a.file.type || null, size_bytes: a.file.size, device_id: a.deviceId ?? null })

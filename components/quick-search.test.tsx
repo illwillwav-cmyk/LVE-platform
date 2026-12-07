@@ -1,17 +1,20 @@
 import { Command } from 'cmdk'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { PermsProvider } from '@/components/perms'
 import { PaletteFooter, PaletteList } from '@/components/quick-search'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const render = (props: Partial<Parameters<typeof PaletteList>[0]>) =>
   renderToStaticMarkup(
-    <Command shouldFilter={false}>
-      <Command.List>
-        <PaletteList text="" rows={[]} status={null} onPage={() => {}} onHit={() => {}} {...props} />
-      </Command.List>
-    </Command>,
+    <PermsProvider perms={['settings.edit', 'money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po', 'purchasing.receive'] as const}>
+      <Command shouldFilter={false}>
+        <Command.List>
+          <PaletteList text="" rows={[]} status={null} onPage={() => {}} onHit={() => {}} {...props} />
+        </Command.List>
+      </Command>
+    </PermsProvider>,
   )
 
 describe('PaletteList', () => {

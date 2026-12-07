@@ -1,9 +1,10 @@
 // Crew-safe: imports only the Supabase client type and the database types, never a money module.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { uploadFile, type UploadOptions } from './upload'
 
 export const JOB_FILES_BUCKET = 'job-files'
-export const MAX_FILE_BYTES = 52428800
+export const MAX_FILE_BYTES = 5368709120   // 5 GB, the buckets' own limit
 // How long a link to a file works. Also the longest a tech taken off a job can still open one.
 export const LINK_SECONDS = 600
 
@@ -39,13 +40,13 @@ export async function fetchJobFiles(db: SupabaseClient<Database>, jobId: string,
 }
 
 // `asBuilt` only with kind 'print' (the database refuses an as-built that isn't a print).
-export async function uploadJobFile(db: SupabaseClient<Database>, a: { jobId: string; kind: 'print' | 'office'; file: File; asBuilt?: boolean }): Promise<JobFileRow> {
-  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 50 MB')
+export async function uploadJobFile(db: SupabaseClient<Database>, a: { jobId: string; kind: 'print' | 'office'; file: File; asBuilt?: boolean } & Pick<UploadOptions, 'onProgress' | 'signal'>): Promise<JobFileRow> {
+  if (a.file.size > MAX_FILE_BYTES) throw new Error('File is over 5 GB')
   if (a.asBuilt && a.kind !== 'print') throw new Error('Only a print can be an as-built')
   const id = crypto.randomUUID()
   const storage_path = officePath(a.jobId, id, a.file.name)
   const bucket = db.storage.from(JOB_FILES_BUCKET)
-  const uploaded = await bucket.upload(storage_path, a.file, { contentType: a.file.type || undefined })
+  const uploaded = await uploadFile(db, JOB_FILES_BUCKET, storage_path, a.file, { contentType: a.file.type || undefined, onProgress: a.onProgress, signal: a.signal })
   if (uploaded.error) throw uploaded.error
   const { data, error } = await db.from('job_files')
     .insert({ id, job_id: a.jobId, kind: a.kind, file_name: a.file.name, storage_path, mime_type: a.file.type, size_bytes: a.file.size, as_built: a.asBuilt ?? false })

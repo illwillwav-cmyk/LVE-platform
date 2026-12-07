@@ -12,7 +12,7 @@ const isPanel = (f: string) => f.startsWith('components/field/office-detail/') |
 
 // The tech wall's money modules (lib/tech.test.ts) less the four a supervisor may load: money (formatting the hours
 // and material budget), jobs (fetchFieldJob) and pricing behind it, and service-calls (supervisors take calls).
-const OFFICE_MONEY = /^lib\/(project|estimate-data|estimate-xlsx|proposal|proposal-pdf|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf)\.tsx?$/
+const OFFICE_MONEY = /^lib\/(project|estimate-data|estimate-xlsx|proposal|proposal-pdf|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf|inventory-value)\.tsx?$/
 
 // Like importWalk in lib/tech.test.ts, but the job page's import of the panel is an allowed edge, not followed.
 function fieldWalk(roots: string[], wall = true): Map<string, string> {

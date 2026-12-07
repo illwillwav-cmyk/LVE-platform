@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Uploading, useUploadProgress } from '@/components/upload-progress'
 import { blankDeviceForm, deviceForm, formToInput, type DeviceForm, type DeviceTextField } from '@/lib/device-form'
 import { DEVICE_TYPES, type DeviceType } from '@/lib/device-types'
 import { addDeviceEvent, markRemoved, nextLabel, saveDevice, switchDefaults, type Device, type DeviceEvent } from '@/lib/devices'
 import { normalizeMac } from '@/lib/scan'
 import { siteInfoKey, uploadSiteFile } from '@/lib/sites'
 import { createClient } from '@/lib/supabase/client'
+import { CANCELLED } from '@/lib/upload'
 
 export const EVENT_KINDS: { id: DeviceEvent['kind']; label: string }[] = [
   { id: 'serviced', label: 'Serviced' }, { id: 'config_changed', label: 'Config changed' }, { id: 'rma_sent', label: 'RMA sent' },
@@ -266,9 +268,11 @@ function DeviceFiles({ device, customerId }: { device: Device; customerId: strin
   const photo = useRef<HTMLInputElement>(null)
   const config = useRef<HTMLInputElement>(null)
   const files = (info.data?.files ?? []).filter((f) => f.device_id === device.id)
+  const progress = useUploadProgress()
   const upload = useMutation({
-    mutationFn: (u: { kind: 'crew' | 'office'; file: File }) => uploadSiteFile(createClient(), { propertyId: device.property_id, deviceId: device.id, ...u }),
-    onError: (error, u) => void toast.error(`Could not upload ${u.file.name}: ${error.message}`),
+    mutationFn: (u: { kind: 'crew' | 'office'; file: File }) => uploadSiteFile(createClient(), { propertyId: device.property_id, deviceId: device.id, ...u,
+      onProgress: progress.track(u.file), signal: progress.signal() }),
+    onError: (error, u) => void (error.message !== CANCELLED && toast.error(`Could not upload ${u.file.name}: ${error.message}`)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: siteInfoKey(device.property_id) }),
   })
   const send = (kind: 'crew' | 'office') => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -285,7 +289,7 @@ function DeviceFiles({ device, customerId }: { device: Device; customerId: strin
         <Button size="sm" variant="outline" onClick={() => config.current?.click()}>Add config file</Button>
       </div>
       <p className="text-xs text-ink-muted">Photos are crew files; config files are office only.</p>
-      {upload.isPending && <p className="text-sm text-ink-muted">Uploading…</p>}
+      {upload.isPending && <p className="text-sm"><Uploading percent={progress.percent(upload.variables.file)} /></p>}
       {files.length === 0 ? <p className="text-sm text-ink-muted">No photos or files yet.</p> : (
         <ul className="flex flex-col text-sm">
           {files.map((f) => (

@@ -33,7 +33,7 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   await page.goto('/login')
   await signIn(page)
   await page.goto('/settings?tab=vendors')
-  const tabpanel = page.getByRole('tabpanel')
+  const tabpanel = page.getByRole('main')
 
   await tabpanel.getByLabel('New vendor name').fill('ADI')
   await tabpanel.getByRole('button', { name: 'Add vendor' }).click()
@@ -288,7 +288,7 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
 
   // Scenario 6: Import CSV price file for Wesco
   await page.goto('/settings?tab=vendors')
-  const wescoRow = page.getByRole('tabpanel').getByRole('listitem').filter({ has: page.getByLabel('Rename Wesco') })
+  const wescoRow = page.getByRole('main').getByRole('listitem').filter({ has: page.getByLabel('Rename Wesco') })
   await wescoRow.getByRole('button', { name: 'Import prices' }).click()
   await dialog.getByLabel('Price file (CSV)').setInputFiles(WESCO_CSV)
   await expect(dialog.getByRole('button', { name: 'Apply 1 price change and 1 MSRP', exact: true })).toBeVisible()

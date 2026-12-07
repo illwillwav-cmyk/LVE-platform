@@ -107,6 +107,12 @@ describe('teamWeek', () => {
 })
 
 describe('hoursByTech', () => {
+  it('flags overtime past the Field rules line when it is not 40', () => {
+    const week = [entry('u1', '2026-11-30T13:00:00Z', '2026-12-01T05:00:00Z'), entry('u1', '2026-12-01T13:00:00Z', '2026-12-02T05:00:00Z')]   // 32 h
+    expect(hoursByTech(week, profiles, WEEK, NOW)[0].overtime).toBe(false)
+    expect(hoursByTech(week, profiles, WEEK, NOW, 30)[0].overtime).toBe(true)
+  })
+
   it('counts an open entry up to now and a forgotten one not at all', () => {
     expect(hoursWithin(entry('u1', '2026-12-02T15:00:00Z', null), new Date('2026-11-30T07:00:00Z'), new Date('2026-12-07T07:00:00Z'), NOW)).toBe(2)
     expect(hoursWithin(entry('u1', '2026-12-01T15:00:00Z', null), new Date('2026-11-30T07:00:00Z'), new Date('2026-12-07T07:00:00Z'), NOW)).toBe(0)

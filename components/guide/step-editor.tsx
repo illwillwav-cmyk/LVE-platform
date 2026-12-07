@@ -9,11 +9,12 @@ import { photoCount, PhotoInput, tooBig } from '@/components/tech/photo-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Uploading } from '@/components/upload-progress'
 import { hasPrice, PRICE_MESSAGE } from '@/lib/guide-text'
 import { GUIDE_FILES_BUCKET, guideDraftKey, removeGuideFile, uploadGuideFiles, type GuideFile, type GuideStep } from '@/lib/guides'
 import { createClient } from '@/lib/supabase/client'
 
-export const TOO_BIG = 'Over 50 MB: put a link to the video in a step instead'
+export const TOO_BIG = 'Over 5 GB: put a link to the video in a step instead'
 const box = 'text-base md:text-base'
 
 // Saved when the box is left. A failed save changes `value` back, and the box is redrawn with it (its key); a price is
@@ -45,9 +46,10 @@ export function useGuideUpload(a: { guideId: string; revisionId: string; stepId:
   const queryClient = useQueryClient()
   const [failed, setFailed] = useState<File[]>([])
   const [big, setBig] = useState(false)
+  const [percent, setPercent] = useState<number | null>(null)   // of the file going up now
   const upload = useMutation({
     scope: { id: a.scope },
-    mutationFn: (files: File[]) => uploadGuideFiles(createClient(), { ...a, files }),
+    mutationFn: (files: File[]) => { setPercent(null); return uploadGuideFiles(createClient(), { ...a, files, onProgress: (_, p) => setPercent(p) }) },
     onSuccess: (left) => setFailed(left),
     onError: (_error, files) => setFailed(files),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: guideDraftKey(a.revisionId) }),
@@ -79,7 +81,8 @@ export function useGuideUpload(a: { guideId: string; revisionId: string; stepId:
       )}
     </>
   )
-  return { add, uploading: upload.isPending, remove: (id: string) => remove.mutate(id), problems }
+  const uploading = upload.isPending && <p className="text-muted-foreground"><Uploading percent={percent} className="" /></p>
+  return { add, uploading, remove: (id: string) => remove.mutate(id), problems }
 }
 
 export function StepEditor({ step, n, last, photos, guideId, scope, editable, onBody, onMove, onRemove }: {
@@ -101,7 +104,7 @@ export function StepEditor({ step, n, last, photos, guideId, scope, editable, on
         </ul>
       )}
       {editable && <PhotoInput files={[]} onChange={files.add} />}
-      {files.uploading && <p className="text-muted-foreground">Uploading…</p>}
+      {files.uploading}
       {files.problems}
       {editable && (
         <div className="flex flex-wrap gap-2">

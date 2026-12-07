@@ -2,7 +2,7 @@
 
 // Request new pricing: one email per vendor, opened in the mail app one after the other. Office only.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -41,8 +41,10 @@ export function PricingRequestDialog({ supplierId, onClose }: { supplierId?: str
     onError: () => toast.error('The email opened, but LVE could not record the request. It will remind you again.'),
   })
 
+  // Saves still in flight when the dialog closes: the reload waits for them, or it reads the dates before they land.
+  const marking = useRef<Promise<unknown>[]>([])
   function close() {
-    queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
+    Promise.allSettled(marking.current).then(() => queryClient.invalidateQueries({ queryKey: allVendorPricesKey }))
     onClose()
   }
 
@@ -80,7 +82,7 @@ export function PricingRequestDialog({ supplierId, onClose }: { supplierId?: str
               data-mailto={current.mailto}
               onClick={() => {
                 window.location.href = current.mailto
-                mark.mutate({ supplierId: current.supplierId, itemIds: current.itemIds })
+                marking.current.push(mark.mutateAsync({ supplierId: current.supplierId, itemIds: current.itemIds }).catch(() => {}))   // onError says so
                 setStep((s) => s + 1)
               }}
             >

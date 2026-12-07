@@ -25,19 +25,20 @@ test('office adds a person with a starting password, they choose their own, and 
   const office = await (await browser.newContext()).newPage()
   await office.goto('/login')
   await signIn(office)
-  await office.goto('/settings?tab=users')
+  await office.goto('/settings?tab=users')   // an old link: lands on People
+  await expect(office).toHaveURL(/\/settings\/people$/)
   await office.getByLabel('Name').fill(name)
   await office.getByLabel('Email').fill(email)
-  await office.getByLabel('Role', { exact: true }).selectOption('tech')
+  await office.getByLabel('Role', { exact: true }).selectOption({ label: 'Tech' })   // role names, grouped by app
   await office.getByRole('button', { name: 'Add person' }).click()
   const starting = await readStartingPassword(office, name)
-  await expect(office.getByRole('row', { name: new RegExp(name) })).toBeVisible()
+  await expect(office.getByRole('link', { name: new RegExp(name) })).toBeVisible()
 
   // Adding the same email again says to use Reset password instead.
   await office.getByLabel('Name').fill(name)
   await office.getByLabel('Email').fill(email)
   await office.getByRole('button', { name: 'Add person' }).click()
-  await expect(office.getByText(`${email} already has a login. Use Reset password on their row.`)).toBeVisible()
+  await expect(office.getByText(`${email} already has a login. Use Reset password on their page.`)).toBeVisible()
 
   // The office signs out; the new person signs in on the same browser with the starting password.
   await office.getByRole('button', { name: 'Sign out' }).click()
@@ -83,8 +84,10 @@ test('office adds a person with a starting password, they choose their own, and 
 
   // The office resets it: the chosen password stops working and the new starting one leads to Choose your password.
   await signIn(page)
-  await page.goto('/settings?tab=users')
-  await page.getByRole('row', { name: new RegExp(name) }).getByRole('button', { name: 'Reset password' }).click()
+  await page.goto('/settings/people')
+  await page.getByRole('link', { name: new RegExp(name) }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset password' }).click()
   const reset = await readStartingPassword(page, name)
   expect(reset).not.toBe(starting)
   await page.getByRole('button', { name: 'Sign out' }).click()

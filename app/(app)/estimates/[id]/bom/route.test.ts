@@ -13,7 +13,8 @@ const sessionDb = vi.hoisted(() => ({
     getClaims: async () => ({ data: state.role ? { claims: { sub: 'u1' } } : null }),
     getUser: async () => ({ data: { user: state.role ? { id: 'u1' } : null } }),
   },
-  rpc: async (...args: unknown[]) => (state.rpcs.push(args), state.bom),
+  // my_permissions: the seeded roles' defaults (the session lookup); anything else is the route's own call
+  rpc: async (...args: unknown[]) => args[0] === 'my_permissions' ? { data: (state.role === 'office' ? ['settings.edit', 'money.costs', 'money.labor', 'money.sell', 'purchasing.requests', 'purchasing.po', 'purchasing.receive'] : state.role === 'supervisor' ? ['money.costs', 'purchasing.receive'] : []), error: null } : (state.rpcs.push(args), state.bom),
   from: (table: string) => (state.tables.push(table), {
     select: () => ({
       eq: () => ({ maybeSingle: async () => ({ data: state.role ? { role: state.role } : null, error: null }) }),

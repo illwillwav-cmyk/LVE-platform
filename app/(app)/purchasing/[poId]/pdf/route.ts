@@ -1,4 +1,4 @@
-import { ForbiddenError, requireOffice } from '@/lib/auth'
+import { ForbiddenError, requirePerm } from '@/lib/auth'
 import { jobLabel } from '@/lib/job-common'
 import { poLineMoney, sumMoney } from '@/lib/po-cost'
 import { renderPoPdf, type PoPdfData } from '@/lib/po-pdf'
@@ -18,7 +18,7 @@ const phoenixDateFmt = new Intl.DateTimeFormat('en-US', {
 export async function GET(_request: Request, { params }: { params: Promise<{ poId: string }> }) {
   let supabase
   try {
-    ;({ supabase } = await requireOffice())
+    ;({ supabase } = await requirePerm('purchasing.po'))   // the PO with its costs: Send POs (which requires See costs)
   } catch (e) {
     if (e instanceof ForbiddenError) return new Response('Forbidden', { status: 403 })
     throw e
