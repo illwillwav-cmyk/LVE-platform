@@ -1,6 +1,7 @@
 'use server'
 
 import { randomBytes, randomInt } from 'node:crypto'
+import { viewingAsRefusal } from '@/lib/view-as'
 import { ForbiddenError, requireOffice, type Role } from '@/lib/auth'
 import { phoenixToday } from '@/lib/az-clock'
 import type { Json } from '@/lib/database.types'
@@ -24,6 +25,8 @@ function startingPassword(): string {
 // No email is sent: the office hands the starting password over in person, and the person must replace it the
 // first time they sign in. It is returned once and never stored or logged by the app.
 export async function addPerson(input: { email: string; fullName: string; role: Role }): Promise<PasswordResult> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   try {
     await requireOffice()
   } catch (e) {
@@ -56,6 +59,8 @@ export async function addPerson(input: { email: string; fullName: string; role: 
 // Also how someone invited by email before starting passwords existed gets in. Leaves a ban alone: a removed person
 // gets a password ready for when access is restored, but still cannot sign in.
 export async function resetPassword(userId: string): Promise<PasswordResult> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   let me: string
   try {
     me = (await requireOffice()).userId
@@ -78,6 +83,8 @@ export async function resetPassword(userId: string): Promise<PasswordResult> {
 // and takes them off every task, so row-level security closes every job at once. Never deletes the auth user:
 // their notes, reports and time entries reference them. Restore lifts the ban; the office reassigns tasks.
 export async function setAccess(userId: string, restore: boolean): Promise<Result> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   let me: string
   try {
     me = (await requireOffice()).userId
@@ -109,6 +116,8 @@ export type SendResult = { ok: true; url: string } | { ok: false; message: strin
 
 // Prices the current version with the caller's own session, freezes what the customer may see, and sends it.
 export async function sendProposal(estimateId: string, opts?: { confirmWarnings?: boolean; today?: string }): Promise<SendResult> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   let db
   try {
     db = (await requireOffice()).supabase
@@ -167,6 +176,8 @@ const PROJECT_REFUSALS: Record<string, string> = {
 
 // sendProposal for a whole project: every open phase priced with the caller's own session, one link on the project's version.
 export async function sendProjectProposal(projectId: string, opts?: { confirmWarnings?: boolean; today?: string }): Promise<SendResult> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   let db
   try {
     db = (await requireOffice()).supabase

@@ -7,8 +7,8 @@ const classes = [
   { id: 'c-lead', name: 'Lead' },
 ]
 const base = { created_at: '2026-01-01T00:00:00Z', jobber_id: null, description: '', manufacturer: '', part_number: '', unit: 'ea', is_active: true,
-  device_type: null, device_type_confirmed: false, cable_kind: null, ports: null, poe_watts: null, poe_draw_w: null, channels: null,
-  outputs: null, amps: null, doors: null, includes_storage: null, self_powered: null, supplier_id: null, package_feet: null, warranty_months: null, hardware_kit: false, price_check_days: null, cost_updated_at: '2026-01-01T00:00:00Z' }
+  device_type: null, device_style: null, device_type_confirmed: false, cable_kind: null, ports: null, poe_watts: null, poe_draw_w: null, channels: null,
+  outputs: null, amps: null, doors: null, includes_storage: null, self_powered: null, supplier_id: null, package_feet: null, warranty_months: null, hardware_kit: false, price_check_days: null, cost_updated_at: '2026-01-01T00:00:00Z', msrp_cents: null }
 const items: ItemRow[] = [
   { ...base, id: '11111111-1111-4111-8111-111111111111', name: 'Dome camera', category: 'CCTV', measure: 'count', unit_cost_cents: 12000, labour_hours_per_unit: 1.5, labour_class_id: null, manufacturer: 'Acme, Inc', description: 'Line one\nline "two"' },
   { ...base, id: '22222222-2222-4222-8222-222222222222', name: 'Cat6 plenum', category: 'Cable', unit: 'ft', measure: 'length', unit_cost_cents: 18.5, labour_hours_per_unit: 0.01, labour_class_id: 'c-tech', is_active: false },
@@ -34,7 +34,7 @@ describe('parseItemsCsv', () => {
     expect(out.errors).toEqual([])
     expect(Object.keys(out.rows[1]).sort()).toEqual(Object.keys(out.rows[0]).sort())
     // No type or capacity key on any row: the upsert leaves them as saved, and a new item gets the defaults.
-    for (const row of out.rows) for (const k of ['device_type', 'device_type_confirmed', 'ports', 'poe_watts', 'supplier_id']) expect(row).not.toHaveProperty(k)
+    for (const row of out.rows) for (const k of ['device_type', 'device_type_confirmed', 'device_style', 'ports', 'poe_watts', 'supplier_id']) expect(row).not.toHaveProperty(k)
   })
 
   it('reads a file that has been through Excel', () => {

@@ -1,23 +1,30 @@
 'use client'
-// Office home: a grid of widgets each office person arranges for themselves (Customize → move, size, add, remove → Save layout).
+// Office home: four number tiles, then a grid of widgets each office person arranges for themselves
+// (Customize → move, size, add, remove → Save layout).
 import {
   closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Settings2 } from 'lucide-react'
 import { memo, useState } from 'react'
 import { toast } from 'sonner'
+import { KpiTiles } from '@/components/home/kpi-tiles'
+import { BacklogWidget } from '@/components/home/widgets/backlog'
 import { HoursWidget } from '@/components/home/widgets/hours'
 import { LaborWidget } from '@/components/home/widgets/labor'
 import { MarginsWidget } from '@/components/home/widgets/margins'
 import { MoneyWidget } from '@/components/home/widgets/money'
 import { OnSiteWidget } from '@/components/home/widgets/onsite'
 import { CONTROL, PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
+import { ProblemsWidget } from '@/components/home/widgets/problems'
+import { RiskWidget } from '@/components/home/widgets/risk'
 import { ScheduleWidget } from '@/components/home/widgets/schedule'
 import { TodoWidget } from '@/components/home/widgets/todo'
 import { WeekWidget } from '@/components/home/widgets/week'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { CARD as STUDIO_CARD, PageHead } from '@/components/ui/studio-page'
 import {
   addWidget, DEFAULT_LAYOUT, fetchLayout, hiddenWidgets, homeLayoutKey, LayoutChangedError, moveWidget, nextSize, removeWidget, resizeWidget,
   saveLayout, SIZE_LABELS, WIDGETS, type SavedLayout, type Widget, type WidgetId, type WidgetSize,
@@ -26,17 +33,19 @@ import { createClient } from '@/lib/supabase/client'
 import { useIsPhone } from '@/lib/use-is-phone'
 
 // Memoized: a drag re-renders the tiles, never the widgets inside them.
-const BODY: Record<WidgetId, React.ComponentType> = {
+const BODY: Record<WidgetId, React.ComponentType<{ withoutProblems?: boolean }>> = {
+  problems: memo(ProblemsWidget), risk: memo(RiskWidget), backlog: memo(BacklogWidget),
   todo: memo(TodoWidget), onsite: memo(OnSiteWidget), week: memo(WeekWidget), labor: memo(LaborWidget),
   schedule: memo(ScheduleWidget), hours: memo(HoursWidget), money: memo(MoneyWidget),
   margins: memo(MarginsWidget),
 }
-// One column on a phone; two from 768 px; four from 1280 px, where Small, Medium, Large and Full width all differ.
-const SPAN: Record<WidgetSize, string> = { s: '', m: 'md:col-span-2', l: 'md:col-span-2 xl:col-span-3', f: 'md:col-span-2 xl:col-span-4' }
+// Cards stack on a phone and a tablet; two columns from 1024 px, where every card but Full width takes one so the
+// mockup's pairs sit side by side; four from 1280 px, where Small, Medium, Large and Full width all differ.
+const SPAN: Record<WidgetSize, string> = { s: '', m: 'xl:col-span-2', l: 'xl:col-span-3', f: 'lg:col-span-2 xl:col-span-4' }
 const SELECT = `${CONTROL} min-h-8 rounded-md border bg-background px-2 text-sm`
 
-function Tile({ widget, index, editing, busy, phone, onChange }: {
-  widget: Widget; index: number; editing: boolean; busy: boolean; phone: boolean; onChange: (next: (l: Widget[]) => Widget[]) => void
+function Tile({ widget, index, editing, busy, phone, withoutProblems, onChange }: {
+  widget: Widget; index: number; editing: boolean; busy: boolean; phone: boolean; withoutProblems: boolean; onChange: (next: (l: Widget[]) => Widget[]) => void
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: widget.id, disabled: !editing || busy })
   const { title, sizes } = WIDGETS[widget.id]
@@ -78,12 +87,12 @@ function Tile({ widget, index, editing, busy, phone, onChange }: {
           <span className="sr-only">Position {index + 1}</span>
         </div>
       )}
-      <Body />
+      <Body withoutProblems={withoutProblems} />
     </div>
   )
 }
 
-export function Dashboard({ children }: { children: React.ReactNode }) {
+export function Dashboard({ eyebrow, title, actions }: { eyebrow: React.ReactNode; title: React.ReactNode; actions: React.ReactNode }) {
   const queryClient = useQueryClient()
   const phone = useIsPhone()
   const layout = useQuery({ queryKey: homeLayoutKey, queryFn: () => fetchLayout(createClient()) })
@@ -133,13 +142,12 @@ export function Dashboard({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3" data-dashboard-header>
-        <div className="flex flex-wrap items-center gap-3">{children}</div>
-        {!editing ? (
+      <header data-dashboard-header>
+        <PageHead eyebrow={eyebrow} title={title} actions={<>{actions}{!editing ? (
           <Button variant="outline" className={CONTROL} disabled={!layout.data || layout.isError}
-            onClick={() => { setReadAt(layout.data!.updatedAt); setDraft(layout.data!.widgets) }}>Customize</Button>
+            onClick={() => { setReadAt(layout.data!.updatedAt); setDraft(layout.data!.widgets) }}><Settings2 aria-hidden />Customize</Button>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {!phone && hidden.length > 0 && (
               <select aria-label="Add widget" className={SELECT} value="" disabled={busy}
                 onChange={(e) => e.target.value && change((l) => addWidget(l, e.target.value as WidgetId))}>
@@ -150,24 +158,25 @@ export function Dashboard({ children }: { children: React.ReactNode }) {
             {!phone && <Button variant="outline" className={CONTROL} disabled={busy} onClick={() => setDraft(DEFAULT_LAYOUT)}>Reset to default</Button>}
             <Button variant="ghost" className={CONTROL} disabled={busy} onClick={() => setDraft(null)}>Cancel</Button>
             <Button className={CONTROL} disabled={busy || changed} onClick={() => save.mutate(draft)}>Save layout</Button>
-          </div>
-        )}
+          </>
+        )}</>} />
       </header>
       {layout.isError && <LoadError what="your layout" onRetry={() => layout.refetch()} />}
       {changed && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/50 px-4 py-3 text-sm">
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-status-block bg-status-block-50 px-4 py-3 text-sm text-status-block-ink">
           <span>Your layout changed in another tab. Reload to see it.</span>
           <Button variant="outline" size="sm" className={CONTROL} onClick={reload}>Reload</Button>
         </div>
       )}
       {editing && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-ink-muted">
           Drag a widget by its handle, or focus the handle and press Space, the arrow keys, then Space.{phone ? '' : ' Pick a size from its menu or step through the sizes.'}
         </p>
       )}
 
+      <KpiTiles />
       {!shown ? <PlaceholderRows count={4} /> : shown.length === 0 ? (
-        <p className="rounded-lg border bg-muted/20 px-4 py-6 text-sm text-muted-foreground">No widgets. Customize, then Add widget.</p>
+        <p className={`${STUDIO_CARD} text-sm text-ink-muted`}>No widgets. Customize, then Add widget.</p>
       ) : (
         <DndContext
           id="home-dashboard"
@@ -184,8 +193,11 @@ export function Dashboard({ children }: { children: React.ReactNode }) {
           }}
         >
           <SortableContext items={shown.map((w) => w.id)} strategy={rectSortingStrategy}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" data-dashboard>
-              {shown.map((w, i) => <Tile key={w.id} widget={w} index={i} editing={editing} busy={busy} phone={phone} onChange={change} />)}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4" data-dashboard>
+              {shown.map((w, i) => (
+                <Tile key={w.id} widget={w} index={i} editing={editing} busy={busy} phone={phone} onChange={change}
+                  withoutProblems={w.id === 'todo' && shown.some((x) => x.id === 'problems')} />
+              ))}
             </div>
           </SortableContext>
         </DndContext>

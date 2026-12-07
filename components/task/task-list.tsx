@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { ChevronDownIcon, ChevronRightIcon, Package } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { AssigneePicker, type TaskProfile } from '@/components/task/assignee-picker'
+import { AssigneePicker, BulkPeopleButton, type TaskProfile } from '@/components/task/assignee-picker'
 import { TaskDialog } from '@/components/task/task-dialog'
 import { QuickAddTask } from '@/components/task/quick-add'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,7 @@ export const localToday = phoenixToday
 
 export const officeJobHref = (jobId: string) => `/jobs/${jobId}?tab=tasks`
 
-export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref = officeJobHref, canDelete = true, lineItemsByTask }: {
+export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref = officeJobHref, canDelete = true, lineItemsByTask, visitCrew }: {
   tasks: Task[]    // what the filter lets through
   allTasks: Task[] // unfiltered: a new task goes after the last one in its status, shown or not
   job?: Task['job'] // the job quick-add adds to; left out on the all-jobs screen, which has no quick-add
@@ -36,6 +36,7 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
   jobHref?: (jobId: string) => string
   canDelete?: boolean
   lineItemsByTask?: Record<string, TaskLineItem[]>
+  visitCrew?: string[] // people on this job's visits: with its task assignees, the pickers list them first
 }) {
   const [today] = useState(localToday)
   const [collapsed, setCollapsed] = useState<TaskStatus[]>([])
@@ -43,6 +44,8 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
   const [editingId, setEditingId] = useState<string | null>(null)
   const [assignFor, setAssignFor] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  // Ticked rows, for the bulk Assign / Unassign. Only ticked rows still shown count.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
   const root = useRef<HTMLDivElement>(null)
   // A row that changes status is drawn again in another group; this puts the focus back on it.
   const refocus = useRef<string | null>(null)
@@ -71,6 +74,12 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
   const shown = groups.filter((g) => !collapsed.includes(g.status)).flatMap((g) => g.tasks)
   // Roving tabindex: Tab reaches one row, the arrows move between rows.
   const tabbable = shown.some((t) => t.id === focusId) ? focusId : shown[0]?.id
+  const selected = shown.filter((t) => ticked.has(t.id))
+  const allTicked = shown.length > 0 && selected.length === shown.length
+  const tick = (id: string, on: boolean) => setTicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
+  // On one job: the people on its tasks and visits are listed first in every picker.
+  const onJob = job ? new Set([...allTasks.flatMap((t) => t.assigneeIds), ...(visitCrew ?? [])]) : undefined
+  const assignedOnSelected = new Set(selected.flatMap((t) => t.assigneeIds))
 
   function onKeyDown(e: React.KeyboardEvent) {
     const el = e.target as HTMLElement
@@ -103,6 +112,24 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
   return (
     <>
       <div ref={root} className="flex flex-col gap-3" onKeyDown={onKeyDown}>
+        {shown.length > 0 && (
+          <div role="toolbar" aria-label="Selected tasks" className="flex flex-wrap items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 px-1 max-lg:min-h-11 pointer-coarse:min-h-11">
+              <input type="checkbox" className="size-4" checked={allTicked} ref={(el) => { if (el) el.indeterminate = selected.length > 0 && !allTicked }}
+                onChange={(e) => setTicked(e.target.checked ? new Set(shown.map((t) => t.id)) : new Set())} />
+              {selected.length ? `${selected.length} selected` : 'Select all'}
+            </label>
+            {selected.length > 0 && (
+              <>
+                <BulkPeopleButton label="Assign…" profiles={profiles} onJob={onJob}
+                  onPick={(userId) => selected.filter((t) => !t.assigneeIds.includes(userId)).forEach((t) => dispatch({ type: 'task.assign', id: t.id, userId }))} />
+                <BulkPeopleButton label="Unassign…" profiles={profiles} onJob={onJob} only={assignedOnSelected} disabled={assignedOnSelected.size === 0}
+                  onPick={(userId) => selected.filter((t) => t.assigneeIds.includes(userId)).forEach((t) => dispatch({ type: 'task.unassign', id: t.id, userId }))} />
+                <Button variant="ghost" size="sm" className="max-lg:min-h-11 pointer-coarse:min-h-11" onClick={() => setTicked(new Set())}>Clear</Button>
+              </>
+            )}
+          </div>
+        )}
         {groups.map((g) => {
           const open = !collapsed.includes(g.status)
           return (
@@ -115,7 +142,7 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                   onClick={() => setCollapsed(open ? [...collapsed, g.status] : collapsed.filter((s) => s !== g.status))}
                 >
                   {open ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
-                  {g.label} <span className="font-normal text-muted-foreground">{g.tasks.length}</span>
+                  {g.label} <span className="font-normal text-ink-muted">{g.tasks.length}</span>
                 </button>
                 {/* Nothing is made Blocked without a reason, so the Blocked group has no quick-add. */}
                 {job && g.status !== 'blocked' && (
@@ -133,6 +160,9 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                       onFocus={(e) => e.target === e.currentTarget && setFocusId(t.id)}
                       className="flex flex-wrap items-center gap-2 border-b px-1 py-1.5 outline-none focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
                     >
+                      <label className="-my-1 grid place-items-center self-stretch px-1 max-lg:min-w-11 pointer-coarse:min-w-11">
+                        <input type="checkbox" className="size-4" aria-label={`Select ${t.title}`} checked={ticked.has(t.id)} onChange={(e) => tick(t.id, e.target.checked)} />
+                      </label>
                       <div className="flex min-w-40 flex-1 flex-col items-start">
                         {editingId === t.id ? (
                           <Input
@@ -159,9 +189,9 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                           </button>
                         )}
                         {t.punch && <Badge variant="outline">Punch</Badge>}
-                        {t.status === 'blocked' && <span className="text-xs break-words text-muted-foreground">{t.blockedBy?.reason ?? 'No reason recorded'}</span>}
+                        {t.status === 'blocked' && <span className="text-xs break-words text-ink-muted">{t.blockedBy?.reason ?? 'No reason recorded'}</span>}
                         {!job && (
-                          <Link href={jobHref(t.job.id)} className="text-xs text-muted-foreground underline">
+                          <Link href={jobHref(t.job.id)} className="text-xs text-ink-muted underline">
                             {jobLabel(t.job.job_number, t.job.phase_no)} · {t.job.title}
                           </Link>
                         )}
@@ -186,6 +216,7 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                         open={assignFor === t.id}
                         onOpenChange={(o) => setAssignFor(o ? t.id : null)}
                         onToggle={(userId, on) => dispatch({ type: on ? 'task.assign' : 'task.unassign', id: t.id, userId })}
+                        onJob={onJob}
                       />
                       <input
                         type="date"
@@ -200,7 +231,7 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                       <select aria-label="Status" className={selectClass} value={t.status} onChange={(e) => update(t.id, { status: e.target.value as TaskStatus })}>
                         {TASK_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                       </select>
-                      <span title="Budget hours" className="w-16 text-right text-sm tabular-nums text-muted-foreground">
+                      <span title="Budget hours" className="w-16 text-right text-sm tabular-nums text-ink-muted">
                         {t.budgetHours === null ? '–' : `${formatHours(t.budgetHours)} h`}
                       </span>
                       <Button variant="outline" size="sm" onClick={() => setOpenId(t.id)}>Open</Button>

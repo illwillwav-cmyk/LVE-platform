@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from 'cn'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { LoadError } from '@/components/load-error'
@@ -47,11 +48,12 @@ export function pickCustomers<C extends Parameters<typeof pickerKeywords>[0]>(
 }
 
 export type PickedPlace = { customerId: string; propertyId: string | null; customerName: string; siteAddress: string }
-export function CustomerPicker({ value, onChange, refresh = true, site = true }: {
+export function CustomerPicker({ value, onChange, refresh = true, site = true, touch = false }: {
   value: { customerId: string | null; propertyId: string | null }
   onChange: (v: PickedPlace) => void
   refresh?: boolean   // the background Jobber refresh is office only; supervisors' screens turn it off
   site?: boolean      // false: pick only the customer, no Site select
+  touch?: boolean     // Studio pages on a phone: 44 px search and Site, 16 px text so iOS doesn't zoom on tap
 }) {
   const queryClient = useQueryClient()
   const load = useQuery(customersQuery)
@@ -77,7 +79,7 @@ export function CustomerPicker({ value, onChange, refresh = true, site = true }:
   return (
     <div className="flex flex-col gap-2 text-sm">
       {syncFailed && <p className="text-muted-foreground">Couldn&apos;t refresh from Jobber — showing saved customers</p>}
-      <Command shouldFilter={false} className="rounded-md border">
+      <Command shouldFilter={false} className={cn('rounded-md border', touch && 'max-lg:**:data-[slot=input-group]:h-11! max-sm:**:data-[slot=command-input]:text-base')}>
         <CommandInput placeholder="Search customers" value={query} onValueChange={setQuery} />
         <CommandList>
           <CommandEmpty>{load.isPending ? 'Loading…' : 'No customer found. Add it on the Customers page, or in Jobber and Sync.'}</CommandEmpty>
@@ -105,7 +107,7 @@ export function CustomerPicker({ value, onChange, refresh = true, site = true }:
       {chosen && site && (
         <select
           aria-label="Site"
-          className="h-8 rounded-md border bg-background px-2"
+          className={cn('h-8 rounded-md border bg-background px-2', touch && 'max-lg:min-h-11! max-sm:text-base')}
           value={value.propertyId ?? ''}
           onChange={(e) => {
             const site = chosen.properties.find((p) => p.id === e.target.value)

@@ -1,6 +1,6 @@
 'use client'
 
-// Supervisor only: the field app's home ("Start your day"). Crew-safe: no money imports, 16px+ text, 44px+ controls.
+// The field app's home ("Start your day"), for supervisors and office in field mode. Crew-safe: no money imports, 16px+ text, 44px+ controls.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
@@ -8,6 +8,8 @@ import { useState } from 'react'
 import { LoadError } from '@/components/load-error'
 import { NewServiceCallButton } from '@/components/service/service-call-dialog'
 import { OnSiteBanner } from '@/components/tech/on-site-banner'
+import { LargeTitle, todayEyebrow } from '@/components/tech/ui/large-title'
+import { WeatherStrip } from '@/components/field/weather-strip'
 import { Button } from '@/components/ui/button'
 import { fetchFieldHome, fieldHomeKey, sortFieldJobs, startYourDay, supervisorBadgesKey, type FieldHome as Home } from '@/lib/field'
 import { jobLabel } from '@/lib/job-common'
@@ -79,7 +81,7 @@ export function FieldHome() {
   })
 
   if (!home) {
-    return load.isError ? <LoadError phone what="the field home" onRetry={() => load.refetch()} /> : <p className="text-base text-muted-foreground">Loading…</p>
+    return load.isError ? <LoadError phone what="the field home" onRetry={() => load.refetch()} /> : <p className="text-base text-ink-muted">Loading…</p>
   }
 
   const counts = startYourDay(home, home.crew)
@@ -120,17 +122,16 @@ export function FieldHome() {
 
   return (
     <div className="flex flex-col gap-6 text-base">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">
-          {greeting()}
-          {firstName ? `, ${firstName}.` : '.'}
-        </h1>
-        <p className="text-base text-muted-foreground">
+      <div className="flex flex-col gap-1">
+        <LargeTitle eyebrow={todayEyebrow()} title={`${greeting()}${firstName ? `, ${firstName}.` : '.'}`} />
+        <p className="text-base text-ink2">
           {needsCount === 0
             ? 'All clear right now.'
             : `${needsCount} ${needsCount === 1 ? 'thing needs' : 'things need'} you.`}
         </p>
-      </header>
+      </div>
+
+      <WeatherStrip />
 
       <NewServiceCallButton area="field" className="h-11 self-start px-4 text-base" />
 
@@ -138,7 +139,7 @@ export function FieldHome() {
       <OnSiteBanner jobHref={(id) => `/field/jobs/${id}`} />
 
       <section aria-labelledby="start-day-heading" className="flex flex-col gap-2">
-        <h2 id="start-day-heading" className="text-base font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 id="start-day-heading" className="text-base font-semibold uppercase tracking-wide text-ink-muted">
           Start your day
         </h2>
         <ol className="flex flex-col gap-2">
@@ -149,15 +150,15 @@ export function FieldHome() {
                 <span
                   aria-hidden
                   className={`flex size-7 shrink-0 items-center justify-center rounded-full text-base font-semibold ${
-                    done ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'
+                    done ? 'bg-muted text-ink-muted' : 'bg-primary/10 text-primary'
                   }`}
                 >
                   {done ? <Check className="size-4" /> : s.num}
                 </span>
-                <span className={`min-w-0 flex-1 break-words ${done ? 'text-muted-foreground' : 'font-medium text-foreground'}`}>
+                <span className={`min-w-0 flex-1 break-words ${done ? 'text-ink-muted' : 'font-medium text-foreground'}`}>
                   {done ? s.zeroLabel : s.activeLabel}
                 </span>
-                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
               </>
             )
             return (
@@ -190,9 +191,9 @@ export function FieldHome() {
             {home.roadblocks.slice(0, SHOWN).map((r) => (
               <li key={r.id}>
                 <Link href={`/field/jobs/${r.jobId}`} className="flex min-h-11 flex-col gap-1 rounded-lg border p-3 hover:bg-muted">
-                  <span className="font-mono text-muted-foreground">{jobLabel(r.jobNumber, r.jobPhase)}{r.taskTitle && ` · ${r.taskTitle}`}</span>
+                  <span className="font-mono text-ink-muted">{jobLabel(r.jobNumber, r.jobPhase)}{r.taskTitle && ` · ${r.taskTitle}`}</span>
                   <span className="font-medium break-words whitespace-pre-wrap">{r.reason}</span>
-                  <span className="text-muted-foreground">{r.who} · {ago(r.createdAt)}</span>
+                  <span className="text-ink-muted">{r.who} · {ago(r.createdAt)}</span>
                 </Link>
               </li>
             ))}
@@ -211,13 +212,13 @@ export function FieldHome() {
             <Button variant="outline" className="h-11 px-4 text-base" onClick={() => close.mutate(failed.task)}>Retry</Button>
           </p>
         )}
-        {home.review.length === 0 ? <p className="text-muted-foreground">Nothing is waiting to be closed.</p> : (
+        {home.review.length === 0 ? <p className="text-ink-muted">Nothing is waiting to be closed.</p> : (
           <ul className="flex flex-col gap-2">
             {home.review.slice(0, SHOWN).map((t) => (
               <li key={t.id} className="flex items-center gap-3 rounded-lg border p-3">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-medium break-words">{t.title}</span>
-                  <Link href={`/field/jobs/${t.jobId}`} className="flex min-h-11 items-center self-start font-mono text-muted-foreground underline">{jobLabel(t.jobNumber, t.jobPhase)}</Link>
+                  <Link href={`/field/jobs/${t.jobId}`} className="flex min-h-11 items-center self-start font-mono text-ink-muted underline">{jobLabel(t.jobNumber, t.jobPhase)}</Link>
                 </div>
                 <Button className="h-11 px-5 text-base" onClick={() => close.mutate({ id: t.id, title: t.title })}>Done</Button>
               </li>
@@ -232,18 +233,18 @@ export function FieldHome() {
       <section id="crew" className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Crew today</h2>
         {home.crew.length === 0 ? (
-          <p className="text-muted-foreground">No crew members listed yet.</p>
+          <p className="text-ink-muted">No crew members listed yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {home.crew.map((c) => (
               <li key={c.userId} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border p-3">
                 <span className="font-medium break-words">{c.name}</span>
                 {c.onSiteAt ? (
-                  <span className="text-muted-foreground break-words">
+                  <span className="text-ink-muted break-words">
                     {c.onSiteAt} · on site since {c.since}
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">
+                  <span className="text-ink-muted">
                     not checked in · {c.openTasks === 1 ? '1 open task' : `${c.openTasks} open tasks`}
                   </span>
                 )}
@@ -256,17 +257,17 @@ export function FieldHome() {
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Jobs</h2>
         {sortedJobs.length === 0 ? (
-          <p className="text-muted-foreground">No active jobs. Jobs appear here when the office accepts a bid.</p>
+          <p className="text-ink-muted">No active jobs. Jobs appear here when the office accepts a bid.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {sortedJobs.map((j) => (
               <li key={j.id}>
                 <Link href={`/field/jobs/${j.id}`} className="flex min-h-11 flex-col gap-1 rounded-lg border p-3 hover:bg-muted">
                   <span className="font-medium break-words">
-                    {j.title} · <span className="font-mono text-muted-foreground">{jobLabel(j.job_number, j.phase_no)}</span>
+                    {j.title} · <span className="font-mono text-ink-muted">{jobLabel(j.job_number, j.phase_no)}</span>
                   </span>
-                  <span className="break-words text-muted-foreground">{j.customer_name}</span>
-                  <span className="text-muted-foreground">
+                  <span className="break-words text-ink-muted">{j.customer_name}</span>
+                  <span className="text-ink-muted">
                     {j.openRoadblocks > 0 && `${j.openRoadblocks === 1 ? '1 problem' : `${j.openRoadblocks} problems`} · `}
                     {j.review > 0 && `${j.review} to review · `}
                     {j.unassigned > 0 && `${j.unassigned} unassigned · `}

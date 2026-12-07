@@ -28,6 +28,8 @@ test('Sites search finds a site by Jobber job number and opens the note match on
 
   await page.goto('/login')
   await signIn(page)
+  // Sites sits under the sidebar's "Other pages", closed on Home.
+  await page.getByRole('button', { name: 'Other pages' }).click()
   await page.getByRole('link', { name: 'Sites', exact: true }).click()
   await page.getByLabel('Search sites').fill('2298')
   const hit = page.getByRole('link', { name: /77 Turnstile Way/ })

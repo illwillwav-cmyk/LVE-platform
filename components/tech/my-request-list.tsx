@@ -6,12 +6,12 @@ import type { MyRoadblockRow } from '@/lib/roadblocks'
 
 const JobLink = ({ job }: { job: MyRequestRow['job'] }) => job
   ? <Link href={`/my/jobs/${job.id}`} className="flex min-h-11 items-center self-start font-mono underline">{jobLabel(job.job_number, job.phase_no)}</Link>
-  : <p className="text-muted-foreground">a job you are no longer on</p>
+  : <p className="text-ink-muted">a job you are no longer on</p>
 
 // The tech's own problem reports, then their requests, on every job, each with what the office did. No price: the
 // rows have none. No photos: they are on the job.
 export function MyRequestList({ rows, problems = [] }: { rows: MyRequestRow[]; problems?: MyRoadblockRow[] }) {
-  if (rows.length === 0 && problems.length === 0) return <p className="text-muted-foreground">No roadblocks.</p>
+  if (rows.length === 0 && problems.length === 0) return <p className="text-ink-muted">No roadblocks.</p>
   return (
     <ul className="flex flex-col">
       {problems.map((r) => (
@@ -35,7 +35,7 @@ export function MyRequestList({ rows, problems = [] }: { rows: MyRequestRow[]; p
           </p>
           {r.status_note && <p className="break-words">{requestStatusLabel[r.status]}: {r.status_note}</p>}
           <JobLink job={r.job} />
-          {r.needed_by && <p className="text-muted-foreground">needed by {shortDay(r.needed_by)}</p>}
+          {r.needed_by && <p className="text-ink-muted">needed by {shortDay(r.needed_by)}</p>}
         </li>
       ))}
     </ul>

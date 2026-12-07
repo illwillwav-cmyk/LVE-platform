@@ -1,16 +1,21 @@
 'use client'
 
+import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { CheckCircle2, Circle, CircleDot, Truck } from 'lucide-react'
 import { LoadError } from '@/components/load-error'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MonoId, ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
+import {
+  CARD_ROW, CARD_ROWS, CELL_SUB, CHIP_BAR, CHIP_COUNT, CHIP_FILTER, EmptyState, PageHead, StudioCard, StudioPage, TBL, TBL_CELL, TBL_HEAD, TOUCH,
+} from '@/components/ui/studio-page'
 import { jobLabel } from '@/lib/job-common'
 import { formatCents } from '@/lib/money'
 import { fetchPoMoneyByPo, poMoneyByPoKey } from '@/lib/po-cost'
-import { fetchAllPurchaseOrders, poStatusMeta, purchasingQueueKey, type PoStatus } from '@/lib/purchasing'
+import type { PinTone } from '@/lib/plans'
+import { fetchAllPurchaseOrders, poStatusMeta, poTone, purchasingQueueKey, type PoStatus } from '@/lib/purchasing'
 import { matchesAll } from '@/lib/search'
 import { createClient } from '@/lib/supabase/client'
 
@@ -24,6 +29,8 @@ const FILTERS: { id: Filter; label: string; match: (s: PoStatus) => boolean }[] 
   { id: 'done', label: 'Picked Up / On Site', match: (s) => s === 'picked_up' || s === 'on_site' },
   { id: 'all', label: 'All', match: () => true },
 ]
+
+const TONE_ICON: Partial<Record<PinTone, typeof Circle>> = { scheduled: Truck, prog: CircleDot, done: CheckCircle2 }
 
 export default function PurchasingPage() {
   const [filter, setFilter] = useState<Filter>('open')
@@ -48,87 +55,109 @@ export default function PurchasingPage() {
   }, [load.data, filter, q])
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">Purchasing &amp; Material Staging</h1>
-          <p className="text-sm text-muted-foreground">
-            Vendor POs generated from job BOMs — issue POs, track deliveries, stage shop pickups, or push materials to site inventory.
-          </p>
-        </div>
-      </header>
+    <StudioPage>
+      <PageHead eyebrow="Vendor POs from job BOMs" title="Purchasing" />
 
-      <Input type="search" aria-label="Search purchase orders" placeholder="Search…" className="h-9 w-full sm:w-64" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="flex flex-wrap gap-1.5">
-        {FILTERS.map((f) => {
-          const count = (load.data ?? []).filter((r) => f.match(r.status as PoStatus)).length
-          return (
-            <Button
-              key={f.id}
-              size="sm"
-              variant={filter === f.id ? 'default' : 'outline'}
-              onClick={() => setFilter(f.id)}
-            >
-              {f.label} ({count})
-            </Button>
-          )
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input type="search" aria-label="Search purchase orders" placeholder="Search…" className="h-9 w-full bg-surface max-lg:h-11 sm:w-64 pointer-coarse:h-11" value={q} onChange={(e) => setQ(e.target.value)} />
+        {/* One sideways-scrolling row on a phone, so the list starts on the first screen. */}
+        <div role="group" aria-label="Filter purchase orders" className={cn(CHIP_BAR, 'min-w-0 max-sm:w-full max-sm:pb-1')}>
+          {FILTERS.map((f) => {
+            const count = (load.data ?? []).filter((r) => f.match(r.status as PoStatus)).length
+            return (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} className={cn(CHIP_FILTER, TOUCH)} onClick={() => setFilter(f.id)}>
+                {f.label} <span className={CHIP_COUNT}>({count})</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {load.isError ? (
         <LoadError what="the purchasing queue" onRetry={() => load.refetch()} />
-      ) : load.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      ) : rows.length === 0 ? (
-        <p className="rounded-md border p-6 text-sm text-muted-foreground">
-          No vendor purchase orders in this view. Open any job → <strong>Materials</strong> tab and click <strong>Generate Vendor POs from BOM</strong> to create them.
-        </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm [&_td]:px-3 [&_th]:px-3">
-            <thead>
-              <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <th className="py-2">Job</th>
-                <th>Vendor</th>
-                <th>PO #</th>
-                <th>Status</th>
-                <th>Fulfillment / Staging</th>
-                <th>Expected</th>
-                <th className="text-right">Items</th>
-                <th className="text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
+        <StudioCard title="Purchase orders" count={load.isLoading ? undefined : rows.length}>
+          {load.isLoading ? (
+            <EmptyState>Loading…</EmptyState>
+          ) : rows.length === 0 ? (
+            <EmptyState>
+              No vendor purchase orders in this view. Open any job → <strong>Materials</strong> tab and click <strong>Generate Vendor POs from BOM</strong> to create them.
+            </EmptyState>
+          ) : (<>
+            {/* A phone gets one row per PO, status up front; the table starts at sm. */}
+            <ul aria-label="Purchase orders" className={cn(CARD_ROWS, 'sm:hidden')}>
               {rows.map((r) => {
-                const meta = poStatusMeta(r.status)
+                const tone = poTone(r.status)
+                const Icon = TONE_ICON[tone] ?? Circle
                 return (
-                  <tr key={r.id} className="border-b last:border-b-0 hover:bg-muted/20">
-                    <td className="py-2">
-                      {r.job ? (
-                        <Link href={`/jobs/${r.job.id}?tab=materials`} className="font-medium underline">
-                          <span className="mr-1.5 font-mono text-xs text-muted-foreground">{jobLabel(r.job.job_number, r.job.phase_no)}</span>
-                          {r.job.title}
-                        </Link>
-                      ) : '—'}
-                      {r.job?.customer_name && <div className="text-xs text-muted-foreground">{r.job.customer_name}</div>}
-                    </td>
-                    <td className="font-medium">{r.vendor_name || 'Unassigned Vendor'}</td>
-                    <td className="font-mono text-xs">{r.po_number || '—'}</td>
-                    <td><Badge variant="outline" className={meta.tone}>{meta.label}</Badge></td>
-                    <td className="text-xs">
-                      <div>{r.fulfillment_method === 'site_delivery' ? 'Push to Site' : 'Shop Pickup'}</div>
-                      {r.staging_location && <div className="text-muted-foreground">{r.staging_location}</div>}
-                    </td>
-                    <td className="text-xs tabular-nums">{r.expected_date ?? '—'}</td>
-                    <td className="text-right tabular-nums">{r.item_count}</td>
-                    <td className="text-right font-medium tabular-nums">{byPo[r.id] ? formatCents(byPo[r.id].orderedCents) : '—'}</td>
-                  </tr>
+                  <li key={r.id} className={cn(CARD_ROW, ROW_EDGE[tone], 'flex-col items-start gap-1')}>
+                    {r.job ? (
+                      <Link href={`/jobs/${r.job.id}?tab=materials`} className="inline-flex min-h-11 items-center gap-1.5 font-semibold break-words text-ink hover:underline">
+                        <MonoId>{jobLabel(r.job.job_number, r.job.phase_no)}</MonoId>
+                        {r.job.title}
+                      </Link>
+                    ) : <span className="text-ink-muted">No job</span>}
+                    <span className="font-medium break-words text-ink">
+                      {r.vendor_name || 'Unassigned Vendor'}{r.po_number && <> · <MonoId>{r.po_number}</MonoId></>}
+                    </span>
+                    <StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip>
+                    <span className="text-base break-words text-ink-muted">
+                      {[r.job?.customer_name, r.fulfillment_method === 'site_delivery' ? 'Push to Site' : 'Shop Pickup', r.staging_location,
+                        r.expected_date && `Expected ${r.expected_date}`, `${r.item_count} items`, byPo[r.id] && formatCents(byPo[r.id].orderedCents)].filter(Boolean).join(' · ')}
+                    </span>
+                  </li>
                 )
               })}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+            <div className="overflow-x-auto max-sm:hidden">
+              <table className={cn(TBL, 'min-w-[760px]')}>
+                <thead>
+                  <tr>
+                    <th className={cn(TBL_HEAD, 'min-w-60')}>Job</th>
+                    <th className={TBL_HEAD}>Vendor · PO #</th>
+                    <th className={TBL_HEAD}>Status</th>
+                    <th className={TBL_HEAD}>Fulfillment</th>
+                    <th className={TBL_HEAD}>Expected</th>
+                    <th className={cn(TBL_HEAD, 'text-right')}>Items</th>
+                    <th className={cn(TBL_HEAD, 'text-right')}>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const tone = poTone(r.status)
+                    const Icon = TONE_ICON[tone] ?? Circle
+                    return (
+                      <tr key={r.id} className="hover:bg-sunken">
+                        <td className={TBL_CELL}>
+                          {r.job ? (
+                            <Link href={`/jobs/${r.job.id}?tab=materials`} className={cn('inline-flex items-center gap-1.5 font-semibold text-ink hover:underline', TOUCH)}>
+                              <MonoId>{jobLabel(r.job.job_number, r.job.phase_no)}</MonoId>
+                              {r.job.title}
+                            </Link>
+                          ) : '—'}
+                          {r.job?.customer_name && <span className={CELL_SUB}>{r.job.customer_name}</span>}
+                        </td>
+                        <td className={TBL_CELL}>
+                          <span className="font-medium text-ink">{r.vendor_name || 'Unassigned Vendor'}</span>
+                          <span className={cn(CELL_SUB, 'whitespace-nowrap')}>{r.po_number ? <MonoId>{r.po_number}</MonoId> : '—'}</span>
+                        </td>
+                        <td className={TBL_CELL}><StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip></td>
+                        <td className={cn(TBL_CELL, 'text-ink2')}>
+                          {r.fulfillment_method === 'site_delivery' ? 'Push to Site' : 'Shop Pickup'}
+                          {r.staging_location && <span className={CELL_SUB}>{r.staging_location}</span>}
+                        </td>
+                        <td className={cn(TBL_CELL, 'whitespace-nowrap text-ink2 tabular-nums')}>{r.expected_date ?? '—'}</td>
+                        <td className={cn(TBL_CELL, 'text-right text-ink2 tabular-nums')}>{r.item_count}</td>
+                        <td className={cn(TBL_CELL, 'text-right font-medium text-ink tabular-nums')}>{byPo[r.id] ? formatCents(byPo[r.id].orderedCents) : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>)}
+        </StudioCard>
       )}
-    </div>
+    </StudioPage>
   )
 }

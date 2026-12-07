@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Database } from '@/lib/database.types'
 import type { PageGeom } from './geometry'
-import { checkFile, sheetName, storeSheet } from './import'
+import { checkFile, sheetName, storeSheet, storeTiles } from './import'
 import { importPlan } from './render-plan'
 import { sheetPaths } from './sheet-images'
 
@@ -69,4 +69,12 @@ it('says which sheet has an image over the per-file limit, not that storage is f
 it('stops when cancelled', async () => {
   const c = new AbortController(); c.abort()
   await expect(storeSheet(db, src, sheet, draw, { ...o, signal: c.signal })).rejects.toBeDefined(); expect(upload).not.toHaveBeenCalled(); expect(rpc).not.toHaveBeenCalled()
+})
+
+it('stores a sheet\'s images under any path prefix and records nothing (a job\'s plans)', async () => {
+  const images = await storeTiles(db, 'jobs/j1', sheet, draw, o)
+  expect(images).toEqual(importPlan(E)); expect(upload).toHaveBeenCalledTimes(114)
+  expect(upload.mock.calls[0][0]).toBe('jobs/j1/s1/0/0_0'); expect(upload).toHaveBeenCalledWith('jobs/j1/s1/2/10_7', expect.any(Blob), expect.anything())
+  expect(rpc).not.toHaveBeenCalled()
+  expect(sheetPaths('jobs/j1', 's1', images)).toContain('jobs/j1/s1/thumb')
 })

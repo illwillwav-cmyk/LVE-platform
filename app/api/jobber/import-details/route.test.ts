@@ -21,6 +21,7 @@ vi.mock('@/lib/auth', () => {
   class ForbiddenError extends Error {}
   return { ForbiddenError, requireOffice: vi.fn() }
 })
+vi.mock('@/lib/view-as', () => ({ viewingAsRefusal: vi.fn(async () => null) }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
 vi.mock('@/lib/jobber', () => ({ getJobberClient: () => ({}) }))
 vi.mock('@/lib/jobber/sync', () => ({ importDetailsPage: vi.fn() }))

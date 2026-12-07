@@ -145,6 +145,8 @@ test('/costs lists the job until it is completed, then under Profit; WIP and bil
   await signIn(page)
 
   // 5. Running jobs: J-1001 is Over
+  // Job costs sits under the sidebar's "Other pages", closed on Home.
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Other pages' }).click()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Job costs', exact: true }).click()
   await expect(page).toHaveURL(/\/costs$/)
   const running = page.getByRole('main').locator('tbody tr').filter({ hasText: 'J-1001' })

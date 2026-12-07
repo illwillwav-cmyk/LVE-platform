@@ -6,9 +6,11 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { use, useEffect, useMemo, useState } from 'react'
 import { LoadError } from '@/components/load-error'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
+import {
+  CARD_BODY, CARD_PILL, CARD_ROWS, CELL_SUB, CHIP_BAR, CHIP_FILTER, EmptyState, PageHead, SEG, SEG_TAB, StudioCard, StudioPage,
+} from '@/components/ui/studio-page'
 import { phoenixDay } from '@/lib/special-costs'
 import {
   filterSites, groupByCustomer, pinned, SITE_CHIPS, siteAddressLine, siteSummariesQuery, siteTitle, sortSites,
@@ -19,7 +21,7 @@ import { createClient } from '@/lib/supabase/client'
 // Leaflet is fetched only when the Map tab opens, and never rendered on the server.
 const SitesMap = dynamic(() => import('@/components/site/sites-map'), {
   ssr: false,
-  loading: () => <p className="text-sm text-muted-foreground">Loading the map…</p>,
+  loading: () => <p className="text-sm text-ink-muted">Loading the map…</p>,
 })
 
 const jobNum = (matched: string) => {
@@ -40,8 +42,9 @@ const rowHref = (id: string, m: Match | undefined, jobberBySiteNum: Map<string, 
 const columns: [SiteSort, string][] = [
   ['site', 'Site'], ['customer', 'Customer'], ['address', 'Address'], ['open_jobs', 'Open jobs'], ['last_job_on', 'Last job'], ['device_count', 'Devices'],
 ]
-const grid = 'sm:grid sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.5fr)_5rem_6.5rem_4.5rem] sm:gap-3'
-const chipClass = 'min-h-11 shrink-0 rounded-full md:min-h-8'
+// Site and Customer share the first column (a 2-line cell), as in the mockup's tables.
+const grid = 'sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1.5fr)_5rem_6.5rem_4.5rem] sm:gap-3 sm:items-center'
+const sortClass = 'text-left hover:text-ink pointer-coarse:min-h-11'
 
 export default function SitesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const router = useRouter()
@@ -99,123 +102,130 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ vi
     return (
       <li key={s.id}>
         <Link href={rowHref(s.id, m, jobberBySiteNum)}
-          className={`flex flex-col gap-0.5 px-3 py-3 hover:bg-muted sm:py-2 ${grid}`}>
-          <span className="font-medium break-words">{siteTitle(s)}</span>
-          <span className="text-sm break-words text-muted-foreground sm:text-foreground">{s.customer_name}</span>
-          <span className="text-sm break-words">{siteAddressLine(s)}</span>
-          <span className="text-sm tabular-nums sm:text-right"><span className="sm:hidden">Open jobs: </span>{s.open_jobs}</span>
-          <span className="text-sm tabular-nums"><span className="sm:hidden">Last job: </span>{s.last_job_on ?? '—'}</span>
-          <span className="text-sm tabular-nums sm:text-right"><span className="sm:hidden">Devices: </span>{s.device_count}</span>
+          className={`flex flex-col gap-0.5 py-3 pr-4 pl-[18px] text-[13px] hover:bg-sunken max-sm:text-base sm:py-2.5 ${grid}`}>
+          <span className="min-w-0">
+            <span className="block font-semibold break-words text-ink">{siteTitle(s)}</span>
+            <span className={`${CELL_SUB} break-words`}>{s.customer_name}</span>
+          </span>
+          <span className="break-words text-ink2">{siteAddressLine(s)}</span>
+          <span className="tabular-nums sm:text-right"><span className="sm:hidden">Open jobs: </span>{s.open_jobs}</span>
+          <span className="tabular-nums"><span className="sm:hidden">Last job: </span>{s.last_job_on ?? '—'}</span>
+          <span className="tabular-nums sm:text-right"><span className="sm:hidden">Devices: </span>{s.device_count}</span>
           {m && (
-            <span className="text-sm break-words sm:col-span-6">
-              <span className="font-medium">{m.matched}</span>{m.snippet ? `: ${m.snippet}` : ''}
+            <span className={`${CELL_SUB} break-words sm:col-span-5`}>
+              <span className="font-medium text-ink2">{m.matched}</span>{m.snippet ? `: ${m.snippet}` : ''}
             </span>
           )}
         </Link>
       </li>
     )
   }
-  const list = (rows: SiteSummary[]) => <ul className="flex flex-col divide-y">{rows.map(row)}</ul>
+  const list = (rows: SiteSummary[]) => <ul className={CARD_ROWS}>{rows.map(row)}</ul>
   const noPin = shown.length - mapSites.length
+  const sortButton = (by: SiteSort, label: string, className = '') => (
+    <button key={by} type="button" onClick={() => sortBy(by)} className={`${sortClass} ${className}`}
+      aria-label={`Sort by ${label}`} aria-pressed={sort.by === by}>
+      {label}{sort.by === by ? (sort.desc ? ' ↓' : ' ↑') : ''}
+    </button>
+  )
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">Sites</h1>
-        <div role="tablist" aria-label="Sites view" className="ml-auto flex gap-1 rounded-md border p-0.5">
+    <StudioPage>
+      <PageHead eyebrow="People and places" title="Sites" actions={
+        <div role="tablist" aria-label="Sites view" className={SEG}>
           {(['list', 'map'] as const).map((v) => (
-            <Button key={v} role="tab" aria-selected={view === v} size="sm" variant={view === v ? 'default' : 'ghost'}
-              className="min-h-11 md:min-h-8" onClick={() => openView(v)}>
+            <button key={v} type="button" role="tab" aria-selected={view === v} className={SEG_TAB} onClick={() => openView(v)}>
               {v === 'list' ? 'List' : 'Map'}
-            </Button>
+            </button>
           ))}
         </div>
-      </div>
-      <Input type="search" aria-label="Search sites" placeholder="Job number, address, customer, or a note…"
-        className="h-11 w-full text-base sm:w-96 md:h-9 md:text-sm" value={text} onChange={(e) => setText(e.target.value)} />
-      {/* The chips scroll sideways inside their own bar on a phone, never the page. */}
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Quick filters">
-        {(Object.keys(SITE_CHIPS) as SiteChip[]).map((c) => (
-          <Button key={c} size="sm" variant={chips.includes(c) ? 'default' : 'outline'} aria-pressed={chips.includes(c)}
-            className={chipClass} onClick={() => toggleChip(c)}>
-            {SITE_CHIPS[c].label}
-          </Button>
-        ))}
-        {view === 'list' && (
-          <Button size="sm" variant={grouped ? 'default' : 'outline'} aria-pressed={grouped} className={chipClass} onClick={() => setGrouped((g) => !g)}>
-            Group by customer
-          </Button>
-        )}
+      } />
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <Input type="search" aria-label="Search sites" placeholder="Job number, address, customer, or a note…"
+          className="h-11 w-full bg-surface text-base sm:w-96 md:h-9 md:text-sm pointer-coarse:h-11" value={text} onChange={(e) => setText(e.target.value)} />
+        {/* The chips scroll sideways inside their own bar on a phone, never the page. */}
+        <div className={`${CHIP_BAR} -mx-1 px-1 pb-1`} role="group" aria-label="Quick filters">
+          {(Object.keys(SITE_CHIPS) as SiteChip[]).map((c) => (
+            <button key={c} type="button" aria-pressed={chips.includes(c)} className={CHIP_FILTER} onClick={() => toggleChip(c)}>
+              {SITE_CHIPS[c].label}
+            </button>
+          ))}
+          {view === 'list' && (
+            <button type="button" aria-pressed={grouped} className={CHIP_FILTER} onClick={() => setGrouped((g) => !g)}>
+              Group by customer
+            </button>
+          )}
+        </div>
       </div>
       {load.isError && <LoadError what="the sites" onRetry={() => load.refetch()} />}
       {search.isError && <LoadError what="the job and note matches" onRetry={() => search.refetch()} />}
-      {!load.data && !load.isError && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {!load.data && !load.isError && <p className="text-sm text-ink-muted max-sm:text-base">Loading…</p>}
 
       {load.data && view === 'map' && (
-        <>
-          <p className="text-sm text-muted-foreground">
-            {mapSites.length} site{mapSites.length === 1 ? '' : 's'} on the map.
-            {noPin > 0 && ` ${noPin} site${noPin === 1 ? ' has' : 's have'} no pin yet (no check-in).`}
-          </p>
-          <SitesMap sites={mapSites} />
-        </>
+        <StudioCard title="Map">
+          <div className={`${CARD_BODY} flex flex-col gap-3`}>
+            <p className="text-sm text-ink-muted max-sm:text-base">
+              {mapSites.length} site{mapSites.length === 1 ? '' : 's'} on the map.
+              {noPin > 0 && ` ${noPin} site${noPin === 1 ? ' has' : 's have'} no pin yet (no check-in).`}
+            </p>
+            <SitesMap sites={mapSites} />
+          </div>
+        </StudioCard>
       )}
 
       {load.data && view === 'list' && (
         <>
-          <p className="text-sm text-muted-foreground">{shown.length} of {load.data.length} sites</p>
-          {shown.length === 0 ? <p className="text-sm text-muted-foreground">No site matches.</p> : (
-            <div className="rounded-md border">
-              <div className={`hidden border-b px-3 py-1.5 text-sm text-muted-foreground ${grid}`}>
-                {columns.map(([by, label]) => (
-                  <button key={by} type="button" onClick={() => sortBy(by)}
-                    className={`text-left hover:text-foreground ${by === 'open_jobs' || by === 'device_count' ? 'sm:text-right' : ''}`}
-                    aria-label={`Sort by ${label}`} aria-pressed={sort.by === by}>
-                    {label}{sort.by === by ? (sort.desc ? ' ↓' : ' ↑') : ''}
-                  </button>
-                ))}
-              </div>
-              {/* On a phone the sort is a picker, since the header row is hidden. */}
-              <label className="flex items-center gap-2 border-b px-3 py-2 text-sm sm:hidden">
-                Sort
-                <select className="h-11 flex-1 rounded-md border bg-background px-2 text-base" value={`${sort.by}:${sort.desc ? 'desc' : 'asc'}`}
-                  onChange={(e) => { const [by, d] = e.target.value.split(':'); setSort({ by: by as SiteSort, desc: d === 'desc' }) }}>
-                  {columns.flatMap(([by, label]) => [
-                    <option key={`${by}:asc`} value={`${by}:asc`}>{label}, low to high</option>,
-                    <option key={`${by}:desc`} value={`${by}:desc`}>{label}, high to low</option>,
-                  ])}
-                </select>
-              </label>
-              {grouped ? groupByCustomer(shown).map((g) => (
-                <details key={g.customerId} open className="border-b last:border-b-0">
-                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 bg-muted/40 px-3 font-medium md:min-h-9">
-                    {g.name} <Badge variant="secondary">{g.sites.length}</Badge>
-                  </summary>
-                  {list(g.sites)}
-                </details>
-              )) : list(shown)}
-            </div>
-          )}
+          <StudioCard title="Sites" count={`${shown.length} of ${load.data.length}`}>
+            {shown.length === 0 ? <EmptyState>No site matches.</EmptyState> : (
+              <>
+                <div className={`hidden border-b border-line py-[9px] pr-4 pl-[18px] text-[11.5px] font-medium text-ink-muted ${grid}`}>
+                  <span className="flex gap-2">{sortButton('site', 'Site')}<span aria-hidden>·</span>{sortButton('customer', 'Customer')}</span>
+                  {sortButton('address', 'Address')}
+                  {sortButton('open_jobs', 'Open jobs', 'sm:text-right')}
+                  {sortButton('last_job_on', 'Last job')}
+                  {sortButton('device_count', 'Devices', 'sm:text-right')}
+                </div>
+                {/* On a phone the sort is a picker, since the header row is hidden. */}
+                <label className="flex items-center gap-2 border-b border-line2 px-4 py-2 text-base sm:hidden">
+                  Sort
+                  <select className="h-11 flex-1 rounded-lg border border-line bg-surface px-2 text-base" value={`${sort.by}:${sort.desc ? 'desc' : 'asc'}`}
+                    onChange={(e) => { const [by, d] = e.target.value.split(':'); setSort({ by: by as SiteSort, desc: d === 'desc' }) }}>
+                    {columns.flatMap(([by, label]) => [
+                      <option key={`${by}:asc`} value={`${by}:asc`}>{label}, low to high</option>,
+                      <option key={`${by}:desc`} value={`${by}:desc`}>{label}, high to low</option>,
+                    ])}
+                  </select>
+                </label>
+                {grouped ? groupByCustomer(shown).map((g) => (
+                  <details key={g.customerId} open className="border-b border-line2 last:border-b-0">
+                    <summary className="flex min-h-11 cursor-pointer items-center gap-2 bg-sunken px-4 text-[13px] font-semibold text-ink max-sm:text-base md:min-h-9">
+                      {g.name} <span className={CARD_PILL}>{g.sites.length}</span>
+                    </summary>
+                    {list(g.sites)}
+                  </details>
+                )) : list(shown)}
+              </>
+            )}
+          </StudioCard>
           {archivedMatches.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium">Archived sites</h2>
-              <ul className="flex flex-col divide-y rounded-md border">
+            <StudioCard title="Archived sites" count={archivedMatches.length}>
+              <ul className={CARD_ROWS}>
                 {archivedMatches.map((m) => (
-                  <li key={m.property_id}>
-                    <Link href={rowHref(m.property_id, m, jobberBySiteNum)} className="flex flex-col gap-0.5 px-3 py-2 hover:bg-muted">
-                      <span className="flex flex-wrap items-center gap-2 font-medium break-words">
-                        {m.address || 'No address'} <Badge variant="secondary">Archived</Badge>
+                  <li key={m.property_id} className={ROW_EDGE.todo}>
+                    <Link href={rowHref(m.property_id, m, jobberBySiteNum)} className="flex flex-col gap-0.5 py-2.5 pr-4 pl-[18px] text-[13px] hover:bg-sunken max-sm:text-base">
+                      <span className="flex flex-wrap items-center gap-2 font-semibold break-words text-ink">
+                        {m.address || 'No address'} <StatusChip tone="todo">Archived</StatusChip>
                       </span>
-                      <span className="text-sm text-muted-foreground break-words">{m.customer_name}</span>
-                      <span className="text-sm break-words"><span className="font-medium">{m.matched}</span>{m.snippet ? `: ${m.snippet}` : ''}</span>
+                      <span className={`${CELL_SUB} break-words`}>{m.customer_name}</span>
+                      <span className={`${CELL_SUB} break-words`}><span className="font-medium text-ink2">{m.matched}</span>{m.snippet ? `: ${m.snippet}` : ''}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            </section>
+            </StudioCard>
           )}
         </>
       )}
-    </div>
+    </StudioPage>
   )
 }

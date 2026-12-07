@@ -4,15 +4,18 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 
 export type WidgetSize = 's' | 'm' | 'l' | 'f'
-export type WidgetId = 'todo' | 'onsite' | 'week' | 'labor' | 'schedule' | 'hours' | 'money' | 'margins'
+export type WidgetId = 'problems' | 'todo' | 'risk' | 'onsite' | 'backlog' | 'week' | 'labor' | 'schedule' | 'hours' | 'money' | 'margins'
 export interface Widget { id: WidgetId; size: WidgetSize }
 
 export const SIZE_LABELS: Record<WidgetSize, string> = { s: 'Small', m: 'Medium', l: 'Large', f: 'Full width' }
 const ALL: WidgetSize[] = ['s', 'm', 'l', 'f']
 
 export const WIDGETS: Record<WidgetId, { title: string; sizes: WidgetSize[]; size: WidgetSize }> = {
-  todo: { title: 'To do', sizes: ALL, size: 'l' },
-  onsite: { title: 'On site now', sizes: ALL, size: 's' },
+  problems: { title: 'Today’s problems', sizes: ALL, size: 'l' },
+  todo: { title: 'Waiting on you', sizes: ALL, size: 's' },
+  risk: { title: 'Jobs at risk', sizes: ALL, size: 'l' },
+  onsite: { title: 'Crews on site', sizes: ALL, size: 's' },
+  backlog: { title: 'Backlog by job', sizes: ALL, size: 's' },
   schedule: { title: 'Team schedule', sizes: ['m', 'l', 'f'], size: 'f' }, // a week grid needs at least two columns
   labor: { title: 'Labor: bid vs actual', sizes: ALL, size: 'l' },
   hours: { title: 'Hours by tech', sizes: ALL, size: 'm' },
@@ -21,12 +24,20 @@ export const WIDGETS: Record<WidgetId, { title: string; sizes: WidgetSize[]; siz
   week: { title: 'This week', sizes: ALL, size: 'm' },
 }
 
+// The Studio mockup's order: wide-left / narrow-right pairs (problems | waiting, at risk | crews), then the figures.
+// A saved layout keeps its own order until Reset to default.
 export const DEFAULT_LAYOUT: Widget[] = [
-  { id: 'todo', size: 'l' }, { id: 'onsite', size: 's' }, { id: 'schedule', size: 'f' }, { id: 'labor', size: 'l' },
-  { id: 'hours', size: 'm' }, { id: 'money', size: 'm' }, { id: 'margins', size: 'm' }, { id: 'week', size: 'm' },
+  { id: 'problems', size: 'l' }, { id: 'todo', size: 's' }, { id: 'risk', size: 'l' }, { id: 'onsite', size: 's' },
+  { id: 'labor', size: 'l' }, { id: 'backlog', size: 's' }, { id: 'hours', size: 'm' }, { id: 'money', size: 'm' },
+  { id: 'margins', size: 'm' }, { id: 'week', size: 'm' }, { id: 'schedule', size: 'f' },
 ]
 
 const isId = (id: string): id is WidgetId => Object.hasOwn(WIDGETS, id)
+
+// Every layout saved from now on carries this entry (it fits the table's "<word>:<word>" check). A row saved before
+// it gets the Studio widgets added once, at their default places; after its next save, removing them sticks.
+const STUDIO_MARK = 'studio:v'
+const STUDIO_WIDGETS: WidgetId[] = ['problems', 'risk', 'backlog']
 
 // null (no saved row) is the default layout; a saved row keeps only what this app knows.
 export function parseLayout(saved: readonly string[] | null): Widget[] {
@@ -38,10 +49,15 @@ export function parseLayout(saved: readonly string[] | null): Widget[] {
     if (extra !== undefined || !isId(id) || out.some((w) => w.id === id) || !WIDGETS[id].sizes.includes(size as WidgetSize)) continue
     out.push({ id, size: size as WidgetSize })
   }
+  if (!saved.includes(STUDIO_MARK)) {
+    DEFAULT_LAYOUT.forEach((w, i) => {
+      if (STUDIO_WIDGETS.includes(w.id) && !out.some((o) => o.id === w.id)) out.splice(Math.min(i, out.length), 0, w)
+    })
+  }
   return out
 }
 
-export const serializeLayout = (layout: Widget[]) => layout.map((w) => `${w.id}:${w.size}`)
+export const serializeLayout = (layout: Widget[]) => [...layout.map((w) => `${w.id}:${w.size}`), STUDIO_MARK]
 
 export function moveWidget(layout: Widget[], from: number, to: number): Widget[] {
   if (from === to || from < 0 || to < 0 || from >= layout.length || to >= layout.length) return layout

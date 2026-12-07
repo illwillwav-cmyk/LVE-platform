@@ -2,9 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import type { Database } from '@/lib/database.types'
 import {
-  addDaysKey, combineLocalDateTime, createScheduleVisit, monthGridKeys, moveScheduleVisit, startOfWeekKey, updateScheduleVisit, weekDayKeys,
+  addDaysKey, applyLookAheadChange, applyLookAheadDrop, combineLocalDateTime, SCHEDULE_STATUSES, visitTone, createScheduleVisit, monthGridKeys, moveScheduleVisit, startOfWeekKey, updateScheduleVisit, weekDayKeys,
   type ScheduleVisit,
 } from './schedule'
+import { planDrop } from './look-ahead'
 import { mapsLink, parseJobNumberInput } from './time'
 
 describe('schedule helpers', () => {
@@ -101,5 +102,68 @@ describe('moving a visit', () => {
     const visit = { id: 'v1', starts_at: '2026-12-02T06:30:00Z', ends_at: '2026-12-02T08:30:00Z', assigneeIds: [] } as unknown as ScheduleVisit
     await moveScheduleVisit(db, visit, '2026-12-04', null, null)
     expect(writes).toEqual([{ starts_at: '2026-12-05T06:30:00.000Z', ends_at: '2026-12-05T08:30:00.000Z' }])
+  })
+})
+
+it('visitTone covers SCHEDULE_STATUSES and falls back to scheduled', () => {
+  expect(SCHEDULE_STATUSES.map((s) => visitTone(s.value))).toEqual(['scheduled', 'prog', 'done', 'todo'])
+  expect(visitTone('nonsense')).toBe('scheduled')
+})
+
+describe('a look-ahead drop', () => {
+  // A chainable fake: every query records its table, op and filters; a read answers with `reads[table]`; rpc is recorded.
+  function fake(reads: Record<string, unknown[]>) {
+    const calls: unknown[][] = []
+    const db = {
+      rpc: async (fn: string, args: unknown) => { calls.push(['rpc', fn, args]); return { data: null, error: null } },
+      from: (table: string) => {
+        const rec: unknown[] = [table]
+        calls.push(rec)
+        const q: Record<string, unknown> = {
+          then: (ok: (r: unknown) => unknown) => ok({ data: rec[1] === 'select' ? reads[table] ?? [] : [], error: null }),
+        }
+        for (const op of ['select', 'update', 'insert', 'upsert', 'delete']) q[op] = (arg?: unknown) => { rec.push(op, arg ?? null); return q }
+        for (const f of ['eq', 'neq', 'in', 'match']) q[f] = (...args: unknown[]) => { rec.push([f, ...args]); return q }
+        return q
+      },
+    } as unknown as SupabaseClient<Database>
+    return { db, calls }
+  }
+  const visit = { id: 'v1', job_id: 'j1', starts_at: '2026-12-08T14:00:00Z', ends_at: '2026-12-08T22:00:00Z', all_day: false, status: 'scheduled',
+    assigneeIds: ['a', 'c'], taskIds: ['t1', 't2', 't3'] } as unknown as ScheduleVisit
+  const rpcs = (calls: unknown[][]) => calls.filter((c) => c[0] === 'rpc').map((c) => c[2])
+
+  it('sends the whole drop as one call (dates, people, task assignees); Undo is the same call turned around', async () => {
+    const { db, calls } = fake({
+      tasks: [{ id: 't1', status: 'todo', task_assignees: [{ user_id: 'a' }] }, { id: 't2', status: 'todo', task_assignees: [{ user_id: 'a' }] },
+        { id: 't3', status: 'done', task_assignees: [{ user_id: 'a' }] }],   // done: keeps A, B doesn't get it
+      job_schedule_tasks: [{ schedule_id: 'v9', task_id: 't2' }],
+      job_schedule_assignees: [{ schedule_id: 'v9' }],   // A is on v9, which links t2: A keeps t2
+    })
+    const plan = planDrop({ visit, fromUserId: 'a', toUserId: 'b', newStart: '2026-12-10' })
+    const { change, undo } = await applyLookAheadDrop(db, { visit, plan, fromUserId: 'a', toUserId: 'b' })
+    expect(calls.filter((c) => c[0] !== 'rpc').every((c) => c[1] === 'select')).toBe(true)
+    expect(rpcs(calls)).toEqual([{
+      p_visit_id: 'v1', p_starts_at: '2026-12-10T14:00:00.000Z', p_ends_at: '2026-12-10T22:00:00.000Z', p_add_people: ['b'], p_remove_people: ['a'],
+      p_add_tasks: [{ taskId: 't1', userId: 'b' }, { taskId: 't2', userId: 'b' }], p_remove_tasks: [{ taskId: 't1', userId: 'a' }],
+    }])
+    calls.length = 0
+    await applyLookAheadChange(db, undo)
+    expect(rpcs(calls)).toEqual([{
+      p_visit_id: 'v1', p_starts_at: visit.starts_at, p_ends_at: visit.ends_at, p_add_people: ['a'], p_remove_people: ['b'],
+      p_add_tasks: [{ taskId: 't1', userId: 'a' }], p_remove_tasks: [{ taskId: 't1', userId: 'b' }, { taskId: 't2', userId: 'b' }],
+    }])
+    expect(change.dates).not.toBeNull()
+  })
+
+  it('a visit with no linked tasks gives the new person the open unassigned ones; a sideways drag touches no tasks', async () => {
+    const { db, calls } = fake({ tasks: [{ id: 't5', task_assignees: [] }, { id: 't6', task_assignees: [{ user_id: 'x' }] }] })
+    const bare = { ...visit, assigneeIds: [], taskIds: [] }
+    await applyLookAheadDrop(db, { visit: bare, plan: planDrop({ visit: bare, fromUserId: null, toUserId: 'b', newStart: '2026-12-08' }), fromUserId: null, toUserId: 'b' })
+    expect(rpcs(calls)).toMatchObject([{ p_starts_at: null, p_add_people: ['b'], p_add_tasks: [{ taskId: 't5', userId: 'b' }], p_remove_tasks: [] }])
+    const side = fake({})
+    await applyLookAheadDrop(side.db, { visit, plan: planDrop({ visit, fromUserId: 'a', toUserId: 'a', newStart: '2026-12-09' }), fromUserId: 'a', toUserId: 'a' })
+    expect(side.calls.map((c) => c[0])).toEqual(['rpc'])
+    expect(rpcs(side.calls)).toMatchObject([{ p_add_tasks: [], p_remove_tasks: [], p_add_people: [], p_remove_people: [] }])
   })
 })

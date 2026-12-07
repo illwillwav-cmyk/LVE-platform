@@ -10,7 +10,7 @@ test.afterAll(() => execSync('npm run db:dev', { stdio: 'inherit' }))
 
 // Check-ins and backdated rows skip the field guards, so they go in as postgres on the local stack.
 const sql = (q: string) =>
-  execSync('docker exec -i supabase_db_lv-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q', { input: q })
+  execSync(`docker exec -i ${process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_lv-platform'} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q`, { input: q })
 
 const ids = {
   vendor: crypto.randomUUID(), clover: crypto.randomUUID(), plant: crypto.randomUUID(), lane: crypto.randomUUID(),

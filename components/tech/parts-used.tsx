@@ -73,9 +73,9 @@ export function PartsUsed({ jobId, userId, materials }: { jobId: string; userId:
   return (
     <div className="flex flex-col gap-3 text-base">
       {!locations.data || !stock.data || !catalog.data ? (
-        <p className="text-muted-foreground">{locations.isError || stock.isError || catalog.isError ? 'Could not load your stock. Try again.' : 'Loading…'}</p>
+        <p className="text-ink-muted">{locations.isError || stock.isError || catalog.isError ? 'Could not load your stock. Try again.' : 'Loading…'}</p>
       ) : places.length === 0 ? (
-        <p className="text-muted-foreground">No stock to take parts from. Your van and the warehouse are empty.</p>
+        <p className="text-ink-muted">No stock to take parts from. Your van and the warehouse are empty.</p>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); record.mutate() }}>
           <div className="flex flex-col gap-1">
@@ -90,7 +90,7 @@ export function PartsUsed({ jobId, userId, materials }: { jobId: string; userId:
               {usedUp ? <option value={itemId}>{catalog.data.find((c) => c.id === itemId)?.name ?? 'Part'}: none left</option> : null}
               {items.map((i) => <option key={i.id} value={i.id}>{i.name}{i.onJob ? ' (on this job)' : ''}: {i.have} {i.unit} there</option>)}
             </select>
-            {usedUp ? <p role="status" className="text-muted-foreground">None left here. Pick another part.</p> : null}
+            {usedUp ? <p role="status" className="text-ink-muted">None left here. Pick another part.</p> : null}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor={`${uid}qty`} className="font-medium">How many</label>
@@ -106,15 +106,15 @@ export function PartsUsed({ jobId, userId, materials }: { jobId: string; userId:
       <div className="flex flex-col gap-1">
         <h3 className="font-semibold">Used on this job</h3>
         {!used.data ? (
-          <p className="text-muted-foreground">{used.isError ? 'Could not load.' : 'Loading…'}</p>
+          <p className="text-ink-muted">{used.isError ? 'Could not load.' : 'Loading…'}</p>
         ) : used.data.length === 0 ? (
-          <p className="text-muted-foreground">Nothing recorded yet.</p>
+          <p className="text-ink-muted">Nothing recorded yet.</p>
         ) : (
           <ul aria-label="Parts used on this job" className="flex flex-col">
             {used.data.map((r) => (
               <li key={r.id} className="flex flex-wrap justify-between gap-x-3 border-b py-2 last:border-b-0">
                 <span className="break-words">{Number(r.quantity)} × {r.item?.name ?? catalog.data?.find((c) => c.id === r.item_id)?.name ?? 'Part'}</span>
-                <span className="text-muted-foreground">{r.from?.name} · {r.performed_by_name} · {new Date(r.created_at).toLocaleDateString('en-US', { timeZone: PHOENIX, month: 'short', day: 'numeric' })}</span>
+                <span className="text-ink-muted">{r.from?.name} · {r.performed_by_name} · {new Date(r.created_at).toLocaleDateString('en-US', { timeZone: PHOENIX, month: 'short', day: 'numeric' })}</span>
               </li>
             ))}
           </ul>

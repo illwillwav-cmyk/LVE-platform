@@ -1,7 +1,7 @@
 // The item form's pure parts: what a draft item may hold, what saving it changes, and how it differs from an estimate line.
 import { capacityFields, type CapacityField } from '@/lib/device-types'
 import type { LineRow } from '@/lib/estimate-data'
-import type { ItemRow } from '@/lib/library'
+import type { ItemInsert, ItemRow, ItemUpdate } from '@/lib/library'
 
 export type ItemDraft = Omit<ItemRow, 'id' | 'created_at' | 'jobber_id'> & { id?: string }
 export type ItemFieldErrors = Partial<Record<keyof ItemDraft, string>>
@@ -13,6 +13,7 @@ export function validateItem(d: ItemDraft): ItemFieldErrors {
   if (!d.name.trim()) errors.name = 'Give the item a name'
   if (!notNegative(d.unit_cost_cents)) errors.unit_cost_cents = 'Unit cost must be 0 or more'
   if (!notNegative(d.labour_hours_per_unit)) errors.labour_hours_per_unit = 'Labor per unit must be 0 or more, in hours like 1.5 or minutes like 15m'
+  if (d.msrp_cents != null && !(Number.isInteger(d.msrp_cents) && d.msrp_cents >= 0)) errors.msrp_cents = 'MSRP must be 0 or more, to the cent, or empty'
   if (d.package_feet !== null && !(d.package_feet > 0)) errors.package_feet = 'Feet per box/reel must be more than 0'
   if (d.warranty_months !== null && !(Number.isInteger(d.warranty_months) && d.warranty_months >= 0 && d.warranty_months <= 240)) {
     errors.warranty_months = 'Warranty must be a whole number of months, 0 to 240'
@@ -45,16 +46,16 @@ export function cleanCapacities(d: ItemDraft, before?: ItemRow | null): ItemDraf
 }
 
 // Only what changed. Setting the type in the form confirms it, as bulk set does.
-export function toItemPatch(before: ItemRow, d: ItemDraft): Partial<ItemRow> {
+export function toItemPatch(before: ItemRow, d: ItemDraft): ItemUpdate {
   const patch = Object.fromEntries(
     (Object.keys(d) as (keyof ItemDraft)[]).filter((k) => k !== 'id' && d[k] !== before[k]).map((k) => [k, d[k]]),
-  ) as Partial<ItemRow>
+  ) as ItemUpdate
   if ('device_type' in patch) patch.device_type_confirmed = true
   return patch
 }
 
 // A new item from the form: picking a type confirms it, as it does for an existing item.
-export const toNewItem = (d: ItemDraft): ItemRow => ({ ...(d as ItemRow), device_type_confirmed: d.device_type !== null })
+export const toNewItem = (d: ItemDraft): ItemInsert => ({ ...(d as ItemRow), device_type_confirmed: d.device_type !== null })
 
 // specialCost: the estimate customer's special cost for this item, if any. A line at it is not "different" in cost: that
 // cost is this customer's, and must never be copied into the catalog.
@@ -79,7 +80,7 @@ export function linePatchFromItem(d: CostFields, specialCost?: number): CostFiel
 export const PHONE_ESSENTIALS: (keyof ItemDraft)[] =
   ['name', 'category', 'manufacturer', 'part_number', 'unit', 'unit_cost_cents', 'labour_hours_per_unit']
 const foldedLabels: Partial<Record<keyof ItemDraft, string>> = {
-  supplier_id: 'Preferred vendor', package_feet: 'Feet per box/reel', price_check_days: 'Check price every',
+  supplier_id: 'Preferred vendor', msrp_cents: 'MSRP', package_feet: 'Feet per box/reel', price_check_days: 'Check price every',
   warranty_months: 'Warranty', ...capacityLabels,
 }
 // "Fix Check price every in More details", or null when every error is in a field a phone shows without opening it.

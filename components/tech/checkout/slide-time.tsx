@@ -25,7 +25,7 @@ export function SlideTime({
   if (!openEntry) {
     return (
       <div className="flex flex-col gap-2 text-base">
-        <p className="text-muted-foreground">You are not checked in on this job right now.</p>
+        <p className="text-ink-muted">You are not checked in on this job right now.</p>
       </div>
     )
   }
@@ -37,7 +37,7 @@ export function SlideTime({
   return (
     <div className="flex flex-col gap-4 text-base">
       <div className="rounded-xl border bg-muted/40 p-3.5">
-        <p className="text-muted-foreground">Time on site</p>
+        <p className="text-ink-muted">Time on site</p>
         <p className="text-lg font-semibold text-primary">{elapsedLabel(openEntry.started_at, now)}</p>
       </div>
 

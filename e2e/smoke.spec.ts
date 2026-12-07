@@ -37,7 +37,9 @@ test("office prices an estimate, sends it, and the customer's view is tracked", 
   // 5. Send the proposal
   await page.getByRole('tab', { name: 'Proposal' }).click()
   await page.getByText('By section').click()
-  await page.getByRole('button', { name: 'Create link' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Lock and download' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^Proposal .*\.pdf$/)
   await expect(page.getByLabel('Status')).toContainText(/sent/i)
   const link = await page.getByLabel('Link', { exact: true }).inputValue()
   expect(link).toContain('/p/')

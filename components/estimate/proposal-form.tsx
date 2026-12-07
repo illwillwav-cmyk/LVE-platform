@@ -155,7 +155,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
       },
       errorMessage: () => 'Couldn’t save the proposal — your change was undone',
     }),
-    // Same queue as the estimate's own edits, so Create link runs after every pending save.
+    // Same queue as the estimate's own edits, so Lock and download runs after every pending save.
     scope: { id: JSON.stringify(['estimate-edit', id]) },
   })
 
@@ -178,11 +178,19 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
       if (!r.ok) return void toast.error(r.message)
       if (emailAfterSend) {
         setEmailing(true)
-      } else try {
-        await navigator.clipboard.writeText(r.url)
-        toast.success('Link copied — paste it into your email to the customer')
-      } catch {
-        toast.success('Link created — copy it below')
+      } else {
+        // Lock and download: the version is locked by the send; the customer's PDF downloads (it records no view) and
+        // the link is still made and copied.
+        const a = document.createElement('a')
+        a.href = `${new URL(r.url).pathname}/pdf`
+        a.download = ''
+        a.click()
+        try {
+          await navigator.clipboard.writeText(r.url)
+          toast.success('Locked. The PDF is downloading and the link is copied.')
+        } catch {
+          toast.success('Locked. The PDF is downloading; copy the link below.')
+        }
       }
       await Promise.all([['estimate', id], queryKey, ['estimates']].map((k) => queryClient.invalidateQueries({ queryKey: k })))
       onSent?.()
@@ -242,7 +250,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
               )}
               <Button className="h-11 sm:h-8" variant={canEmail ? 'outline' : 'default'} disabled={readOnly || send.isPending}
                 onClick={() => { setEmailAfterSend(false); send.mutate(false) }}>
-                Create link
+                Lock and download
               </Button>
             </div>
           </div>

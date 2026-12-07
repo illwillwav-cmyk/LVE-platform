@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { companySettingsQuery, labourClassesQuery, saveCompanySettings, type CompanySettingsRow } from '@/lib/library'
 import { formatBp, parsePercentToBp } from '@/lib/money'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
@@ -58,7 +59,9 @@ export function CompanyTab({ emailReady }: { emailReady: boolean }) {
 
   // key={value} remounts an input whenever its saved value changes, including a rollback.
   return (
-    <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+    <div className="flex min-w-0 flex-col gap-4">
+    <StudioCard title="Company details">
+    <div className={`${CARD_BODY} grid max-w-3xl gap-4 sm:grid-cols-2`}>
       {textFields.map((f) => (
         <div key={f} className="flex flex-col gap-2">
           <Label htmlFor={f}>{labels[f]}</Label>
@@ -90,7 +93,7 @@ export function CompanyTab({ emailReady }: { emailReady: boolean }) {
         <Label htmlFor="default_labour_class_id">{labels.default_labour_class_id}</Label>
         <select
           id="default_labour_class_id"
-          className="h-8 rounded-md border bg-background px-2 text-sm"
+          className="h-[34px] rounded-lg border border-line bg-surface px-2 text-sm max-sm:text-base pointer-coarse:h-11"
           value={settings.default_labour_class_id ?? ''}
           onChange={(e) => save('default_labour_class_id', e.target.value || null)}
         >
@@ -119,7 +122,7 @@ export function CompanyTab({ emailReady }: { emailReady: boolean }) {
             save('price_check_days', days)
           }}
         />
-        <p id="price_check_days_hint" className="text-xs text-muted-foreground">A vendor price older than this shows in Prices to check. An item can set its own.</p>
+        <p id="price_check_days_hint" className="text-xs text-ink-muted max-sm:text-base">A vendor price older than this shows in Prices to check. An item can set its own.</p>
       </div>
       <label className="flex items-center gap-2 self-end text-sm">
         <input
@@ -135,9 +138,13 @@ export function CompanyTab({ emailReady }: { emailReady: boolean }) {
           <Textarea id={f} key={settings[f]} defaultValue={settings[f]} onBlur={(e) => save(f, e.target.value)} />
         </div>
       ))}
-      <p role="status" className="text-sm sm:col-span-2">
-        {emailReady ? 'Email is set up: proposals can be emailed from LVE.' : <>Email isn’t set up yet, so proposals go out by Copy link. <Link className="underline" href="/settings/email-setup">Setup notes</Link></>}
+    </div>
+    </StudioCard>
+    <StudioCard title="Email" actions={!emailReady && <Link className="underline max-sm:text-base pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" href="/settings/email-setup">Setup notes</Link>}>
+      <p role="status" className={`${CARD_BODY} text-sm max-sm:text-base`}>
+        {emailReady ? 'Email is set up: proposals can be emailed from LVE.' : 'Email isn’t set up yet, so proposals go out by Copy link.'}
       </p>
+    </StudioCard>
     </div>
   )
 }

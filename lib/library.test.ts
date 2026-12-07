@@ -12,7 +12,7 @@ const line: LineRow = {
   assembly_id: null, takeoff_item_id: null, takeoff_style: null, description: '  Cat6 plenum ', unit: 'ft', measure: 'length', quantity: 500,
   run_count: 4, drop_per_run: 10, waste_bp: 500, unit_cost_cents: 23.4567, labour_hours_per_unit: 0.0125,
   labour_class_id: 'c1', labour_rate_cents: 9000, material_markup_bp: 2000, labour_markup_bp: 3000, labour_difficulty: 1.25,
-  device_type: null, cable_kind: null,
+  device_type: null, cable_kind: null, device_style: null,
 }
 
 test('itemFromLine copies what the line holds and takes the Items page defaults for the rest', () => {

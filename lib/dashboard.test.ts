@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  hoursByTech, hoursWithin, laborBidVsActual, laborFigure, margins, moneySummary, teamWeek, weekStartOf,
+  backlogByJob, formatCentsShort, hoursByTech, hoursWithin, jobsAtRisk, laborBidVsActual, weeklyHours, laborFigure, margins, moneySummary, teamWeek, weekStartOf,
   type DashEntry, type DashJob, type DashProfile, type DashVisit,
 } from '@/lib/dashboard'
 import type { HomeEstimateRow } from '@/lib/home'
@@ -200,5 +200,55 @@ describe('margins', () => {
   it('shows nothing for an empty group', () => {
     const out = margins([], new Map(), [], new Map(), new Map(), NOW, 2000)
     expect(out).toEqual({ open: { grossBp: null, netBp: null }, won: { grossBp: null, netBp: null }, finished: { grossBp: null, netBp: null }, floorBp: 2000 })
+  })
+})
+
+describe('weeklyHours', () => {
+  it('buckets hours into Arizona weeks, oldest first, this week (to now) last, splitting at midnight Sunday', () => {
+    const entries = [
+      entry('u1', '2026-11-30T04:00:00Z', '2026-11-30T09:00:00Z'), // Sun 9 PM – Mon 2 AM Arizona: 3 h last week, 2 h this
+      entry('u1', '2026-12-02T13:00:00Z', null), // running since 6 AM: 4 h
+      entry('u2', '2026-11-17T15:00:00Z', '2026-11-17T23:00:00Z'), // 8 h, three weeks back
+      entry('u2', '2026-09-01T15:00:00Z', '2026-09-01T23:00:00Z'), // before the trend
+    ]
+    const weeks = weeklyHours(entries, WEEK, NOW, 4)
+    expect(weeks).toEqual([
+      { week: '2026-11-09', hours: 0 }, { week: '2026-11-16', hours: 8 }, { week: '2026-11-23', hours: 3 }, { week: WEEK, hours: 6 },
+    ])
+    expect(weeklyHours([], WEEK, NOW)).toHaveLength(8)
+  })
+})
+
+describe('jobsAtRisk and backlogByJob', () => {
+  // each job: 10 bid hours, 6 used (60 %); work done differs
+  const used6 = (id: string) => jobCost([base({ id: `b-${id}`, job_id: id })], [{ job_id: id, section_id: 's1', hours: 6 }], null, id)
+  const task = (job_id: string, status: 'done' | 'in_progress', progress_done = 0) => ({ job_id, section_id: 's1', status, progress_done, progress_total: 10 })
+  const jobs = [job('j1', 1001), job('j2', 1002), job('j3', 1003), job('j4', 1004), job('j5', 1005, 'complete')]
+  const costs = new Map([['j1', used6('j1')], ['j2', used6('j2')], ['j3', used6('j3')],
+    ['j4', jobCost([], [{ job_id: 'j4', section_id: null, hours: 3 }], null, 'j4')], ['j5', used6('j5')]])
+  const tasks = [task('j1', 'done'), task('j2', 'in_progress', 2), task('j3', 'in_progress', 5)]
+
+  it('puts hours 15 points ahead of the work at risk, 5 points ahead on watch, worst first; no bid hours, no row', () => {
+    expect(jobsAtRisk(jobs, costs, tasks).map((r) => [r.label, r.state, Math.round(r.donePct * 100), Math.round(r.hoursPct * 100)])).toEqual([
+      ['J-1002 Job 1002', 'risk', 20, 60], ['J-1003 Job 1003', 'watch', 50, 60], ['J-1001 Job 1001', 'ok', 100, 60],
+    ])
+  })
+
+  it('calls a job past its bid hours at risk even with the work done', () => {
+    const over = new Map([['j1', jobCost([base()], [{ job_id: 'j1', section_id: 's1', hours: 11 }], null, 'j1')]])
+    expect(jobsAtRisk([job('j1', 1001)], over, [task('j1', 'done')])[0].state).toBe('risk')
+  })
+
+  it('leaves each active job its value less what it has earned, largest first', () => {
+    // value 120,000; cost to date 6 h × $40 = 24,000 of a 45,000 bid cost → earned 64,000
+    expect(backlogByJob(jobs, costs)).toEqual([
+      { jobId: 'j1', label: 'J-1001 Job 1001', cents: 56000 }, { jobId: 'j2', label: 'J-1002 Job 1002', cents: 56000 },
+      { jobId: 'j3', label: 'J-1003 Job 1003', cents: 56000 },
+    ])
+  })
+
+  it('writes short money for the tiles', () => {
+    expect(formatCentsShort(7_110_000)).toBe('$71.1K')
+    expect(formatCentsShort(95_000)).toBe('$950')
   })
 })

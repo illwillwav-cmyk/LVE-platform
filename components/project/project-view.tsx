@@ -44,7 +44,7 @@ function ProjectProposal({ id, data }: { id: string; data: ProjectData }) {
   const queryClient = useQueryClient()
   const own = useQuery({ queryKey: estimateKey(id), queryFn: () => fetchEstimateData(createClient(), id) })
   const open = data.phases.filter((p) => isOpen(p.status))
-  // Every open phase loaded fresh, with its part numbers (cheap, and the preview then matches what Create link sends).
+  // Every open phase loaded fresh, with its part numbers (cheap, and the preview then matches what Lock and download sends).
   const phases = useQuery({
     queryKey: ['project-phases', id, open.map((p) => p.id).join()],
     queryFn: () => Promise.all(open.map(async (p) => {

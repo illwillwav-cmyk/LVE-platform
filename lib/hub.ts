@@ -6,7 +6,7 @@ import type { ScheduleRow } from '@/lib/schedule'
 
 type TaskRow = Database['public']['Tables']['tasks']['Row']
 export type MilestoneRow = Database['public']['Tables']['job_milestones']['Row']
-export type HubTask = Pick<TaskRow, 'id' | 'title' | 'status' | 'progress_done' | 'progress_total' | 'progress_unit' | 'milestone_id' | 'sort_order'>
+export type HubTask = Pick<TaskRow, 'id' | 'title' | 'status' | 'progress_done' | 'progress_total' | 'progress_unit' | 'milestone_id' | 'sort_order' | 'section_id'>
 export type HubVisit = Pick<ScheduleRow, 'id' | 'starts_at' | 'ends_at' | 'status'>
 export type HubLink = { task_id: string; schedule_id: string }
 
@@ -80,7 +80,7 @@ export const jobHubKey = (jobId: string) => ['job', jobId, 'hub'] as const
 
 export async function fetchJobHub(db: SupabaseClient<Database>, jobId: string) {
   const [tasks, milestones, links, visits] = await Promise.all([
-    db.from('tasks').select('id, title, status, progress_done, progress_total, progress_unit, milestone_id, sort_order').eq('job_id', jobId),
+    db.from('tasks').select('id, title, status, progress_done, progress_total, progress_unit, milestone_id, sort_order, section_id').eq('job_id', jobId),
     db.from('job_milestones').select('*').eq('job_id', jobId),
     db.from('job_schedule_tasks').select('task_id, schedule_id').eq('job_id', jobId),
     db.from('job_schedules').select('id, starts_at, ends_at, status').eq('job_id', jobId),

@@ -53,7 +53,7 @@ export function SiteNotes({ propertyId, canEdit, customerId }: { propertyId: str
         <fieldset disabled={add.isPending} className="flex min-w-0 flex-col gap-2">
           <label htmlFor={`${uid}note`} className="font-medium">Add a site note</label>
           <Textarea id={`${uid}note`} value={body} onChange={(e) => setBody(e.target.value)} aria-describedby={`${uid}hint`} className="md:text-base" />
-          <p id={`${uid}hint`} className="text-muted-foreground">
+          <p id={`${uid}hint`} className="text-ink-muted">
             {canEdit ? 'Visible to the crew on any job at this site. Never put prices here.' : 'Everyone on a job at this site sees this, on later jobs too. No prices.'}
           </p>
           <CrewTextWarning text={body} />
@@ -65,7 +65,7 @@ export function SiteNotes({ propertyId, canEdit, customerId }: { propertyId: str
       </form>
 
       {info.data ? (
-        info.data.notes.length + info.data.jobberNotes.length === 0 ? <p className="text-muted-foreground">No site notes yet.</p> : (
+        info.data.notes.length + info.data.jobberNotes.length === 0 ? <p className="text-ink-muted">No site notes yet.</p> : (
           <ul className="flex flex-col">
             {mergeNotes(info.data.notes, info.data.jobberNotes).map((m) => m.source === 'jobber' ? <JobberNote key={`j:${m.note.id}`} note={m.note} /> : (
               <Note key={`${m.note.id}:${m.note.body}`} note={m.note} canEdit={canEdit}
@@ -74,7 +74,7 @@ export function SiteNotes({ propertyId, canEdit, customerId }: { propertyId: str
             ))}
           </ul>
         )
-      ) : info.isError ? <LoadError phone={!canEdit} what="the site notes" onRetry={() => info.refetch()} /> : <p className="text-muted-foreground">Loading…</p>}
+      ) : info.isError ? <LoadError phone={!canEdit} what="the site notes" onRetry={() => info.refetch()} /> : <p className="text-ink-muted">Loading…</p>}
     </div>
   )
 }
@@ -83,7 +83,7 @@ function Note({ note, canEdit, onSave, onDelete }: { note: SiteNote; canEdit: bo
   const [typed, setTyped] = useState<string>()   // for the price warning while typing; left, the saved text speaks
   return (
     <li id={`note-${note.id}`} className="flex scroll-mt-20 flex-col gap-1 border-b py-2 target:bg-muted">
-      <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-3 text-ink-muted">
         <span className="font-medium text-foreground">{note.author_name}</span>
         <span>{new Date(note.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
         {canEdit && <Button size="sm" variant="ghost" className="ml-auto" aria-label={`Delete note by ${note.author_name}`} onClick={onDelete}>Delete</Button>}
@@ -104,7 +104,7 @@ function Note({ note, canEdit, onSave, onDelete }: { note: SiteNote; canEdit: bo
 function JobberNote({ note }: { note: JobberNoteRow }) {
   return (
     <li id={`note-${note.id}`} className="flex scroll-mt-20 flex-col gap-1 border-b py-2 target:bg-muted">
-      <p className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-3 text-ink-muted">
         <span className="font-medium text-foreground">{note.author_name}</span>
         <span>{new Date(note.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
         <span>{noteLabel(note)}</span>

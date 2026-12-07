@@ -23,7 +23,7 @@ export const runtime = 'nodejs'
 //   {step:'verify', response} → checks the same rule again, stores the passkey, tells the office (the bell) and
 //     unlocks this browser for 10 minutes.
 export async function POST(request: Request) {
-  const ctx = await vaultRequest(request)
+  const ctx = await vaultRequest(request, { write: true })
   if (ctx instanceof Response) return ctx
   const body = (await request.json().catch(() => null)) as { step?: string; password?: unknown; response?: RegistrationResponseJSON } | null
   const { origin, rpID } = webauthnRp(request)

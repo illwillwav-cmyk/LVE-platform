@@ -48,6 +48,20 @@ export const DEVICE_TYPES: { id: DeviceType; label: string }[] = [
   { id: 'other', label: 'Other' },
 ]
 
+// A style refines a type (device icons spec). Picked by hand, never guessed; only these types have styles.
+export type DeviceStyle = Database['public']['Enums']['device_style']
+export const STYLES_FOR: Partial<Record<DeviceType, readonly DeviceStyle[]>> = {
+  camera: ['dome', 'bullet', 'turret', 'ptz', 'fisheye', 'multisensor', 'lpr', 'box'],
+  card_reader: ['reader_standard', 'reader_keypad'],
+}
+export const STYLE_LABEL: Record<DeviceStyle, string> = {
+  dome: 'Dome', bullet: 'Bullet', turret: 'Turret', ptz: 'PTZ', fisheye: 'Fisheye 360', multisensor: 'Multi-sensor', lpr: 'LPR',
+  box: 'Box', reader_standard: 'Standard reader', reader_keypad: 'Keypad reader',
+}
+// The style kept when the type changes: only one that fits the new type (the database refuses the rest).
+export const fittingStyle = (type: DeviceType | null, style: DeviceStyle | null): DeviceStyle | null =>
+  style && type && STYLES_FOR[type]?.includes(style) ? style : null
+
 export const CABLE_KINDS: { id: CableKind; label: string }[] = [
   { id: 'cat_copper', label: 'Cat copper' },
   { id: 'fiber', label: 'Fiber' },

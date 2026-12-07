@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Package } from 'lucide-react'
+import { AlertTriangle, Check, Package } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { ReadButton } from '@/components/guide/read-button'
@@ -14,15 +14,23 @@ import type { JobFile } from '@/lib/job-files'
 import type { Roadblock } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
 import { formatMaterialLine, type TaskLineItem } from '@/lib/task-scope'
-import { isOverdue, TASK_PRIORITIES, TASK_STATUSES, type TaskRow } from '@/lib/tasks'
+import { isOverdue, TASK_STATUSES, type TaskRow } from '@/lib/tasks'
 import { addTaskPhotos, canSendForReview, myJobKey, myJobsKey, setMyTaskStatus, type MyJob } from '@/lib/tech'
-import { Badge } from '@/components/ui/badge'
+import { MonoId, STATUS_EDGE, StatusChip } from '@/components/ui/status-chip'
+import { pinTone } from '@/lib/plans'
 
 type MyStatus = 'in_progress' | 'review'
 
+// The tech-size chip and mono ID (16 px text in main).
+const CHIP = 'h-7 px-2.5 text-base'
+// A blocked line names its problem by pin code and opens it on the plan when it has a pin.
+export type ProblemRef = { code: string; pinId: string }
+
 // `roadblocks` are the open ones on this task; `photos` the photos on it; `guides` the guides on it; `lineItems` the linked devices/materials.
-export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, lineItems = [] }: {
-  task: TaskRow; today: string; userId: string; roadblocks: Pick<Roadblock, 'id' | 'reason'>[]; photos: JobFile[]; guides: TaskGuide[]; lineItems?: TaskLineItem[]
+// `code` is the task's pin code (T-1) when it is pinned; `problemCodes` the pinned problems by roadblock id.
+export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, lineItems = [], code, problemCodes }: {
+  task: TaskRow; today: string; userId: string; roadblocks: Pick<Roadblock, 'id' | 'reason' | 'kind'>[]; photos: JobFile[]; guides: TaskGuide[]; lineItems?: TaskLineItem[]
+  code?: string; problemCodes?: Map<string, ProblemRef>
 }) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)   // Blocked asks why instead of saving a status
@@ -45,19 +53,29 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
   const label = (list: { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label ?? id
   const ready = canSendForReview(task, photos.length)
   const blocked = task.status === 'blocked'
-  const big = 'h-11 flex-1 px-3 text-base'
-  const reachedTotal = task.progress_total !== null && Number(task.progress_done) >= Number(task.progress_total)
+  const small = 'h-12 flex-1 rounded-xl px-3 text-base font-semibold'
+  const [firstLine, ...moreLines] = (task.description ?? '').split('\n')
+  const rest = moreLines.join('\n').trim()
 
   return (
-    <li className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 text-base shadow-2xs">
-      <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1 font-semibold break-words">{task.title}</p>
-        {task.punch && <Badge variant="outline" className="h-6 text-base">Punch</Badge>}
+    <li className={`flex scroll-mt-32 flex-col gap-2.5 rounded-[14px] border border-line border-l-4 bg-surface py-3.5 pr-4 pl-[18px] text-base shadow-card ${STATUS_EDGE[pinTone({ kind: 'task', status })]}`} id={`task-${task.id}`}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StatusChip tone={pinTone({ kind: 'task', status })} className={CHIP}>{label(TASK_STATUSES, status)}</StatusChip>
+        {task.punch && <StatusChip tone="todo" className={CHIP}>Punch</StatusChip>}
+        {task.requires_photo && <StatusChip tone="prog" className={CHIP}>Photo required</StatusChip>}
+        {task.due_date && <StatusChip tone={isOverdue(task, today) ? 'block' : 'todo'} className={CHIP}>Due {dueWord(task.due_date)}</StatusChip>}
       </div>
-      {task.description && <p className="break-words whitespace-pre-wrap text-muted-foreground">{task.description}</p>}
+      <p className="text-lg leading-tight font-semibold tracking-[-.015em] break-words">{task.title}</p>
+      {(code || firstLine) && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted">
+          {code && <MonoId className={CHIP}>{code}</MonoId>}
+          {firstLine && <span className="min-w-0 break-words">{firstLine}</span>}
+        </p>
+      )}
+      {rest && <p className="break-words whitespace-pre-wrap text-ink-muted">{rest}</p>}
       {lineItems.length > 0 && (
         <div className="rounded-lg bg-muted/50 p-3 text-base">
-          <p className="mb-1 flex items-center gap-1.5 font-semibold text-muted-foreground">
+          <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink-muted">
             <Package className="size-4" aria-hidden />
             Materials &amp; devices for this task
           </p>
@@ -70,13 +88,6 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
           </ul>
         </div>
       )}
-      <p className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-        <span>{label(TASK_STATUSES, status)}</span>
-        <span>{label(TASK_PRIORITIES, task.priority)} priority</span>
-        {task.due_date && <span className={isOverdue(task, today) ? 'font-medium text-destructive' : ''}>Due {task.due_date}</span>}
-        {task.requires_photo && <span className="rounded-full bg-amber-100 px-2 text-amber-900">Photo required</span>}
-      </p>
-
       <TaskProgress
         taskId={task.id}
         done={Number(task.progress_done ?? 0)}
@@ -108,7 +119,24 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
 
       {status === 'blocked' && roadblocks.length > 0 && (
         <ul className="flex flex-col" aria-label="What is blocking it">
-          {roadblocks.map((r) => <li key={r.id} className="break-words whitespace-pre-wrap">{r.reason}</li>)}
+          {roadblocks.map((r) => {
+            const ref = problemCodes?.get(r.id)
+            const line = r.kind === 'problem' ? `Problem${ref ? ` ${ref.code}` : ''} · ${r.reason}` : r.reason
+            return (
+              <li key={r.id}>
+                {r.kind === 'problem' ? (
+                  <Link href={ref ? `?view=plans&pin=${ref.pinId}` : '?sheet=problem'} scroll={false}
+                    className="flex min-h-11 items-start gap-1.5 py-2 font-semibold break-words whitespace-pre-wrap text-status-block-ink">
+                    <AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden />{line}
+                  </Link>
+                ) : (
+                  <p className="flex items-start gap-1.5 py-1 break-words whitespace-pre-wrap text-status-block-ink">
+                    <AlertTriangle className="mt-1 size-4 shrink-0" aria-hidden />{line}
+                  </p>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       {guides.length > 0 && (
@@ -138,26 +166,30 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
         </div>
       )}
       {task.status !== 'done' && (
-        <div className="flex flex-wrap gap-2">
-          <Button variant={status === 'in_progress' ? 'default' : 'outline'} aria-pressed={status === 'in_progress'} className={big}
-            disabled={save.isPending || blocked} aria-describedby={blocked ? `${task.id}-blocked` : undefined}
-            onClick={() => save.mutate('in_progress')}>Start</Button>
-          <Button variant={status === 'blocked' ? 'default' : 'outline'} aria-pressed={status === 'blocked'} className={big}
-            disabled={save.isPending} onClick={() => setAsking(true)}>Blocked</Button>
-          <Button
-            variant={status === 'review' || (reachedTotal && ready && !blocked) ? 'default' : 'outline'}
-            aria-pressed={status === 'review'}
-            className={big}
-            disabled={save.isPending || !ready || blocked}
-            aria-describedby={blocked ? `${task.id}-blocked` : ready ? undefined : `${task.id}-photo-first`}
-            onClick={() => save.mutate('review')}
-          >
-            Finished
-          </Button>
+        <div className="flex flex-col gap-2">
+          {/* Blocked: no Finished (the mockup's red problem line takes its place); Start stays, off. */}
+          {!blocked && (
+            <Button variant="outline" aria-pressed={status === 'review'}
+              className="h-[52px] w-full gap-2 rounded-xl border-[1.5px] border-status-done bg-surface text-base font-bold text-status-done-ink hover:bg-status-done-50 aria-pressed:bg-status-done-50"
+              disabled={save.isPending || !ready}
+              aria-describedby={ready ? undefined : `${task.id}-photo-first`}
+              onClick={() => save.mutate('review')}
+            >
+              <Check className="size-5" aria-hidden />
+              Finished
+            </Button>
+          )}
+          <div className="flex gap-2">
+            <Button variant="secondary" aria-pressed={status === 'in_progress'} className={`${small} aria-pressed:bg-status-prog-50 aria-pressed:text-status-prog-ink`}
+              disabled={save.isPending || blocked} aria-describedby={blocked ? `${task.id}-blocked` : undefined}
+              onClick={() => save.mutate('in_progress')}>{status === 'in_progress' && <Check className="size-4" aria-hidden />}Start</Button>
+            <Button variant="secondary" aria-pressed={status === 'blocked'} className={`${small} aria-pressed:bg-status-block-50 aria-pressed:text-status-block-ink`}
+              disabled={save.isPending} onClick={() => setAsking(true)}>Blocked</Button>
+          </div>
         </div>
       )}
-      {blocked && <p id={`${task.id}-blocked`} className="text-muted-foreground">The office or a supervisor moves it on once the problem is resolved</p>}
-      {task.status !== 'done' && !blocked && !ready && <p id={`${task.id}-photo-first`} className="text-muted-foreground">Add a photo first</p>}
+      {blocked && <p id={`${task.id}-blocked`} className="text-ink-muted">The office or a supervisor moves it on once the problem is resolved</p>}
+      {task.status !== 'done' && !blocked && !ready && <p id={`${task.id}-photo-first`} className="text-ink-muted">Add a photo first</p>}
       <RoadblockForm jobId={task.job_id} userId={userId} taskId={task.id} open={asking} onClose={() => setAsking(false)} />
       {save.isError && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
@@ -169,4 +201,10 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
       )}
     </li>
   )
+}
+
+// "Dec 9" from a YYYY-MM-DD day (no time zone shift: it is a calendar day).
+function dueWord(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
 }

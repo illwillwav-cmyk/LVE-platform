@@ -34,8 +34,9 @@ import { TASK_PRIORITIES, TASK_STATUSES, type Task, type TaskEdit, type TaskPrio
 const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm'
 
 // Every field saves as it is changed; there is no Save button.
-export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHref }: {
+export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHref, readOnly = false }: {
   task: Task | undefined // undefined = closed
+  readOnly?: boolean // every control disabled (a cancelled job, View as); links still work
   canDelete: boolean // tasks_delete is office-only: a supervisor changes and adds, never deletes
   profiles: TaskProfile[]
   dispatch: (e: TaskEdit) => void
@@ -95,11 +96,11 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
             {task?.punch && <Badge variant="outline">Punch</Badge>}
             {task && (
               jobHref ? (
-                <Link href={jobHref(task.job.id)} onClick={close} className="rounded-md bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground underline hover:text-foreground">
+                <Link href={jobHref(task.job.id)} onClick={close} className="rounded-md bg-muted px-2 py-0.5 text-xs font-normal text-ink-muted underline hover:text-foreground">
                   {jobLabel(task.job.job_number, task.job.phase_no)} · {task.job.title}
                 </Link>
               ) : (
-                <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-normal text-ink-muted">
                   {jobLabel(task.job.job_number, task.job.phase_no)} · {task.job.title}
                 </span>
               )
@@ -107,7 +108,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
           </DialogTitle>
         </DialogHeader>
         {task && (
-          <div className="flex flex-col gap-3">
+          <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor={`${uid}title`} className="text-sm font-medium">Title</label>
               <Input
@@ -125,7 +126,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
                   else if (title !== task.title) update({ title })
                 }}
               />
-              <p id={`${uid}title-hint`} className="text-xs text-muted-foreground">Visible to the crew</p>
+              <p id={`${uid}title-hint`} className="text-xs text-ink-muted">Visible to the crew</p>
               <CrewTextWarning text={typed.title ?? task.title} />
             </div>
             <div className="flex flex-col gap-1">
@@ -138,7 +139,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
                 onChange={(e) => setTyped((t) => ({ ...t, description: e.target.value }))}
                 onBlur={(e) => { setTyped((t) => ({ ...t, description: undefined })); if (e.target.value !== task.description) update({ description: e.target.value }) }}
               />
-              <p id={`${uid}description-hint`} className="text-xs text-muted-foreground">Visible to the assigned crew</p>
+              <p id={`${uid}description-hint`} className="text-xs text-ink-muted">Visible to the assigned crew</p>
               <CrewTextWarning text={typed.description ?? task.description} />
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -170,7 +171,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor={`${uid}progress-total`} className="text-xs text-muted-foreground">Total</label>
+                  <label htmlFor={`${uid}progress-total`} className="text-xs text-ink-muted">Total</label>
                   <Input
                     id={`${uid}progress-total`}
                     type="number"
@@ -200,7 +201,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor={`${uid}progress-unit`} className="text-xs text-muted-foreground">Unit</label>
+                  <label htmlFor={`${uid}progress-unit`} className="text-xs text-ink-muted">Unit</label>
                   <Input
                     id={`${uid}progress-unit`}
                     type="text"
@@ -224,12 +225,12 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
               />
             </div>
             <div className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 <Package className="size-3.5" aria-hidden />
                 Linked job line items ({linkedMaterialIds.size})
               </span>
               {positiveMaterials.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No line items on this job.</p>
+                <p className="text-xs text-ink-muted">No line items on this job.</p>
               ) : (
                 <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pt-0.5">
                   {positiveMaterials.map((m) => {
@@ -243,7 +244,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
                         className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                           linked
                             ? 'border-primary bg-primary/10 font-medium text-primary'
-                            : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
+                            : 'border-border bg-muted/40 text-ink-muted hover:bg-muted'
                         }`}
                       >
                         {formatMaterialLine(m)}
@@ -260,7 +261,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
               </label>
               {taskPhotos ? (
                 <>
-                  <p className="text-sm text-muted-foreground">{photoCount(taskPhotos.length)} on this task</p>
+                  <p className="text-sm text-ink-muted">{photoCount(taskPhotos.length)} on this task</p>
                   {taskPhotos.length > 0 && <ul className="flex flex-wrap gap-2">{taskPhotos.map((p) => <li key={p.id}><Thumb photo={p} /></li>)}</ul>}
                   {taskPhotos.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -283,7 +284,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
             ) : (
               <Button variant="outline" size="sm" className="self-start" onClick={() => setConfirmDelete(true)}>Delete</Button>
             ))}
-          </div>
+          </fieldset>
         )}
       </DialogContent>
     </Dialog>

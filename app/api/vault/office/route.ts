@@ -6,7 +6,7 @@ export const runtime = 'nodejs'
 //   {action:'mark_changed', credentialId, userId} → this login was changed after that person left;
 //   {action:'remove_devices', userId} → remove every Face ID / fingerprint device of that person (lost phone).
 export async function POST(request: Request) {
-  const ctx = await vaultRequest(request, { office: true })
+  const ctx = await vaultRequest(request, { office: true, write: true })
   if (ctx instanceof Response) return ctx
   const body = (await request.json().catch(() => null)) as { action?: string; credentialId?: unknown; userId?: unknown } | null
   if (!body || !isUuid(body.userId)) return reply(400, { message: 'Who?' })

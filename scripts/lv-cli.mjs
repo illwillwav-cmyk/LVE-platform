@@ -10,7 +10,7 @@
  *   npm run lv -- estimates list [--status draft] [--json]
  *   npm run lv -- estimates get <E-1002 | uuid> [--json]
  *   npm run lv -- estimates import-json <spec.json>
- *   npm run lv -- customers list [--search "Shamrock"]
+ *   npm run lv -- customers list [--search "Clover"]
  *   npm run lv -- customers add --name "Customer Name" [--street "123 Main" --city "Chandler" --province "AZ"]
  *   npm run lv -- items list [--search "camera"]
  *   npm run lv -- labour-classes

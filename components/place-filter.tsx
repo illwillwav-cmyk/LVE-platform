@@ -5,7 +5,7 @@ import { customersQuery } from '@/components/customer-picker'
 import type { PlaceFilter } from '@/lib/place-filter'
 
 const address = (p: { street1: string; street2: string; city: string }) => [p.street1, p.street2, p.city].filter(Boolean).join(', ')
-const select = 'h-8 min-w-0 max-w-full rounded-md border bg-background px-2 text-sm'
+const select = 'h-8 min-w-0 max-w-full rounded-md border bg-background px-2 text-sm max-lg:h-11 pointer-coarse:h-11'
 
 // Customer, then that customer's sites. An id in the URL that is not in the list (archived) still filters.
 // Clear shows whenever either is set (a link can carry ?site= alone); the task views have their own Clear, so pass clear={false}.

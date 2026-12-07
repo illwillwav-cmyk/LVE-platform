@@ -11,7 +11,7 @@ const line = (o: Partial<LineRow> & Pick<LineRow, 'id' | 'section_id' | 'sort_or
   version_id: 'v1', created_at: at, item_id: null, assembly_id: null, takeoff_item_id: null, takeoff_style: null, description: '', unit: 'ea',
   measure: 'count', quantity: 1, run_count: null, drop_per_run: null, waste_bp: null, unit_cost_cents: 0,
   labour_hours_per_unit: 0, labour_class_id: null, labour_rate_cents: null, material_markup_bp: null, labour_markup_bp: null,
-  labour_difficulty: null, device_type: null, cable_kind: null, ...o,
+  labour_difficulty: null, device_type: null, cable_kind: null, device_style: null, ...o,
 })
 const comp = (id: string, sort_order: number, quantity_per: number, unit_cost_cents: number, labour_hours_per_unit: number,
   labour_class_id: string | null): ComponentRow => ({

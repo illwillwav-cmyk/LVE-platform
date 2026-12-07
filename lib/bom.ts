@@ -42,12 +42,17 @@ export function bomDataFromRead(r: BomRead): EstimateData {
     lines: r.lines.map((l) => ({
       ...l, version_id: '', created_at: '', assembly_id: null, takeoff_item_id: null, takeoff_style: null, labour_hours_per_unit: 0,
       labour_class_id: null, labour_rate_cents: null, material_markup_bp: null, labour_markup_bp: null, labour_difficulty: null,
-      device_type: null, cable_kind: null,
+      device_type: null, cable_kind: null, device_style: null,
     })),
     components: r.components.map((c) => ({ ...c, created_at: '', labour_hours_per_unit: 0, labour_class_id: null, device_type: null, cable_kind: null })),
     drawings: [], sheets: [], sheetStates: [], marks: [],
   }
 }
+
+// Trip charges and mobilization are billed on the estimate but are never parts to buy: the BOM leaves them out. Whole
+// words, so a "Height Strip" camera kit or a "TRIPPLITE" UPS stays on.
+const NOT_A_PART = /\b(?:de)?mobili[sz]ation\b|\btrip\s+(?:charge|fee)s?\b/i
+export const isTripOrMobilization = (name: string) => NOT_A_PART.test(name)
 
 export interface Bom {
   rows: BomRow[]
@@ -65,6 +70,7 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
   const merged = new Map<string, BomRow>()
   const parts = new Map<string, BomPart>() // the catalogue item behind each merged row
   const notInFeet = new Set<string>() // rows with an estimate line not in feet, e.g. one still priced by the box after Switch to per foot
+  let leftOutCents = 0 // trip charges and mobilization, taken off the estimate figure too so the two still compare
 
   sections.forEach((s, i) => {
     if (s.isAlternate && !s.alternateAccepted) return
@@ -76,6 +82,7 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
         : [{ ...d.lines.find((l) => l.id === t.id)!, quantity: t.materialQty }]
       for (const p of sources) {
         const part = p.item_id ? items[p.item_id] : undefined
+        if (isTripOrMobilization(part?.name ?? p.description)) { leftOutCents += roundCents(p.quantity * p.unit_cost_cents); continue }
         // Same catalogue item at the same cost, or an identical one-off; never the two together.
         const key = JSON.stringify(part ? [p.item_id, p.unit_cost_cents] : [null, p.unit_cost_cents, p.description, p.unit])
         const row = merged.get(key) ?? {
@@ -101,5 +108,5 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
     .sort((a, b) => (a.vendor ? 0 : 1) - (b.vendor ? 0 : 1) || a.vendor.localeCompare(b.vendor)
       || a.manufacturer.localeCompare(b.manufacturer) || a.partNumber.localeCompare(b.partNumber)
       || a.description.localeCompare(b.description) || a.unitCostCents - b.unitCostCents)
-  return { rows, totalCents: rows.reduce((a, r) => a + r.extendedCents, 0), estimateMaterialCents: totals.selected.materialCostCents }
+  return { rows, totalCents: rows.reduce((a, r) => a + r.extendedCents, 0), estimateMaterialCents: totals.selected.materialCostCents - leftOutCents }
 }

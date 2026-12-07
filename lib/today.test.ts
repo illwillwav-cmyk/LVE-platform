@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduleVisit } from '@/lib/schedule'
 import type { MyJobCard } from '@/lib/tech'
-import { phoneFrom, todayCards } from '@/lib/today'
+import { dueToday, greeting, phoneFrom, todayCards } from '@/lib/today'
 
 const NOW = new Date(2026, 10, 28, 10, 0, 0) // 2026-11-28 10:00 local
 
@@ -131,5 +131,31 @@ describe('todayCards', () => {
       [j1, j2, j3, j4], 'j3', NOW)
     expect(out.now?.jobId).toBe('j3')
     expect(out.route.map((c) => [c.jobId, c.address, c.current])).toEqual([['j1', '1001 Main St', false], ['j2', '1002 Main St', false], ['j3', '1003 Main St', true]])
+  })
+})
+
+describe('greeting', () => {
+  // Arizona is UTC-7 all year: 11:59 AZ = 18:59 UTC.
+  const az = (h: number, m: number) => new Date(Date.UTC(2026, 11, 8, h + 7, m))
+  it('says morning until noon, afternoon until 5 pm, then evening, on Arizona\'s clock', () => {
+    expect(greeting(az(11, 59))).toBe('Good morning')
+    expect(greeting(az(12, 0))).toBe('Good afternoon')
+    expect(greeting(az(16, 59))).toBe('Good afternoon')
+    expect(greeting(az(17, 0))).toBe('Good evening')
+    expect(greeting(az(0, 30))).toBe('Good morning')
+  })
+})
+
+describe('dueToday', () => {
+  it('keeps overdue and today, and counts the Finished ones', () => {
+    const rows = [
+      { id: 'a', when: 'overdue', status: 'todo' },
+      { id: 'b', when: 'today', status: 'review' },
+      { id: 'c', when: 'later', status: 'review' },
+      { id: 'd', when: 'undated', status: 'todo' },
+    ] as const
+    const due = dueToday([...rows])
+    expect(due.rows.map((r) => r.id)).toEqual(['a', 'b'])
+    expect(due.finished).toBe(1)
   })
 })

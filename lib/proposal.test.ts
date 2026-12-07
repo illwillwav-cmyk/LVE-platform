@@ -201,7 +201,7 @@ describe('proposal snapshot', () => {
       const { sections, settings } = toPricingInput(withSite)
       return buildProposalSnapshot(withSite, priceEstimate(sections, settings), { priceDisplay: 'lump_sum', ...wording }, company, '2026-11-13').customer
     }
-    expect(at('Shamrock HQ')).toEqual({ name: 'C', companyName: '', siteName: 'Shamrock HQ', siteAddress: '1 Main St, Phoenix, AZ, 85001' })
+    expect(at('Clover HQ')).toEqual({ name: 'C', companyName: '', siteName: 'Clover HQ', siteAddress: '1 Main St, Phoenix, AZ, 85001' })
     expect(at(' 1 main st ').siteName).toBe('')   // just the street
     expect(at('').siteName).toBe('')
   })

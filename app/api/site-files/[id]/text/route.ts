@@ -2,6 +2,7 @@ import { extractText, textKind } from '@/lib/file-text.mjs'
 import { JOB_FILES_BUCKET } from '@/lib/job-files'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { viewingAsRefusal } from '@/lib/view-as'
 
 export const runtime = 'nodejs'
 
@@ -13,6 +14,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   if (!user) return new Response(null, { status: 401 })
+  const viewing = await viewingAsRefusal()   // View as is read only
+  if (viewing) return Response.json({ error: viewing.message }, { status: 409 })
   const { data: file } = await db.from('site_files').select('id, file_name, mime_type, storage_path').eq('id', id).maybeSingle()
   if (!file) return new Response(null, { status: 404 })
   if (!textKind(file.file_name, file.mime_type)) return new Response(null, { status: 204 })

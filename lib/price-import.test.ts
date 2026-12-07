@@ -7,11 +7,11 @@ import type { VendorPriceRow } from './vendor-prices'
 const SUPPLIER_ID = 's-wesco'
 
 const items = [
-  { id: 'i-cam', name: 'Dome camera', part_number: 'DS2CD2143', manufacturer: 'Hikvision' },
-  { id: 'i-dup1', name: 'Patch cable 3ft', part_number: 'PC-3', manufacturer: 'Belden' },
-  { id: 'i-dup2', name: 'Patch cable 3ft shielded', part_number: 'PC-3', manufacturer: 'Panduit' },
-  { id: 'i-nvr', name: '16ch NVR', part_number: 'NVR-16', manufacturer: 'Hanwha' },
-  { id: 'i-same', name: 'Keystone jack', part_number: 'KJ-6A', manufacturer: 'Panduit' },
+  { id: 'i-cam', name: 'Dome camera', part_number: 'DS2CD2143', manufacturer: 'Hikvision', msrp_cents: null },
+  { id: 'i-dup1', name: 'Patch cable 3ft', part_number: 'PC-3', manufacturer: 'Belden', msrp_cents: null },
+  { id: 'i-dup2', name: 'Patch cable 3ft shielded', part_number: 'PC-3', manufacturer: 'Panduit', msrp_cents: null },
+  { id: 'i-nvr', name: '16ch NVR', part_number: 'NVR-16', manufacturer: 'Hanwha', msrp_cents: null },
+  { id: 'i-same', name: 'Keystone jack', part_number: 'KJ-6A', manufacturer: 'Panduit', msrp_cents: null },
 ]
 
 const existingPrices: VendorPriceRow[] = [
@@ -134,6 +134,54 @@ describe('price-import', () => {
     const plan = planPriceImport(rows, { part: 'Part', cost: 'Cost' }, SUPPLIER_ID, items, [])
     expect(plan.bad).toEqual([{ row: 1, reason: 'Cost not a number' }, { row: 2, reason: 'Cost not a number' }])
     expect(plan.changes.map((c) => c.unitCostCents)).toEqual([125050])
+  })
+
+  describe('MSRP (list price, reference only)', () => {
+    it('guesses a list, MSRP or retail column as msrp and never as cost', () => {
+      expect(guessColumns(['Part', 'List Price', 'Dealer Price'])).toMatchObject({ cost: 'Dealer Price', msrp: 'List Price' })
+      expect(guessColumns(['Part', 'MSRP', 'Price'])).toMatchObject({ cost: 'Price', msrp: 'MSRP' })
+      const onlyRetail = guessColumns(['Part', 'Retail Price'])
+      expect(onlyRetail.msrp).toBe('Retail Price')
+      expect(onlyRetail.cost).toBeUndefined()
+      expect(guessColumns(['Part', 'Cost']).msrp).toBeUndefined()
+    })
+
+    const msrpItems = [
+      { id: 'i-cam', name: 'Dome camera', part_number: 'DS2CD2143', manufacturer: 'Hikvision', msrp_cents: 29900 },
+      { id: 'i-nvr', name: '16ch NVR', part_number: 'NVR-16', manufacturer: 'Hanwha', msrp_cents: 50000 },
+      { id: 'i-same', name: 'Keystone jack', part_number: 'KJ-6A', manufacturer: 'Panduit', msrp_cents: null },
+    ]
+    const rows = [
+      { Part: 'DS2CD2143', Cost: '$135.00', List: '$299.00' }, // MSRP the same: no update
+      { Part: 'NVR-16', Cost: '$475.00', List: '$1,240.00' }, // MSRP changed
+      { Part: 'KJ-6A', Cost: '$4.50', List: '' }, // blank MSRP: left as it is
+    ]
+
+    it('maps the msrp column to msrp updates, never into the cost', () => {
+      const plan = planPriceImport(rows, { part: 'Part', cost: 'Cost', msrp: 'List' }, SUPPLIER_ID, msrpItems, existingPrices)
+      expect(plan.msrp).toEqual([{ itemId: 'i-nvr', msrpCents: 124000 }])
+      expect(plan.changes.find((c) => c.itemId === 'i-nvr')?.unitCostCents).toBe(47500)
+    })
+
+    it('updates an MSRP even when the cost is unchanged', () => {
+      const plan = planPriceImport([{ Part: 'KJ-6A', Cost: '$4.50', List: '$6.00' }], { part: 'Part', cost: 'Cost', msrp: 'List' },
+        SUPPLIER_ID, msrpItems, existingPrices)
+      expect(plan.changes).toHaveLength(0)
+      expect(plan.unchanged).toBe(1)
+      expect(plan.msrp).toEqual([{ itemId: 'i-same', msrpCents: 600 }])
+    })
+
+    it('leaves every MSRP unchanged when no msrp column is mapped (missing or cleared)', () => {
+      const plan = planPriceImport(rows, { part: 'Part', cost: 'Cost' }, SUPPLIER_ID, msrpItems, existingPrices)
+      expect(plan.msrp).toEqual([])
+    })
+
+    it('ignores an unreadable or negative MSRP instead of saving it', () => {
+      const plan = planPriceImport([{ Part: 'NVR-16', Cost: '$475.00', List: 'CALL' }, { Part: 'KJ-6A', Cost: '$4.50', List: '-$1.00' }],
+        { part: 'Part', cost: 'Cost', msrp: 'List' }, SUPPLIER_ID, msrpItems, existingPrices)
+      expect(plan.msrp).toEqual([])
+      expect(plan.changes.map((c) => c.itemId)).toEqual(['i-nvr'])
+    })
   })
 
   it('does not reference estimate anywhere in lib/price-import.ts', () => {

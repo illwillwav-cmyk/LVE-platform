@@ -9,6 +9,7 @@ import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, CARD_PILL, CARD_ROWS, TBL } from '@/components/ui/studio-page'
 import { checkRuleChangesQuery, checkRulesQuery, STARTER_RULE_TEXT, type CheckRule } from '@/lib/check-rules'
 import { cantCheckList, DEVICE_TYPES, deviceLabel, type DeviceType } from '@/lib/device-types'
 import {
@@ -125,14 +126,16 @@ export function CheckRulesEditor() {
   const cantCheck = itemsLoad.data ? cantCheckList(itemsLoad.data) : null
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <ul className="flex flex-col">
+    <div className="flex max-w-3xl flex-col gap-4">
+      <section aria-labelledby="check-rules" className={CARD_FRAME}>
+      <div className={CARD_BAR}><h2 id="check-rules" className={CARD_HEAD}>Rules</h2><span className={CARD_PILL}>{rules.length}</span></div>
+      <ul className={CARD_ROWS}>
         {rules.map((r) => {
           const id = `rule-${r.id}`
           const params = r.params as Params
           return (
-            <li key={r.id} aria-label={ruleName(r)} className="flex flex-col gap-2 border-b py-3">
-              <p className="text-sm">
+            <li key={r.id} aria-label={ruleName(r)} className="flex flex-col gap-2 py-3 pr-4 pl-[18px]">
+              <p className="text-sm max-sm:text-base">
                 {r.starter_no === null ? `${typedText(r)}.` : <><span className="font-medium">{r.starter_no}.</span> {STARTER_RULE_TEXT[r.starter_no]}</>}
               </p>
               <div className="flex flex-wrap items-end gap-4">
@@ -143,7 +146,7 @@ export function CheckRulesEditor() {
                 </label>
                 <div className="flex flex-col gap-1">
                   <Label htmlFor={`${id}-severity`}>Severity</Label>
-                  <select id={`${id}-severity`} className="h-8 rounded-md border bg-background px-2 text-sm" value={r.severity}
+                  <select id={`${id}-severity`} className="h-[34px] rounded-lg border border-line bg-surface px-2 text-sm max-sm:text-base pointer-coarse:h-11" value={r.severity}
                     onChange={(e) => mutate({ type: 'update', id: r.id, patch: { severity: e.target.value as CheckRule['severity'] } })}>
                     <option value="note">Note</option>
                     <option value="warning">Warning</option>
@@ -167,28 +170,32 @@ export function CheckRulesEditor() {
           )
         })}
       </ul>
+      </section>
       <AddRule onAdd={(rule) => mutate({ type: 'add', rule })} />
-      <section aria-labelledby="cant-check" className="flex flex-col gap-2">
-        <h2 id="cant-check" className="font-medium">Can&apos;t check</h2>
+      <section aria-labelledby="cant-check" className={CARD_FRAME}>
+        <div className={CARD_BAR}><h2 id="cant-check" className={CARD_HEAD}>Can&apos;t check</h2></div>
+        <div className={`${CARD_BODY} flex flex-col gap-2`}>
         {!cantCheck ? (
           itemsLoad.isError ? <LoadError what="the catalogue" onRetry={() => itemsLoad.refetch()} />
-            : <p className="text-sm text-muted-foreground">Loading…</p>
+            : <p className="text-sm text-ink-muted">Loading…</p>
         ) : cantCheck.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Every active catalogue item has the numbers the checks need.</p>
+          <p className="text-sm text-ink-muted">Every active catalogue item has the numbers the checks need.</p>
         ) : (
           <ul className="list-disc pl-5 text-sm">{cantCheck.map((t) => <li key={t}>{t}</li>)}</ul>
         )}
-      </section>
-      <section aria-labelledby="check-history" className="flex flex-col gap-2">
-        <h2 id="check-history" className="font-medium">History</h2>
+      </div>
+    </section>
+      <section aria-labelledby="check-history" className={CARD_FRAME}>
+        <div className={CARD_BAR}><h2 id="check-history" className={CARD_HEAD}>History</h2></div>
+        <div className={`${CARD_BODY} flex flex-col gap-2`}>
         {history.isError ? (
           <LoadError what="history" onRetry={() => history.refetch()} />
         ) : history.data?.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No changes yet.</p>
+          <p className="text-sm text-ink-muted">No changes yet.</p>
         ) : (
-          <table className="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
+          <table className={TBL}>
             <thead>
-              <tr className="border-b text-left text-muted-foreground">
+              <tr className="text-left [&>th]:border-b [&>th]:border-line [&>th]:px-2.5 [&>th]:py-[9px] [&>th]:text-[11.5px] [&>th]:font-medium [&>th]:text-ink-muted">
                 <th className="py-1">Who</th><th>When</th><th>Rule</th><th>Change</th>
               </tr>
             </thead>
@@ -197,7 +204,7 @@ export function CheckRulesEditor() {
                 const oldRow = h.old_row as CheckRule | null, newRow = h.new_row as CheckRule | null
                 const row = newRow ?? oldRow
                 return (
-                  <tr key={h.id} className="border-b">
+                  <tr key={h.id} className="[&>td]:border-b [&>td]:border-line2 [&>td]:p-2.5">
                     <td className="py-1 break-words">{h.changed_by_name}</td>
                     <td>{when(h.created_at)}</td>
                     <td>{row ? ruleName(row) : '–'}</td>
@@ -208,7 +215,8 @@ export function CheckRulesEditor() {
             </tbody>
           </table>
         )}
-      </section>
+      </div>
+    </section>
     </div>
   )
 }
@@ -274,11 +282,12 @@ function AddRule({ onAdd }: { onAdd: (rule: CheckRule) => void }) {
   const [qty, setQty] = useState('1')
   const [needsType, setNeedsType] = useState<DeviceType>('mount')
   const [scope, setScope] = useState<Scope>('section')
-  const select = 'h-8 rounded-md border bg-background px-2 text-sm'
+  const select = 'h-8 rounded-md border bg-background px-2 text-sm max-lg:h-11 pointer-coarse:h-11'
   const types = DEVICE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)
   return (
-    <section aria-labelledby="add-rule" className="flex flex-col gap-2">
-      <h2 id="add-rule" className="font-medium">Add a rule</h2>
+    <section aria-labelledby="add-rule" className={CARD_FRAME}>
+      <div className={CARD_BAR}><h2 id="add-rule" className={CARD_HEAD}>Add a rule</h2></div>
+      <div className={`${CARD_BODY} flex flex-col gap-2`}>
       <form
         className="flex flex-wrap items-center gap-2 text-sm"
         onSubmit={(e) => {
@@ -301,6 +310,7 @@ function AddRule({ onAdd }: { onAdd: (rule: CheckRule) => void }) {
         </select>
         <Button type="submit" size="sm">Add</Button>
       </form>
+    </div>
     </section>
   )
 }

@@ -41,7 +41,7 @@ export function BlockDialog({ task, onClose }: { task: Pick<Task, 'id' | 'job_id
           <fieldset disabled={block.isPending} className="flex min-w-0 flex-col gap-2">
             <label htmlFor={`${uid}why`} className="font-medium">What’s blocking it?</label>
             <Textarea id={`${uid}why`} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby={`${uid}hint`} className="md:text-base" />
-            <p id={`${uid}hint`} className="text-muted-foreground">Visible to the crew</p>
+            <p id={`${uid}hint`} className="text-ink-muted">Visible to the crew</p>
             <CrewTextWarning text={reason} />
             <div className="flex gap-2">
               <Button type="submit" className="h-11 flex-1 text-base" disabled={!reason.trim()}>{block.isPending ? 'Saving…' : 'Block task'}</Button>

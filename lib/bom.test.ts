@@ -66,6 +66,20 @@ describe('buildBom', () => {
     expect(bom.rows).toHaveLength(3)
   })
 
+  it('never lists a trip charge or mobilization, and leaves their cost out of the estimate figure it compares with', () => {
+    const bom = buildBom(flat([
+      l('a', { description: 'Mobilization / Trip Fee', unit: 'ea', quantity: 1, unit_cost_cents: 15000 }),
+      l('b', { description: 'Trip Charge', unit: 'ea', quantity: 2, unit_cost_cents: 9500 }),
+      l('c', { description: 'Demobilization', unit: 'ea', quantity: 1, unit_cost_cents: 5000 }),
+      l('d', { description: '2MP Pinhole Height Strip Camera Kit', unit: 'ea', quantity: 1, unit_cost_cents: 30000 }),
+      l('e', { description: 'SMART1500LCD TRIPPLITE', unit: 'ea', quantity: 1, unit_cost_cents: 40000 }),
+      l('f', { item_id: 'trip', description: 'anything', unit: 'ea', quantity: 1, unit_cost_cents: 7000 }),
+    ]), { trip: { manufacturer: '', part_number: '', name: 'Trip Charge', unit: 'ea' } })
+    expect(bom.rows.map((r) => r.description).sort()).toEqual(['2MP Pinhole Height Strip Camera Kit', 'SMART1500LCD TRIPPLITE'])
+    expect(bom.totalCents).toBe(70000)
+    expect(bom.estimateMaterialCents).toBe(70000)
+  })
+
   it('keeps one catalogue item at two unit costs as two rows, and does not merge it with a one-off of the same name', () => {
     const bom = buildBom(flat([
       l('a', { item_id: 'cam', quantity: 1, unit_cost_cents: 18950 }),

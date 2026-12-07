@@ -1,14 +1,21 @@
 'use client'
 
 import * as React from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { BookOpen, Boxes, CalendarDays, ClipboardCheck, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { NotificationBell } from '@/components/notification-bell'
+import { useViewAs } from '@/components/view-as/context'
 import { SaveStatus } from '@/components/save-status'
 import { Button } from '@/components/ui/button'
+import { meQuery } from '@/components/tech/check-in-card'
+import { MoreMenu } from '@/components/tech/ui/more-menu'
+import { PhoneTabBar } from '@/components/tech/ui/phone-tab-bar'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { moreLinks } from '@/lib/phone-nav'
+import { fetchMyName, initialsOf, myNameKey } from '@/lib/tech'
 import { lockVault } from '@/lib/vault'
 
 export const TECH_TABS = [
@@ -18,16 +25,28 @@ export const TECH_TABS = [
   { href: '/guides', label: 'Guide', icon: BookOpen, exact: false },
 ] as const
 
+// Whose screens these are: the signed-in tech's own name (persisted under `my`), or, viewing as, the tech viewed.
+export function useMyName(): string {
+  const viewAs = useViewAs()
+  const { data: me } = useQuery(meQuery)
+  const name = useQuery({ queryKey: myNameKey, queryFn: () => fetchMyName(createClient(), me!), enabled: !viewAs && !!me, staleTime: 60 * 60_000 })
+  return viewAs?.name ?? name.data ?? ''
+}
+
 function isTabActive(pathname: string, href: string, exact: boolean) {
   if (exact) return pathname === href || pathname.startsWith('/my/jobs')
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-// Top navigation + mobile 56 px bottom tab bar (replaces TechHeader).
+// Top navigation + the Studio phone tab bar below 768 px (Schedule, Stock and Guide move to the header's More there).
 // Keeps aria-label="Tech navigation" and aria-label="Tech quick navigation" for accessibility & tests.
 export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
   const pathname = usePathname()
   const router = useRouter()
+  // Viewing as a tech (office, read only): no bell (the office user's own notices).
+  const viewing = !!useViewAs()
+  const [moreOpen, setMoreOpen] = React.useState(false)
+  const initials = initialsOf(useMyName())
 
   async function signOut() {
     clearOfflineCache()
@@ -39,11 +58,12 @@ export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b-2 border-b-primary bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      {/* Below 768 px a slim see-through row on the grey page (logo, save status, avatar More); from 768 px the white bar. */}
+      <header className="sticky top-0 z-30 bg-page/90 backdrop-blur md:border-b-2 md:border-b-primary md:bg-background/95 md:supports-[backdrop-filter]:bg-background/85">
         <nav aria-label="Tech navigation" className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 px-3">
           <Link href="/my" aria-label="Home" className="mr-1 flex h-11 shrink-0 items-center rounded-md">
             {/* eslint-disable-next-line @next/next/no-img-element -- plain img avoids extra loaders */}
-            <img src="/logo.png" alt="LVE" className="h-auto max-h-7 w-auto max-w-[40vw]" />
+            <img src="/logo.png" alt="LVE" className="h-auto max-h-6 w-auto max-w-[40vw] md:max-h-7" />
           </Link>
 
           <div className="hidden items-center gap-1 md:flex">
@@ -69,51 +89,29 @@ export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
 
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <SaveStatus />
-            <NotificationBell area="tech" />
-            <Button variant="ghost" className="h-11 min-w-11 text-sm" aria-label="Sign out" onClick={signOut}>
-              <LogOut className="size-5 sm:hidden" aria-hidden />
-              <span className="hidden sm:inline">Sign out</span>
+            {!viewing && (
+              <span className="hidden md:contents">
+                <NotificationBell area="tech" />
+              </span>
+            )}
+            <button type="button" className="grid size-11 place-items-center rounded-full md:hidden" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen(true)}>
+              <span aria-hidden className="grid size-[34px] place-items-center rounded-full bg-navy-50 text-sm font-bold text-navy">{initials || '•••'}</span>
+            </button>
+            <Button variant="ghost" className="hidden h-11 min-w-11 text-sm md:inline-flex" aria-label="Sign out" onClick={signOut}>
+              Sign out
             </Button>
           </div>
         </nav>
       </header>
 
-      <nav
-        aria-label="Tech quick navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
-      >
-        <div className="grid h-14 grid-cols-4 items-center">
-          {TECH_TABS.map(({ href, label, icon: Icon, exact }) => {
-            const active = isTabActive(pathname, href, exact)
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={`relative flex h-11 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium transition-colors ${
-                  active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {active ? (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-3 -top-1.5 h-0.5 rounded-full bg-[var(--brand-red)]"
-                  />
-                ) : null}
-                <span className="relative">
-                  <Icon className={`size-5 ${active ? 'stroke-[2.25]' : ''}`} aria-hidden />
-                  {href === '/my' && todayBadge ? (
-                    <span className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
-                      {todayBadge}
-                    </span>
-                  ) : null}
-                </span>
-                <span>{label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
+      <MoreMenu open={moreOpen} onOpenChange={setMoreOpen} label="Tech menu" title="Menu" links={moreLinks('tech')}
+        footer={
+          <Button variant="ghost" className="h-[52px] w-full justify-start gap-3 px-2.5 text-base" onClick={signOut}>
+            <LogOut className="size-5" aria-hidden />
+            Sign out
+          </Button>
+        } />
+      <PhoneTabBar app="tech" label="Tech quick navigation" readOnly={viewing} todayBadge={todayBadge ?? undefined} className="md:hidden" />
     </>
   )
 }
@@ -123,11 +121,13 @@ export function AppShell({
   header,
   left,
   right,
+  wide,
   children,
 }: {
   header?: React.ReactNode
   left?: React.ReactNode
   right?: React.ReactNode
+  wide?: boolean   // no side columns and the full width (a job's Plans), not the narrow reading column
   children: React.ReactNode
 }) {
   const hasLeft = Boolean(left)
@@ -139,7 +139,7 @@ export function AppShell({
         ? 'lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-5'
         : hasRight
           ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5'
-          : 'mx-auto max-w-2xl'
+          : wide ? '' : 'mx-auto max-w-2xl'
 
   return (
     <div className="space-y-4">

@@ -7,6 +7,7 @@ import { clientIp } from '@/lib/e-signing'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fromPg, loginAad, open, readToken, readVaultKeys, seal, signToken, toPg, type VaultKeys } from '@/lib/vault-crypto'
 import { deviceNameFrom, VAULT_NOT_READY } from '@/lib/vault'
+import { viewingAsRefusal } from '@/lib/view-as'
 
 export const UNLOCK_COOKIE = 'lve_vault_unlock'
 export const CHALLENGE_COOKIE = 'lve_vault_challenge'
@@ -26,8 +27,9 @@ export type VaultCtx = {
   supabase: NonNullable<Awaited<ReturnType<typeof getSessionRole>>>['supabase']; ip: string; userAgent: string
 }
 
-/** The checks every vault route makes, or the refusal to send. */
-export async function vaultRequest(request: Request, opts: { office?: boolean } = {}): Promise<VaultCtx | Response> {
+/** The checks every vault route makes, or the refusal to send. write: a route that changes the vault (refused while
+ * an office user is viewing as someone: View as is read only, and these writes go through the secret key). */
+export async function vaultRequest(request: Request, opts: { office?: boolean; write?: boolean } = {}): Promise<VaultCtx | Response> {
   const vk = readVaultKeys()
   if (!vk) return reply(503, { message: `${VAULT_NOT_READY}.` })
   // Cookies are SameSite=Strict, and a write must also come from LVE's own pages.
@@ -35,6 +37,8 @@ export async function vaultRequest(request: Request, opts: { office?: boolean } 
   const session = await getSessionRole()
   if (!session || !session.role) return reply(401, { message: 'Sign in again.' })
   if (opts.office && session.role !== 'office') return reply(403, { message: 'Only the office can do that.' })
+  const readOnly = opts.write ? await viewingAsRefusal() : null
+  if (readOnly) return reply(409, { message: readOnly.message })
   // The unlock is bound to this sign-in: after signing out and in again (or on another browser) it is gone.
   const claims = (await session.supabase.auth.getClaims()).data?.claims
   const sessionId = typeof claims?.session_id === 'string' ? claims.session_id : ''

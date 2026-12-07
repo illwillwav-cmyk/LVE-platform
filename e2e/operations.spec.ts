@@ -20,7 +20,7 @@ test('a job walk carries its customer, site and photos into the estimate', async
   await page.getByRole('button', { name: 'New Job Walk' }).click()
   await expect(async () => {
     await page.getByRole('option', { name: /Alex Sample/ }).click()
-    await expect(page.getByLabel('Site')).toBeVisible({ timeout: 1000 })
+    await expect(page.getByLabel('Site', { exact: true })).toBeVisible({ timeout: 1000 })
   }).toPass()
   await page.getByPlaceholder(/Walk title/).fill('Lobby cameras walk')
   await page.getByRole('button', { name: 'Start Walk & Capture' }).click()
@@ -28,6 +28,7 @@ test('a job walk carries its customer, site and photos into the estimate', async
   const walkUrl = page.url()
 
   await page.locator('section[aria-label="Site photos"] input[type=file]').nth(1).setInputFiles(png('lobby.png'))
+  await page.getByRole('dialog', { name: 'Mark up photo' }).getByRole('button', { name: 'Skip' }).click()   // no markup
   await expect(page.getByRole('heading', { name: 'Site Photos (1)' })).toBeVisible()
   await page.getByRole('button', { name: 'Convert to estimate' }).click()
   await expect(page.getByText("Estimate made. 1 photo added to the site's crew files.")).toBeVisible()
@@ -97,14 +98,14 @@ test('a PO receives into stock, a tech uses it on the job, and a check-in starts
   const tech = await phone.newPage()
   await tech.goto('/login')
   await signInTech(tech)
-  await tech.getByRole('navigation', { name: 'Tech quick navigation' }).getByRole('link', { name: 'Schedule' }).click()
+  await tech.getByRole('navigation', { name: 'Tech quick navigation' }).getByRole('link', { name: 'Jobs' }).click()
   await expect(tech).toHaveURL(/\/my\/schedule$/)
   await expect(tech.getByRole('link', { name: /Ops job/ })).toContainText('Scheduled')
   await tech.getByRole('link', { name: /Ops job/ }).click()
   await tech.getByRole('button', { name: 'Check in', exact: true }).first().click()
   await expect(tech.getByText(/On site since/)).toBeVisible()
   // in-app navigation, as a tech does: a full reload can draw the saved copy before the refresh lands
-  await tech.getByRole('navigation', { name: 'Tech quick navigation' }).getByRole('link', { name: 'Schedule' }).click()
+  await tech.getByRole('navigation', { name: 'Tech quick navigation' }).getByRole('link', { name: 'Jobs' }).click()
   await expect(tech.getByRole('link', { name: /Ops job/ })).toContainText('In progress')
 
   // 5. The tech uses 1 on the job (picked for them: they're checked in on it)
@@ -141,8 +142,7 @@ test('every new screen has a way in', async ({ page, browser }) => {
   const sup = await ctx.newPage()
   await sup.goto('/login')
   await signInSupervisor(sup)
-  await sup.getByRole('navigation', { name: 'Field quick navigation' }).getByRole('button', { name: 'More' }).click()
-  await sup.getByRole('dialog', { name: 'Supervisor menu' }).getByRole('link', { name: 'Jobs' }).click()
+  await sup.getByRole('navigation', { name: 'Field quick navigation' }).getByRole('link', { name: 'Jobs' }).click()
   await expect(sup).toHaveURL(/\/field\/jobs$/)
   await sup.getByRole('link', { name: /J-1001/ }).click()
   await expect(sup).toHaveURL(/\/field\/jobs\/[0-9a-f-]+$/)

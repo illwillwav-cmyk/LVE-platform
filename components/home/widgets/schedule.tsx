@@ -3,11 +3,12 @@
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
-import { CARD, HEADING, PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
+import { PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { CONTROL } from '@/components/home/widgets/placeholder-rows'
 import { Button } from '@/components/ui/button'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { fetchTeamWeek, teamWeekKey, weekStartOf } from '@/lib/dashboard'
 import { addCalendarDays, formatDayShort } from '@/lib/home'
 import { createClient } from '@/lib/supabase/client'
@@ -19,15 +20,14 @@ export function ScheduleWidget() {
   const q = useQuery({ queryKey: teamWeekKey(weekStart), queryFn: () => fetchTeamWeek(createClient(), weekStart), refetchInterval: 60_000 })
   const step = (weeks: number) => setOffset((o) => o + weeks)
   return (
-    <section aria-labelledby="schedule-heading" className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="schedule-heading" className={HEADING}>Team schedule</h2>
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" className={CONTROL} aria-label="Last week" onClick={() => step(-1)}>‹</Button>
-          <span className="text-sm tabular-nums" data-testid="schedule-week">Week of {formatDayShort(weekStart)}</span>
-          <Button variant="outline" size="sm" className={CONTROL} aria-label="Next week" onClick={() => step(1)}>›</Button>
-        </div>
-      </div>
+    <StudioCard title="Team schedule" className="h-full" actions={
+      <>
+        <Button variant="outline" size="sm" className={CONTROL} aria-label="Last week" onClick={() => step(-1)}>‹</Button>
+        <span className="text-sm text-ink tabular-nums" data-testid="schedule-week">Week of {formatDayShort(weekStart)}</span>
+        <Button variant="outline" size="sm" className={CONTROL} aria-label="Next week" onClick={() => step(1)}>›</Button>
+      </>
+    }>
+      <div className={CARD_BODY}>
       {q.isPending ? <PlaceholderRows count={3} /> : q.isError ? <LoadError what="the team schedule" onRetry={() => q.refetch()} /> :
         q.data.rows.length === 0 ? <p className="text-sm text-muted-foreground">No techs or supervisors yet.</p> : (
           // The week scrolls sideways inside this box on a narrow screen; the page never does.
@@ -58,6 +58,7 @@ export function ScheduleWidget() {
             </table>
           </div>
         )}
-    </section>
+      </div>
+    </StudioCard>
   )
 }

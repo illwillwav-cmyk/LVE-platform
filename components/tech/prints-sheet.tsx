@@ -20,7 +20,7 @@ function isImage(f: Printable) {
 function FileRow({ file, onOpenImage }: { file: Printable; onOpenImage: (f: Printable) => void }) {
   if (!file.url) {
     return (
-      <li className="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-base text-muted-foreground">
+      <li className="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-base text-ink-muted">
         <FileText className="size-5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 break-all">{file.file_name} (not available)</span>
       </li>
@@ -50,7 +50,7 @@ function FileRow({ file, onOpenImage }: { file: Printable; onOpenImage: (f: Prin
       >
         <FileText className="size-5 shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 flex-1 break-all font-medium underline">{file.file_name}</span>
-        <ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <ExternalLink className="size-4 shrink-0 text-ink-muted" aria-hidden />
       </a>
     </li>
   )
@@ -91,13 +91,13 @@ export function PrintsSheet({
     >
         <div className="flex flex-col gap-5 text-base">
           {empty ? (
-            <p className="text-muted-foreground">No prints on this job yet. The office adds them.</p>
+            <p className="text-ink-muted">No prints on this job yet. The office adds them.</p>
           ) : (
             <>
               <section className="flex flex-col gap-2">
                 <h3 className="text-base font-semibold">This job</h3>
                 {jobPrints.length === 0 ? (
-                  <p className="text-muted-foreground">No prints on this job yet. The office adds them.</p>
+                  <p className="text-ink-muted">No prints on this job yet. The office adds them.</p>
                 ) : (
                   <ul className="flex flex-col gap-2">
                     {jobPrints.map((f) => (

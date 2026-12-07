@@ -1,11 +1,13 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import Link from 'next/link'
 import { use } from 'react'
 import { LoadError } from '@/components/load-error'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
+import { MonoId, StatusChip } from '@/components/ui/status-chip'
+import { CARD_ROW, CARD_ROWS, CELL_SUB, EmptyState, PageHead, StudioCard, StudioPage, TBL, TBL_CELL, TBL_HEAD } from '@/components/ui/studio-page'
 import { PHOENIX } from '@/lib/az-clock'
 import { customerLabel, siteAddress } from '@/lib/customers'
 import { fetchJobberJobPage, formatHours, groupTimeByTech, JOBBER_JOB_GONE, jobberJobPageKey } from '@/lib/jobber-jobs'
@@ -25,12 +27,14 @@ export default function JobberJobPage({ params }: { params: Promise<{ id: string
   })
 
   if (!load.data) {
-    if (load.error?.message === JOBBER_JOB_GONE) {
-      return <p className="text-sm text-muted-foreground">{JOBBER_JOB_GONE}.</p>
-    }
-    return load.isError
-      ? <LoadError what="the Jobber job" onRetry={() => load.refetch()} />
-      : <p className="text-sm text-muted-foreground">Loading…</p>
+    const gone = load.error?.message === JOBBER_JOB_GONE
+    return (
+      <StudioPage>
+        <PageHead eyebrow="Jobber job" title={gone ? 'Jobber job not found' : 'Jobber job'} />
+        {gone ? <p className="text-sm text-ink-muted max-sm:text-base">{JOBBER_JOB_GONE}.</p>
+          : load.isError ? <LoadError what="the Jobber job" onRetry={() => load.refetch()} /> : <p className="text-sm text-ink-muted max-sm:text-base">Loading…</p>}
+      </StudioPage>
+    )
   }
 
   const { job, customer, site, lineItems, visits, timeEntries, expenses, notes } = load.data
@@ -45,245 +49,164 @@ export default function JobberJobPage({ params }: { params: Promise<{ id: string
   const expensesKnownTotal = expenses.some((ex) => ex.total_cents !== null)
   const expensesTotal = expenses.reduce((sum, ex) => sum + (ex.total_cents ?? 0), 0)
 
-  return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2 border-b pb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-lg font-semibold">#{job.job_number}</span>
-          <h1 className="min-w-0 text-xl font-semibold break-words">{job.title || 'Untitled Jobber job'}</h1>
-          {job.status && <Badge variant="outline" className="capitalize">{job.status.replaceAll('_', ' ')}</Badge>}
-          {job.jobber_url && (
-            <a
-              href={job.jobber_url}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ml-auto' })}
-            >
-              Open in Jobber
-            </a>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span>
-            Customer:{' '}
-            <Link className="underline break-words" href={`/customers/${customer.id}`}>
-              {customerLabel(customer)}
-            </Link>
-          </span>
-          <span>
-            Site:{' '}
-            {site ? (
-              <Link className="underline break-words" href={`/sites/${site.id}`}>
-                {siteAddress(site) || 'No address'}
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">No site</span>
-            )}
-          </span>
-          <span className="tabular-nums font-medium">Total: {formatCents(job.total_cents)}</span>
-        </div>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <div className="flex gap-1.5">
-            <dt className="text-muted-foreground">Start:</dt>
-            <dd className="tabular-nums">{fmtDate(job.start_at)}</dd>
-          </div>
-          <div className="flex gap-1.5">
-            <dt className="text-muted-foreground">End:</dt>
-            <dd className="tabular-nums">{fmtDate(job.end_at)}</dd>
-          </div>
-          <div className="flex gap-1.5">
-            <dt className="text-muted-foreground">Completed:</dt>
-            <dd className="tabular-nums">{fmtDate(job.completed_at)}</dd>
-          </div>
-        </dl>
-        {job.details_partial.length > 0 && (
-          <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
-            Partial: Jobber has more {job.details_partial.join(', ')} than were imported, so the totals below are low. Open it in Jobber for the full list.
-          </p>
-        )}
-      </header>
+  const th = TBL_HEAD, thR = `${TBL_HEAD} text-right`, td = `${TBL_CELL} align-top`, tdR = `${TBL_CELL} align-top text-right tabular-nums whitespace-nowrap`
+  const total = (label: string, cents: number) => <span className="font-semibold text-ink tabular-nums max-sm:text-base">{label} {formatCents(cents)}</span>
 
-      {!hasAnyDetails && (
-        <p className="rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          No details imported yet — run Import all Jobber jobs in{' '}
-          <Link href="/settings?tab=jobber" className="underline">Settings → Jobber</Link>.
+  return (
+    <StudioPage>
+      <PageHead
+        eyebrow={<>
+          Jobber job
+          <MonoId>#{job.job_number}</MonoId>
+          <Link className="normal-case tracking-normal break-words text-ink2 underline" href={`/customers/${customer.id}`}>{customerLabel(customer)}</Link>
+          {job.status && <StatusChip tone="navy" className="normal-case tracking-normal capitalize">{job.status.replaceAll('_', ' ')}</StatusChip>}
+        </>}
+        title={job.title || 'Untitled Jobber job'}
+        actions={job.jobber_url && (
+          <a href={job.jobber_url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Open in Jobber</a>
+        )}
+        meta={<>
+          <span>Site{' '}
+            {site ? <Link className="font-semibold break-words text-ink underline" href={`/sites/${site.id}`}>{siteAddress(site) || 'No address'}</Link>
+              : <b className="font-semibold text-ink">No site</b>}
+          </span>
+          <span>Total <b className="font-semibold text-ink tabular-nums">{formatCents(job.total_cents)}</b></span>
+          <span>Start <b className="font-semibold text-ink tabular-nums">{fmtDate(job.start_at)}</b></span>
+          <span>End <b className="font-semibold text-ink tabular-nums">{fmtDate(job.end_at)}</b></span>
+          <span>Completed <b className="font-semibold text-ink tabular-nums">{fmtDate(job.completed_at)}</b></span>
+        </>}
+      />
+      {job.details_partial.length > 0 && (
+        <p role="status" className="text-sm text-amber-700 max-sm:text-base dark:text-amber-400">
+          Partial: Jobber has more {job.details_partial.join(', ')} than were imported, so the totals below are low. Open it in Jobber for the full list.
         </p>
       )}
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold">Line items</h2>
-          {lineItemsKnownTotal && <span className="text-sm font-semibold tabular-nums">Total: {formatCents(lineItemsTotal)}</span>}
-        </div>
-        {lineItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No line items.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm sm:[&_td]:px-2 sm:[&_th]:px-2">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-1.5">Item</th>
-                  <th className="text-right">Qty</th>
-                  <th className="text-right">Unit price</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-right">Tax</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lineItems.map((li) => (
-                  <tr key={li.id} className="border-b align-top">
-                    <td className="py-1.5 break-words">
-                      <div className="font-medium">{li.name || '—'}</div>
-                      {li.description && <div className="whitespace-pre-wrap text-xs text-muted-foreground">{li.description}</div>}
-                    </td>
-                    <td className="py-1.5 text-right tabular-nums">{li.quantity}</td>
-                    <td className="py-1.5 text-right tabular-nums">{li.unit_price_cents === null ? '—' : formatCents(li.unit_price_cents)}</td>
-                    <td className="py-1.5 text-right tabular-nums font-medium">{li.total_cents === null ? '—' : formatCents(li.total_cents)}</td>
-                    <td className="py-1.5 text-right">{li.taxable ? 'Yes' : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {!hasAnyDetails && (
+        <StudioCard title="Details">
+          <EmptyState>
+            No details imported yet — run Import all Jobber jobs in{' '}
+            <Link href="/settings?tab=jobber" className="underline">Settings → Jobber</Link>.
+          </EmptyState>
+        </StudioCard>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">Visits</h2>
-        {visits.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No visits.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm sm:[&_td]:px-2 sm:[&_th]:px-2">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-1.5">Visit</th>
-                  <th>Status</th>
-                  <th>Start</th>
-                  <th>End</th>
-                  <th>Completed</th>
-                  <th>Assignees</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visits.map((v) => (
-                  <tr key={v.id} className="border-b align-top">
-                    <td className="py-1.5 font-medium break-words">{v.title || '—'}</td>
-                    <td className="py-1.5 capitalize">{v.status ? v.status.replaceAll('_', ' ') : '—'}</td>
-                    <td className="py-1.5 tabular-nums whitespace-nowrap">{fmtDateTime(v.start_at)}</td>
-                    <td className="py-1.5 tabular-nums whitespace-nowrap">{fmtDateTime(v.end_at)}</td>
-                    <td className="py-1.5 tabular-nums whitespace-nowrap">{fmtDateTime(v.completed_at)}</td>
-                    <td className="py-1.5 break-words">{v.assigned_names.length ? v.assigned_names.join(', ') : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold">Time</h2>
-          {timeEntries.length > 0 && (
-            <span className="text-sm font-semibold tabular-nums">Grand total: {formatHours(totalMinutes)}</span>
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <StudioCard title="Line items" count={lineItems.length} className="lg:col-span-2"
+          actions={lineItemsKnownTotal && total('Total', lineItemsTotal)}>
+          {lineItems.length === 0 ? <EmptyState>No line items.</EmptyState> : (
+            <div className="overflow-x-auto">
+              <table className={TBL}>
+                <thead><tr><th className={th}>Item</th><th className={thR}>Qty</th><th className={thR}>Unit price</th><th className={thR}>Total</th><th className={thR}>Tax</th></tr></thead>
+                <tbody>
+                  {lineItems.map((li) => (
+                    <tr key={li.id}>
+                      <td className={`${td} min-w-48 break-words`}>
+                        <span className="block font-medium text-ink">{li.name || '—'}</span>
+                        {li.description && <span className={`${CELL_SUB} whitespace-pre-wrap`}>{li.description}</span>}
+                      </td>
+                      <td className={tdR}>{li.quantity}</td>
+                      <td className={tdR}>{li.unit_price_cents === null ? '—' : formatCents(li.unit_price_cents)}</td>
+                      <td className={`${tdR} font-medium`}>{li.total_cents === null ? '—' : formatCents(li.total_cents)}</td>
+                      <td className={tdR}>{li.taxable ? 'Yes' : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-        {timeGroups.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No time entries.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {timeGroups.map((g) => (
-              <div key={g.name} className="rounded-md border p-3">
-                <div className="mb-2 flex items-baseline justify-between gap-2 border-b pb-1.5">
-                  <h3 className="font-medium">{g.name}</h3>
-                  <span className="text-sm font-semibold tabular-nums">{formatHours(g.minutes)}</span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm sm:[&_td]:px-2 sm:[&_th]:px-2">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-1">Start</th>
-                        <th>End</th>
-                        <th className="text-right">Hours</th>
-                        <th>Note</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {g.entries.map((te) => (
-                        <tr key={te.id} className="border-b last:border-b-0 align-top">
-                          <td className="py-1 tabular-nums whitespace-nowrap">{fmtDateTime(te.start_at)}</td>
-                          <td className="py-1 tabular-nums whitespace-nowrap">{fmtDateTime(te.end_at)}</td>
-                          <td className="py-1 text-right tabular-nums whitespace-nowrap">
-                            {te.duration_minutes === null ? 'Running' : formatHours(te.duration_minutes)}
-                          </td>
-                          <td className="py-1 break-words whitespace-pre-wrap">{te.note || '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
+        </StudioCard>
+
+        <StudioCard title="Visits" count={visits.length}>
+          {visits.length === 0 ? <EmptyState>No visits.</EmptyState> : (
+            <ul className={CARD_ROWS}>
+              {visits.map((v) => (
+                <li key={v.id} className={cn(CARD_ROW, 'flex-wrap')}>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="text-[13.5px] font-semibold break-words text-ink max-sm:text-base">{v.title || '—'}</p>
+                    <p className={CELL_SUB}>
+                      {fmtDateTime(v.start_at)} – {fmtDateTime(v.end_at)}
+                      {v.completed_at && ` · done ${fmtDateTime(v.completed_at)}`}
+                    </p>
+                    <p className={`${CELL_SUB} break-words`}>{v.assigned_names.length ? v.assigned_names.join(', ') : 'No one assigned'}</p>
+                  </div>
+                  {v.status && <StatusChip tone="navy" className="capitalize">{v.status.replaceAll('_', ' ')}</StatusChip>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </StudioCard>
+      </div>
+
+      <StudioCard title="Time" count={timeEntries.length} actions={timeEntries.length > 0 && (
+        <span className="font-semibold text-ink tabular-nums max-sm:text-base">Grand total {formatHours(totalMinutes)}</span>
+      )}>
+        {timeGroups.length === 0 ? <EmptyState>No time entries.</EmptyState> : (
+          <div className="overflow-x-auto">
+            <table className={TBL}>
+              <thead><tr><th className={th}>Start</th><th className={th}>End</th><th className={thR}>Hours</th><th className={th}>Note</th></tr></thead>
+              {timeGroups.map((g) => (
+                <tbody key={g.name}>
+                  {/* Each person is a sunken group row, as in the mockup's grouped tables. */}
+                  <tr className="bg-sunken">
+                    <th scope="colgroup" colSpan={2} className="px-2.5 py-2 text-left font-semibold text-ink">{g.name}</th>
+                    <td className="px-2.5 py-2 text-right font-semibold tabular-nums">{formatHours(g.minutes)}</td>
+                    <td />
+                  </tr>
+                  {g.entries.map((te) => (
+                    <tr key={te.id}>
+                      <td className={`${td} tabular-nums whitespace-nowrap`}>{fmtDateTime(te.start_at)}</td>
+                      <td className={`${td} tabular-nums whitespace-nowrap`}>{fmtDateTime(te.end_at)}</td>
+                      <td className={tdR}>{te.duration_minutes === null ? 'Running' : formatHours(te.duration_minutes)}</td>
+                      <td className={`${td} min-w-40 break-words whitespace-pre-wrap`}>{te.note || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
           </div>
         )}
-      </section>
+      </StudioCard>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold">Expenses</h2>
-          {expensesKnownTotal && <span className="text-sm font-semibold tabular-nums">Total: {formatCents(expensesTotal)}</span>}
-        </div>
-        {expenses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No expenses.</p>
-        ) : (
+      <StudioCard title="Expenses" count={expenses.length} actions={expensesKnownTotal && total('Total', expensesTotal)}>
+        {expenses.length === 0 ? <EmptyState>No expenses.</EmptyState> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm sm:[&_td]:px-2 sm:[&_th]:px-2">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-1.5">Expense</th>
-                  <th>Date</th>
-                  <th>Entered by</th>
-                  <th className="text-right">Total</th>
-                </tr>
-              </thead>
+            <table className={TBL}>
+              <thead><tr><th className={th}>Expense</th><th className={th}>Date</th><th className={th}>Entered by</th><th className={thR}>Total</th></tr></thead>
               <tbody>
                 {expenses.map((ex) => (
-                  <tr key={ex.id} className="border-b align-top">
-                    <td className="py-1.5 break-words">
-                      <div className="font-medium">{ex.title || '—'}</div>
-                      {ex.description && <div className="whitespace-pre-wrap text-xs text-muted-foreground">{ex.description}</div>}
+                  <tr key={ex.id}>
+                    <td className={`${td} min-w-48 break-words`}>
+                      <span className="block font-medium text-ink">{ex.title || '—'}</span>
+                      {ex.description && <span className={`${CELL_SUB} whitespace-pre-wrap`}>{ex.description}</span>}
                     </td>
-                    <td className="py-1.5 tabular-nums whitespace-nowrap">{fmtDate(ex.expense_date)}</td>
-                    <td className="py-1.5 break-words">{ex.entered_by || '—'}</td>
-                    <td className="py-1.5 text-right tabular-nums font-medium">{ex.total_cents === null ? '—' : formatCents(ex.total_cents)}</td>
+                    <td className={`${td} tabular-nums whitespace-nowrap`}>{fmtDate(ex.expense_date)}</td>
+                    <td className={`${td} break-words`}>{ex.entered_by || '—'}</td>
+                    <td className={`${tdR} font-medium`}>{ex.total_cents === null ? '—' : formatCents(ex.total_cents)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </section>
+      </StudioCard>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">Notes</h2>
-        {notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No notes.</p>
-        ) : (
-          <ul className="flex flex-col divide-y rounded-md border">
+      <StudioCard title="Notes" count={notes.length}>
+        {notes.length === 0 ? <EmptyState>No notes.</EmptyState> : (
+          <ul className={CARD_ROWS}>
             {notes.map((n) => (
-              <li key={n.id} className="flex flex-col gap-1 px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <Badge variant="secondary" className="capitalize">{n.kind}</Badge>
+              <li key={n.id} className="flex flex-col gap-1 py-2.5 pr-4 pl-[18px] text-sm max-sm:text-base">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted max-sm:text-base">
+                  <StatusChip tone="photo" className="capitalize">{n.kind}</StatusChip>
                   {n.author_name && <span>{n.author_name}</span>}
                   <span className="ml-auto tabular-nums">{fmtDateTime(n.created_at)}</span>
                 </div>
-                <p className="whitespace-pre-wrap break-words">{n.body}</p>
+                <p className="break-words whitespace-pre-wrap">{n.body}</p>
               </li>
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </StudioCard>
+    </StudioPage>
   )
 }

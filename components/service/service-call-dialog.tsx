@@ -113,7 +113,7 @@ function ServiceCallDialog({ area, initial, onClose }: { area: Area; initial: Wh
             <label htmlFor={uid + 'details'} className="font-medium">Details</label>
             <Textarea id={uid + 'details'} className="text-base" value={details} onChange={(e) => setDetails(e.target.value)}
               placeholder="Who called, their number, what they see." />
-            <p className="text-sm text-muted-foreground">The tech reads this. Never put prices here.</p>
+            <p className="text-sm text-ink-muted">The tech reads this. Never put prices here.</p>
             <CrewTextWarning text={details} />
           </div>
           {suggestion && (
@@ -122,7 +122,7 @@ function ServiceCallDialog({ area, initial, onClose }: { area: Area; initial: Wh
                 <input type="checkbox" className="size-5" checked={warranty} onChange={(e) => setWarrantyChoice(e.target.checked)} />
                 Warranty (no charge)
               </label>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-ink-muted">
                 {suggestion.ends
                   ? `${suggestion.warranty ? 'Under warranty to' : 'Warranty ended'} ${formatDay(suggestion.ends)}${warrantyJob ? ` (${jobLabel(warrantyJob.job_number, warrantyJob.phase_no)})` : ''}.`
                   : 'No warranty dates for this site or device.'}

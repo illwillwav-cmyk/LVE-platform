@@ -60,6 +60,15 @@ export function zoomAt(v: View, [cx, cy]: Pt, factor: number, min: number, max: 
   return { ...v, zoom, panX: cx - (cx - v.panX) * k, panY: cy - (cy - v.panY) * k }
 }
 
+// Two fingers moved from (a0, b0) to (a1, b1): zoom by how far apart they are now about where they started, then follow
+// their midpoint. The page point under the starting midpoint ends under the new one.
+export function pinchView(v: View, a0: Pt, b0: Pt, a1: Pt, b1: Pt, min: number, max: number): View {
+  const d0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), d1 = Math.hypot(b1[0] - a1[0], b1[1] - a1[1])
+  const m0: Pt = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2], m1: Pt = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2]
+  const z = zoomAt(v, m0, d0 > 0 ? d1 / d0 : 1, min, max)
+  return { ...z, panX: z.panX + m1[0] - m0[0], panY: z.panY + m1[1] - m0[1] }
+}
+
 // The stored image is the page at its own rotation, `scale` px per page unit, origin top left: that is
 // viewMatrix(g, { zoom: scale, pan 0, rotation 0 }). Undo it, then apply the view.
 export function imageMatrix(g: PageGeom, v: View, scale: number): Matrix {

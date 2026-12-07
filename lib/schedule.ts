@@ -3,6 +3,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addCalendarDays, azMidnight, PHOENIX, phoenixDay, phoenixHhmm, phoenixTime, phoenixToday } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
+import { taskReassign, type DropPlan } from '@/lib/look-ahead'
+import type { PinTone } from '@/lib/plans'
 
 export type ScheduleRow = Database['public']['Tables']['job_schedules']['Row']
 export type ScheduleStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
@@ -22,6 +24,7 @@ export interface ScheduleVisit extends ScheduleRow {
   job: ScheduleJobInfo | null
   assigneeIds: string[]
   taskCount?: number
+  taskIds?: string[]   // the linked tasks (job_schedule_tasks), from fetchSchedules
 }
 
 export const SCHEDULE_STATUSES: { value: ScheduleStatus; label: string; tone: string }[] = [
@@ -34,6 +37,10 @@ export const SCHEDULE_STATUSES: { value: ScheduleStatus; label: string; tone: st
 export function scheduleStatusTone(status: string): string {
   return SCHEDULE_STATUSES.find((s) => s.value === status)?.tone ?? 'border-sky-300 bg-sky-50 text-sky-900'
 }
+
+// The Studio status tone for a visit; anything unknown reads as scheduled, like scheduleStatusTone.
+const VISIT_TONE: Record<string, PinTone> = { scheduled: 'scheduled', in_progress: 'prog', completed: 'done', cancelled: 'todo' }
+export const visitTone = (status: string): PinTone => VISIT_TONE[status] ?? 'scheduled'
 
 // Day keys are Arizona days (lib/az-clock.ts): the day this moment falls on in Phoenix.
 export function toLocalDateKey(d: Date): string {
@@ -129,6 +136,7 @@ export async function fetchSchedules(
     job: r.job as unknown as ScheduleJobInfo | null,
     assigneeIds: bySched.get(r.id) ?? [],
     taskCount: links.length,
+    taskIds: links.map((l) => l.task_id),
   }))
 }
 
@@ -278,6 +286,86 @@ export async function moveScheduleVisit(
       if (insErr) throw insErr
     }
   }
+}
+
+// One Look-ahead drop as plain writes, so Undo is the same change turned around.
+export interface LookAheadChange {
+  visitId: string
+  jobId: string
+  dates: { starts_at: string; ends_at: string } | null   // null: the dates stay
+  was: { starts_at: string; ends_at: string }
+  addPeople: string[]
+  removePeople: string[]
+  addTasks: { taskId: string; userId: string }[]
+  removeTasks: { taskId: string; userId: string }[]
+}
+
+export const invertLookAheadChange = (c: LookAheadChange): LookAheadChange => ({
+  ...c, dates: c.dates && c.was, was: c.dates ?? c.was,
+  addPeople: c.removePeople, removePeople: c.addPeople, addTasks: c.removeTasks, removeTasks: c.addTasks,
+})
+
+// The whole change in one transaction (apply_look_ahead_move, security invoker: the tables' own RLS decides every write).
+export async function applyLookAheadChange(db: SupabaseClient<Database>, c: LookAheadChange): Promise<void> {
+  const { error } = await db.rpc('apply_look_ahead_move', {
+    p_visit_id: c.visitId,
+    // null keeps the dates (the generated types don't know the argument may be null)
+    p_starts_at: c.dates?.starts_at ?? (null as unknown as string),
+    p_ends_at: c.dates?.ends_at ?? (null as unknown as string),
+    p_add_people: c.addPeople,
+    p_remove_people: c.removePeople,
+    p_add_tasks: c.addTasks,
+    p_remove_tasks: c.removeTasks,
+  })
+  if (error) throw error
+}
+
+// Which task assignees a drop from `fromUserId` to `toUserId` changes (lib/look-ahead taskReassign, with the data it needs).
+async function visitTaskReassign(db: SupabaseClient<Database>, visit: ScheduleVisit, fromUserId: string | null, toUserId: string) {
+  let linked = visit.taskIds ?? []
+  const assigned: Record<string, string[]> = {}
+  let open: string[] = []
+  const others: string[][] = []
+  if (!linked.length) {
+    const { data, error } = await db.from('tasks').select('id, task_assignees(user_id)').eq('job_id', visit.job_id).neq('status', 'done')
+    if (error) throw error
+    open = data.filter((t) => !t.task_assignees.length).map((t) => t.id)
+  } else {
+    // finished work keeps its people
+    const { data, error } = await db.from('tasks').select('id, status, task_assignees(user_id)').in('id', linked)
+    if (error) throw error
+    for (const t of data) if (t.status !== 'done') assigned[t.id] = t.task_assignees.map((a) => a.user_id)
+    linked = linked.filter((id) => id in assigned)
+    if (fromUserId && linked.length) {
+      const { data: links, error: lErr } = await db.from('job_schedule_tasks').select('schedule_id, task_id').in('task_id', linked).neq('schedule_id', visit.id)
+      if (lErr) throw lErr
+      if (links.length) {
+        const { data: mine, error: mErr } = await db.from('job_schedule_assignees').select('schedule_id')
+          .eq('user_id', fromUserId).in('schedule_id', [...new Set(links.map((l) => l.schedule_id))])
+        if (mErr) throw mErr
+        const on = new Set(mine.map((m) => m.schedule_id))
+        others.push(links.filter((l) => on.has(l.schedule_id)).map((l) => l.task_id))
+      }
+    }
+  }
+  return taskReassign({ linkedTaskIds: linked, jobOpenUnassignedIds: open, fromUserId, toUserId, otherVisitsOfFrom: others, assigned })
+}
+
+// Saves a drop and returns what was written and the change that undoes it.
+export async function applyLookAheadDrop(db: SupabaseClient<Database>, { visit, plan, fromUserId, toUserId }: {
+  visit: ScheduleVisit; plan: DropPlan; fromUserId: string | null; toUserId: string
+}): Promise<{ change: LookAheadChange; undo: LookAheadChange }> {
+  const tasks = fromUserId === toUserId ? { add: [], remove: [] } : await visitTaskReassign(db, visit, fromUserId, toUserId)
+  const change: LookAheadChange = {
+    visitId: visit.id, jobId: visit.job_id,
+    dates: plan.moved ? { starts_at: plan.starts_at, ends_at: plan.ends_at } : null,
+    was: { starts_at: visit.starts_at, ends_at: visit.ends_at },
+    addPeople: plan.add, removePeople: plan.remove,
+    addTasks: tasks.add.map((taskId) => ({ taskId, userId: toUserId })),
+    removeTasks: fromUserId ? tasks.remove.map((taskId) => ({ taskId, userId: fromUserId })) : [],
+  }
+  await applyLookAheadChange(db, change)
+  return { change, undo: invertLookAheadChange(change) }
 }
 
 export async function deleteScheduleVisit(db: SupabaseClient<Database>, id: string): Promise<void> {

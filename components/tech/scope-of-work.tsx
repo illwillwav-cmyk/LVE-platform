@@ -6,7 +6,7 @@ import { useState } from 'react'
 export function ScopeOfWork({ text }: { text: string }) {
   const [all, setAll] = useState(false)
   const [long, setLong] = useState(false)
-  if (!text.trim()) return <p className="text-muted-foreground">No scope of work has been written for this job.</p>
+  if (!text.trim()) return <p className="text-ink-muted">No scope of work has been written for this job.</p>
   return (
     <>
       {/* measured while cut: taller inside than outside means lines are hidden */}

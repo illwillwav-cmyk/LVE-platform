@@ -14,7 +14,7 @@ export function BudgetSection({ data }: { data: FieldJobData }) {
     const used = hoursUsed.reduce((a, h) => a + h.hours, 0)
     return (
       <div className="flex flex-col gap-1">
-        <p className="text-muted-foreground">No estimate. This job has no budget.</p>
+        <p className="text-ink-muted">No estimate. This job has no budget.</p>
         <p>Hours used: <span className="tabular-nums">{formatHoursShort(used)}</span></p>
       </div>
     )

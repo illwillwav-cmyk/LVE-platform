@@ -94,18 +94,18 @@ export function RequestStatusControl({ r, onStatus, readOnly }: { r: MaterialReq
         </form>
       )}
       <CrewTextWarning text={reason ?? note} />
-      {r.status_changed_at && <p className="text-xs text-muted-foreground">{requestStatusLabel[r.status]} by {r.status_changed_by_name}, {stamp(r.status_changed_at)}</p>}
+      {r.status_changed_at && <p className="text-xs text-ink-muted">{requestStatusLabel[r.status]} by {r.status_changed_by_name}, {stamp(r.status_changed_at)}</p>}
     </div>
   )
 }
 
 function RequestRow({ r, showJob, today, onStatus, readOnly }: { r: Row; showJob: boolean; today: string; onStatus: OnStatus; readOnly?: boolean }) {
   const late = r.needed_by !== null && r.needed_by < today && (r.status === 'requested' || r.status === 'ordered')
-  const label = "max-sm:before:mr-1 max-sm:before:text-muted-foreground"
+  const label = "max-sm:before:mr-1 max-sm:before:text-ink-muted"
 
   return (
     <tr className="border-b align-top max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:rounded-md max-sm:border max-sm:p-3">
-      <td className="py-1 whitespace-nowrap tabular-nums text-muted-foreground">{new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
+      <td className="py-1 whitespace-nowrap tabular-nums text-ink-muted">{new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
       {showJob && (
         <td>{r.job && <Link className="font-mono underline max-sm:inline-block max-sm:py-2" href={`/jobs/${r.job.id}?tab=materials`} title={r.job.title}>{jobLabel(r.job.job_number, r.job.phase_no)}</Link>}</td>
       )}
@@ -132,7 +132,7 @@ export function MaterialRequests({ rows, showJob, onStatus, readOnly }: { rows: 
     <div className="sm:overflow-x-auto">
       <table className="w-full text-sm max-sm:block sm:[&_td]:px-1.5 sm:[&_th]:px-1.5">
         <thead className="max-sm:hidden">
-          <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+          <tr className="border-b text-left whitespace-nowrap text-ink-muted">
             <th className="py-1">When</th>{showJob && <th>Job</th>}<th>Who</th><th>What</th><th>Qty</th><th>Needed by</th><th>Note</th>
             {!showJob && <th>Photo</th>}<th>Status</th>
           </tr>
@@ -150,13 +150,13 @@ export function MaterialRequests({ rows, showJob, onStatus, readOnly }: { rows: 
 export function JobRequests({ jobId, readOnly }: { jobId: string; readOnly?: boolean }) {
   const { load, rows, onStatus } = useRequests(jobRequestsKey(jobId), () => fetchJobRequests(createClient(), jobId))
   if (!rows) return load.isError ? <LoadError phone={readOnly} what="the material requests" onRetry={() => load.refetch()} /> : null
-  if (readOnly) return rows.length === 0 ? <p className="text-muted-foreground">Nobody has asked for material on this job.</p>
+  if (readOnly) return rows.length === 0 ? <p className="text-ink-muted">Nobody has asked for material on this job.</p>
     : <MaterialRequests rows={rows} showJob={false} onStatus={onStatus} readOnly />
   if (rows.length === 0) return null
   return (
     <section className="flex flex-col gap-1">
       <h2 className="font-medium">Requests from the field</h2>
-      <p className="text-xs text-muted-foreground">{REQUESTS_HINT}</p>
+      <p className="text-xs text-ink-muted">{REQUESTS_HINT}</p>
       <MaterialRequests rows={rows} showJob={false} onStatus={onStatus} />
     </section>
   )

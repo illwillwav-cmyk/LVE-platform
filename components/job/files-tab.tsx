@@ -46,7 +46,7 @@ export function FilesTab({ jobId, readOnly }: { jobId: string; readOnly: boolean
   const uploading = useMutationState({ filters: { mutationKey: uploadKey, status: 'pending' }, select: (m) => m.state.variables as Upload })
 
   if (!files.data) {
-    return files.isError ? <LoadError what="the files" onRetry={() => files.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+    return files.isError ? <LoadError what="the files" onRetry={() => files.refetch()} /> : <p className="text-sm text-ink-muted">Loading…</p>
   }
   return (
     <div className="flex flex-col gap-6">
@@ -87,11 +87,11 @@ function Section({ kind, title, hint, files, uploading, readOnly, uploaderName, 
           </>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">{hint}</p>
-      {files.length + uploading.length === 0 && <p className="text-sm text-muted-foreground">No files yet.</p>}
+      <p className="text-sm text-ink-muted">{hint}</p>
+      {files.length + uploading.length === 0 && <p className="text-sm text-ink-muted">No files yet.</p>}
       <ul className="flex flex-col text-sm">
         {uploading.map((name, i) => (
-          <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 text-muted-foreground">
+          <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 text-ink-muted">
             <span className="min-w-0 flex-1 break-words">{name}</span>
             <span>Uploading…</span>
           </li>
@@ -101,11 +101,11 @@ function Section({ kind, title, hint, files, uploading, readOnly, uploaderName, 
             {/* A plain link: one opened from code after an await is blocked as a pop-up on iPhone. */}
             {f.url
               ? <a href={f.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 basis-40 break-words underline underline-offset-4">{f.file_name}</a>
-              : <span className="min-w-0 flex-1 basis-40 break-words">{f.file_name} <span className="text-muted-foreground">(no link; the file is missing from storage)</span></span>}
+              : <span className="min-w-0 flex-1 basis-40 break-words">{f.file_name} <span className="text-ink-muted">(no link; the file is missing from storage)</span></span>}
             {f.as_built && <span className="rounded-full border px-2 text-xs">As-built</span>}
-            <span className="whitespace-nowrap text-muted-foreground tabular-nums">{size(f.size_bytes)}</span>
-            <span className="text-muted-foreground">{uploaderName(f.uploaded_by)}</span>
-            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
+            <span className="whitespace-nowrap text-ink-muted tabular-nums">{size(f.size_bytes)}</span>
+            <span className="text-ink-muted">{uploaderName(f.uploaded_by)}</span>
+            <span className="whitespace-nowrap text-ink-muted">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
             {!readOnly && <Button size="sm" variant="ghost" aria-label={`Delete ${f.file_name}`} onClick={() => onDelete(f)}>Delete</Button>}
           </li>
         ))}

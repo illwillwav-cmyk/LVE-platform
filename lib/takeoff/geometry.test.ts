@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { fitView, imageMatrix, insidePage, MAX_ZOOM, pageToScreen, screenToPage, viewMatrix, zoomAt, type PageGeom, type Pt, type Rotation, type View } from './geometry'
+import { fitView, imageMatrix, insidePage, MAX_ZOOM, pageToScreen, pinchView, screenToPage, viewMatrix, zoomAt, type PageGeom, type Pt, type Rotation, type View } from './geometry'
 
 const E: PageGeom = { view: [0, 0, 3456, 2592], rotate: 0, userUnit: 1 }
 const O: PageGeom = { view: [100, 100, 1324, 892], rotate: 0, userUnit: 1 }
@@ -99,4 +99,19 @@ it('stops at the zoom limits', () => expect(zoomAt(v, [0, 0], 1000, 0.05, MAX_ZO
 it('knows a click outside the sheet', () => {
   expect(insidePage([50, 50], O)).toBe(false)
   expect(insidePage([100, 892], O)).toBe(true)
+})
+
+it('a pinch zooms by the finger spread and keeps the page point under the fingers', () => {
+  const v: View = { zoom: 0.5, panX: 10, panY: 20, rotation: 90 }
+  const g: PageGeom = { ...E, rotate: 90 }
+  const a0: Pt = [100, 100], b0: Pt = [200, 100], a1: Pt = [40, 160], b1: Pt = [240, 160]   // twice as far apart, midpoint moved
+  const p = pinchView(v, a0, b0, a1, b1, 0.05, MAX_ZOOM)
+  expect(p.zoom).toBeCloseTo(1)
+  expect(p.rotation).toBe(90)
+  const under = screenToPage([150, 100], g, v)   // under the starting midpoint
+  const [x, y] = pageToScreen(under, g, p)
+  expect(x).toBeCloseTo(140); expect(y).toBeCloseTo(160)   // now under the new midpoint
+  expect(pinchView(v, a0, b0, [0, 0], [1000, 0], 0.05, MAX_ZOOM).zoom).toBe(5)   // 10x spread
+  expect(pinchView(v, a0, b0, [0, 0], [10000, 0], 0.05, MAX_ZOOM).zoom).toBe(MAX_ZOOM)
+  expect(pinchView(v, a0, a0, a1, b1, 0.05, MAX_ZOOM).zoom).toBe(0.5)   // no spread to start from: pan only
 })

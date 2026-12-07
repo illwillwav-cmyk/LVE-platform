@@ -72,7 +72,7 @@ export function DailyReportForm({ jobId, userId, entries }: { jobId: string; use
         <Textarea id={`${uid}done`} value={workDone} onChange={(e) => setWorkDone(e.target.value)} className="md:text-base" />
         <label htmlFor={`${uid}team`} className="font-medium">Anything the team should know? (optional)</label>
         <Textarea id={`${uid}team`} value={teamNote} onChange={(e) => setTeamNote(e.target.value)} aria-describedby={`${uid}team-hint`} className="md:text-base" />
-        <p id={`${uid}team-hint`} className="text-muted-foreground">The office and supervisors read this. It may go into the field guide.</p>
+        <p id={`${uid}team-hint`} className="text-ink-muted">The office and supervisors read this. It may go into the field guide.</p>
         <PhotoInput files={files} onChange={setFiles} />
         <Button type="submit" className="h-11 text-base" disabled={post.isPending}>{post.isPending ? 'Sending…' : 'Submit'}</Button>
         {problem && <p role="alert" className="break-words text-destructive">{problem}</p>}

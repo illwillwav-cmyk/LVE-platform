@@ -22,7 +22,7 @@ export function SupervisorBudget({ budget, hoursUsed }: { budget: BudgetRow[]; h
       <div className="overflow-x-auto">{/* the table scrolls inside its own box on a phone; the page never does */}
         <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
           <thead>
-            <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+            <tr className="border-b text-left whitespace-nowrap text-ink-muted">
               <th className="py-1">Section</th><th className="text-right">Hours</th><th className="text-right">Hours used</th>
               <th className="text-right">Material cost</th>
             </tr>
@@ -32,7 +32,7 @@ export function SupervisorBudget({ budget, hoursUsed }: { budget: BudgetRow[]; h
               <tr key={b.section_id} className="border-b">
                 <td className="py-1 break-words max-sm:min-w-40">
                   {b.section_name}
-                  {b.is_alternate && <span className="ml-2 rounded-md border px-1.5 text-xs text-muted-foreground">Alternate</span>}
+                  {b.is_alternate && <span className="ml-2 rounded-md border px-1.5 text-xs text-ink-muted">Alternate</span>}
                 </td>
                 <td className="text-right">{formatHoursShort(b.labour_hours)}</td>
                 <td className="text-right whitespace-nowrap"><Used used={usedOn(b.section_id)} bid={b.labour_hours} /></td>

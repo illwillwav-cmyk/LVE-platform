@@ -153,6 +153,7 @@ function CatalogItemBody({ line, item, classes, readOnly, specialCosts, onClose,
         disabled={save.isPending}
         vendorPrices={vendorPrices}
         onVendorPricesChange={setEditedPrices}
+        msrpReadOnly
       />
       {item && !readOnly && (
         <label className="flex items-center gap-2 text-sm">

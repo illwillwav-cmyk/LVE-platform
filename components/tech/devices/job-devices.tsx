@@ -23,7 +23,7 @@ const last4 = (serial: string) => (serial ? `…${serial.slice(-4)}` : '')
 
 export function JobDevices({ jobId, propertyId, userId }: { jobId: string; propertyId: string | null; userId: string | null }) {
   if (!propertyId) {
-    return <TechCard><p className="text-muted-foreground">This job has no site yet. Ask the office to set one.</p></TechCard>
+    return <TechCard><p className="text-ink-muted">This job has no site yet. Ask the office to set one.</p></TechCard>
   }
   return <Devices jobId={jobId} propertyId={propertyId} userId={userId} />
 }
@@ -46,7 +46,7 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
   const close = () => go({}, false)
 
   if (!load.data) {
-    return load.isError ? <LoadError phone what="the devices" onRetry={() => load.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+    return load.isError ? <LoadError phone what="the devices" onRetry={() => load.refetch()} /> : <p className="text-ink-muted">Loading…</p>
   }
   const { groups, extra, atSite, recorded, expected } = expectedDevices(load.data.materials, load.data.slots, load.data.devices, jobId)
   const byId = new Map(load.data.devices.map((d) => [d.id, d]))
@@ -80,9 +80,9 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
       <>
         <span className="min-w-0 flex-1">
           <span className="block font-medium break-words">{d.label || 'No label'} · {d.location}</span>
-          <span className="block break-words text-muted-foreground">{[last4(d.serial), switchAt(d)].filter(Boolean).join(' · ') || 'No serial yet'}</span>
+          <span className="block break-words text-ink-muted">{[last4(d.serial), switchAt(d)].filter(Boolean).join(' · ') || 'No serial yet'}</span>
         </span>
-        {edit ? <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden /> : null}
+        {edit ? <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden /> : null}
       </>
     )
     return edit
@@ -99,7 +99,7 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
       {expected > 0 ? <p className="text-lg font-semibold">{recorded} of {expected} recorded</p> : null}
       {groups.length === 0 && extra.length === 0 ? (
         <TechCard>
-          <p className="text-muted-foreground">
+          <p className="text-ink-muted">
             Nothing on this job&apos;s material list needs recording. Use Add device for anything you install.
           </p>
         </TechCard>
@@ -111,14 +111,14 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
           <TechCard key={g.materialId ?? `type:${g.deviceType}`} className="flex flex-col gap-2">
             <h2 className="font-semibold break-words">{groupTitle(g)} · {done} of {g.slots.length}</h2>
             {g.onPrints !== null && g.onMaterialList !== null && g.onPrints !== g.onMaterialList ? (
-              <p className="text-muted-foreground">{g.onPrints} on the prints · {g.onMaterialList} on the material list</p>
+              <p className="text-ink-muted">{g.onPrints} on the prints · {g.onMaterialList} on the material list</p>
             ) : null}
             <ul className="flex flex-col gap-1">
               {g.slots.map((s) => (
                 <li key={s.key}>
                   {s.recorded ? recordedRow(s.recorded, true) : (
                     <div className="flex flex-wrap items-center gap-2 px-2 py-1">
-                      <span className="min-w-0 flex-1 basis-32 break-words text-muted-foreground">
+                      <span className="min-w-0 flex-1 basis-32 break-words text-ink-muted">
                         {[s.label, s.location].filter(Boolean).join(' · ') || 'Not recorded yet'}
                       </span>
                       <Button type="button" variant="outline" className="h-11 px-3 text-base" onClick={() => go({ sheet: 'device', slot: s.key }, true)}>
@@ -144,13 +144,13 @@ function Devices({ jobId, propertyId, userId }: { jobId: string; propertyId: str
         <details className="rounded-xl border bg-card">
           <summary className="flex h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold">
             <span>Already at this site ({atSite.length})</span>
-            <span aria-hidden className="text-muted-foreground">›</span>
+            <span aria-hidden className="text-ink-muted">›</span>
           </summary>
           <ul className="flex flex-col gap-1 px-2 pb-3">
             {atSite.map((d) => (
               <li key={d.id} className="px-2 py-1.5">
                 <span className="block font-medium break-words">{d.label || 'No label'} · {d.location}</span>
-                <span className="block break-words text-muted-foreground">
+                <span className="block break-words text-ink-muted">
                   {[[d.manufacturer, d.model].filter(Boolean).join(' '), d.ip, switchAt(d)].filter(Boolean).join(' · ')}
                 </span>
               </li>

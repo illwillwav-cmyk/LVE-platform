@@ -71,13 +71,14 @@ export function pageDrawer(page: PdfPage, images: SheetImages): Draw & { free: (
 type UploadError = { status?: number; statusCode?: string; message?: string }
 
 // shortcut: images are left in the bucket with no sheet row when the tab or the dialog is closed on an unfinished or failed sheet, when add_sheet returns someone else's id, and when a whole estimate is deleted (its rows cascade, its images do not), and when a sheet is recorded into a drawing in the instant it is deleted; sweep the bucket against takeoff_sheets if storage use ever matters.
-export async function storeSheet(
+// Draws a page and stores its tiles under `prefix` (an estimate id, or `jobs/<jobId>`); records nothing. Returns the image plan.
+export async function storeTiles(
   db: SupabaseClient<Database>,
-  src: { estimateId: string; fileName: string; fileSize: number; pageCount: number },
-  sheet: { id: string; pageNo: number; name: string; geom: PageGeom },
+  prefix: string,
+  sheet: { id: string; name: string; geom: PageGeom },
   draw: Draw,
   o: { signal: AbortSignal; onProgress: (done: number, total: number) => void },
-): Promise<string> {
+): Promise<SheetImages> {
   const images = importPlan(sheet.geom)
   const jobs: [number | 'thumb', Tile?][] = [[0], ['thumb'],
     ...images.levels.slice(1).flatMap((l, i) => tilesOf(l, images.tile).map((t): [number, Tile] => [i + 1, t]))]
@@ -105,7 +106,7 @@ export async function storeSheet(
       if (failed) break
       o.signal.throwIfAborted()
       const blob = await draw(level, t)
-      const p: Promise<void> = put(sheetPath(src.estimateId, sheet.id, level, t?.col, t?.row), blob)
+      const p: Promise<void> = put(sheetPath(prefix, sheet.id, level, t?.col, t?.row), blob)
         .then(() => o.onProgress(++done, jobs.length), (e) => { failed ??= e })
         .finally(() => running.delete(p))
       running.add(p)
@@ -116,6 +117,17 @@ export async function storeSheet(
   }
   if (failed) throw failed
   o.signal.throwIfAborted()
+  return images
+}
+
+export async function storeSheet(
+  db: SupabaseClient<Database>,
+  src: { estimateId: string; fileName: string; fileSize: number; pageCount: number },
+  sheet: { id: string; pageNo: number; name: string; geom: PageGeom },
+  draw: Draw,
+  o: { signal: AbortSignal; onProgress: (done: number, total: number) => void },
+): Promise<string> {
+  const images = await storeTiles(db, src.estimateId, sheet, draw, o)
 
   const { data, error } = await db.rpc('add_sheet', {
     p_id: sheet.id, p_estimate_id: src.estimateId, p_file_name: src.fileName, p_size_bytes: src.fileSize, p_page_count: src.pageCount,

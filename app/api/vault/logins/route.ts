@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
 // Add or change a login (body.id present = change). Needs this browser unlocked in the last 10 minutes.
 export async function POST(request: Request) {
-  const ctx = await vaultRequest(request)
+  const ctx = await vaultRequest(request, { write: true })
   if (ctx instanceof Response) return ctx
   const unlock = await readUnlock(ctx)
   if (!unlock) return reply(401, { locked: true, message: 'Check it’s you first.' })
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
 
 // Delete a login (office). It is hidden at once; its encrypted values stay for the activity log.
 export async function DELETE(request: Request) {
-  const ctx = await vaultRequest(request, { office: true })
+  const ctx = await vaultRequest(request, { office: true, write: true })
   if (ctx instanceof Response) return ctx
   const unlock = await readUnlock(ctx)
   if (!unlock) return reply(401, { locked: true, message: 'Check it’s you first.' })

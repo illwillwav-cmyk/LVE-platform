@@ -2,7 +2,7 @@
 // lands where it did), or a group, which opens its first section. Money is office only: the page is in the office layout.
 export const JOB_GROUPS = [
   { id: 'overview', label: 'Overview', sections: [['overview', 'Overview']] },
-  { id: 'plan-group', label: 'Plan', sections: [['tasks', 'Tasks'], ['plan', 'Plan'], ['scope', 'Scope'], ['files', 'Files']] },
+  { id: 'plan-group', label: 'Work', sections: [['plans', 'Plans'], ['devices', 'Devices & cable'], ['tasks', 'Tasks'], ['plan', 'Timeline'], ['scope', 'Scope'], ['files', 'Files'], ['rfis', 'RFIs']] },
   { id: 'money', label: 'Money', sections: [['costs', 'Costs'], ['change-orders', 'Change orders'], ['materials', 'Materials']] },
   { id: 'field', label: 'Field', sections: [['field-log', 'Field log'], ['roadblocks', 'Problems']] },
   { id: 'closeout', label: 'Closeout', sections: [['closeout', 'Closeout']] },

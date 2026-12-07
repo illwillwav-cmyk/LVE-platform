@@ -20,7 +20,7 @@ export function TaskFilters({ filter, me, profiles, onChange, onClear = () => on
       <label className="flex items-center gap-2">
         Assignee
         <select
-          className="h-8 rounded-md border bg-background px-2 text-sm"
+          className="h-8 rounded-md border bg-background px-2 text-sm max-lg:h-11 pointer-coarse:h-11"
           value={filter.assignee ?? ''}
           onChange={(e) => onChange({ ...filter, assignee: e.target.value || null })}
         >

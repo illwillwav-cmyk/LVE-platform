@@ -226,12 +226,12 @@ export function NewTaskDialog({
 
           {activeJobId && (
             <div className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 <Package className="size-3.5" aria-hidden />
                 Link job line items ({materialIds.length} selected)
               </span>
               {positiveMaterials.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No line items on this job yet.</p>
+                <p className="text-xs text-ink-muted">No line items on this job yet.</p>
               ) : (
                 <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pt-1">
                   {positiveMaterials.map((m) => {
@@ -246,7 +246,7 @@ export function NewTaskDialog({
                         className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                           linked
                             ? 'border-primary bg-primary/10 font-medium text-primary'
-                            : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
+                            : 'border-border bg-muted/40 text-ink-muted hover:bg-muted'
                         }`}
                       >
                         {formatMaterialLine(m)}

@@ -4,6 +4,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { EstimateData } from '@/lib/estimate-data'
+import { useReadOnly } from '@/components/view-as/context'
 import { LIVE_TABLES, mergeChange, OwnWrites, rowKey, type Change, type LiveTable } from '@/lib/estimate-live'
 import { createClient } from '@/lib/supabase/client'
 
@@ -40,6 +41,8 @@ export function useEstimateLive(o: { id: string; key: QueryKey; mutationKey: Que
     keys.current = o
   })
   const queryClient = useQueryClient()
+  // Viewing as someone: the read-only client refuses channels, so no live updates or presence (the page still loads).
+  const { readOnly } = useReadOnly()
   const { data: me } = useQuery({
     queryKey: ['live-me'], staleTime: Infinity,
     queryFn: async () => {
@@ -85,7 +88,7 @@ export function useEstimateLive(o: { id: string; key: QueryKey; mutationKey: Que
   }, [me])
 
   useEffect(() => {
-    if (!me?.id || !versionId) return
+    if (readOnly || !me?.id || !versionId) return
     const db = createClient()
     const topic = `estimate:${id}`
     let ch: RealtimeChannel | null = null
@@ -157,7 +160,7 @@ export function useEstimateLive(o: { id: string; key: QueryKey; mutationKey: Que
       setLineOf({})
       if (ch) closing.set(topic, db.removeChannel(ch).catch(() => undefined))
     }
-  }, [id, versionId, me, own, apply, reload, join, sendLine])
+  }, [readOnly, id, versionId, me, own, apply, reload, join, sendLine])
 
   // Gone from the list after 30 s with no pointer or key here; back on the next one.
   useEffect(() => {

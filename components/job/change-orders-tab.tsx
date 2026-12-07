@@ -34,7 +34,7 @@ export function ContractLine({ jobId, baseline, hasEstimate }: { jobId: string; 
       {hasEstimate ? `Original bid ${formatCents(t.originalCents)}` : 'No original estimate'}
       {' · '}Change orders {t.changeOrdersCents < 0 ? '' : '+'}{formatCents(t.changeOrdersCents)}
       {' · '}<b>Contract {formatCents(t.contractCents)}</b>
-      {t.pending > 0 && <span className="text-muted-foreground"> ({t.pending} pending)</span>}
+      {t.pending > 0 && <span className="text-ink-muted"> ({t.pending} pending)</span>}
     </p>
   )
 }
@@ -51,13 +51,13 @@ export function ChangeOrdersTab({ data }: { data: JobData }) {
       </div>
       <ContractLine jobId={job.id} baseline={baseline} hasEstimate={!!job.estimate_id} />
       {load.isError ? <LoadError what="the change orders" onRetry={() => load.refetch()} />
-        : !load.data ? <p className="text-sm text-muted-foreground">Loading…</p>
-        : load.data.length === 0 ? <p className="text-sm text-muted-foreground">No change orders. Add one when the customer changes the work.</p>
+        : !load.data ? <p className="text-sm text-ink-muted">Loading…</p>
+        : load.data.length === 0 ? <p className="text-sm text-ink-muted">No change orders. Add one when the customer changes the work.</p>
         : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
               <thead>
-                <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+                <tr className="border-b text-left whitespace-nowrap text-ink-muted">
                   <th className="py-1">CO</th><th>Estimate</th><th>Title</th><th>Status</th><th className="text-right">Value</th><th>Approved</th>
                 </tr>
               </thead>

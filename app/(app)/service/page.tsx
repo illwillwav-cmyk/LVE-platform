@@ -2,11 +2,13 @@
 // Office: open service calls. Agreements and Monitoring tabs come with the second part of service.
 
 import { useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import Link from 'next/link'
 import { use } from 'react'
 import { LoadError } from '@/components/load-error'
 import { NewServiceCallButton } from '@/components/service/service-call-dialog'
-import { Badge } from '@/components/ui/badge'
+import { MonoId, ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
+import { CARD_ROW, CARD_ROWS, CELL_SUB, EmptyState, PageHead, StudioCard, StudioPage } from '@/components/ui/studio-page'
 import { phoenixDay } from '@/lib/az-clock'
 import { formatDayShort } from '@/lib/home'
 import { jobLabel } from '@/lib/job-common'
@@ -19,30 +21,33 @@ export default function ServicePage({ searchParams }: { searchParams: Promise<{ 
   const load = useQuery({ queryKey: serviceCallsKey, queryFn: () => fetchServiceCalls(createClient()), refetchInterval: 60_000 })
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">Service calls</h1>
-        {/* ?new=call opens the dialog, filled from a site page or a completed job's flow bar */}
-        <NewServiceCallButton area="office" defaultOpen={q.new === 'call'} customerId={q.customer ?? null} propertyId={q.site ?? null} />
-      </div>
+    <StudioPage>
+      <PageHead eyebrow="Open calls" title="Service calls" actions={
+        // ?new=call opens the dialog, filled from a site page or a completed job's flow bar
+        <NewServiceCallButton area="office" defaultOpen={q.new === 'call'} customerId={q.customer ?? null} propertyId={q.site ?? null} className="h-8 text-sm max-sm:text-base" />
+      } />
       {load.isError && <LoadError what="the service calls" onRetry={() => load.refetch()} />}
-      {load.data && (load.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No open service calls.</p>
-      ) : (
-        <ul className="flex flex-col divide-y rounded-lg border text-sm">
-          {load.data.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-              <Link className="min-h-11 content-center font-mono underline sm:min-h-0" href={`/jobs/${c.id}`}>{jobLabel(c.job_number, null)}</Link>
-              <span className="min-w-0 flex-1 basis-48 break-words font-medium">{c.title}</span>
-              <span className="min-w-0 basis-full break-words text-muted-foreground sm:basis-auto">{[c.customer_name, c.site_address].filter(Boolean).join(' · ')}</span>
-              <span className="text-muted-foreground">
-                {c.nextVisit ? `${formatDayShort(phoenixDay(new Date(c.nextVisit)))} ${formatShortTime(c.nextVisit)}` : 'Not scheduled'}
-              </span>
-              {c.service_billing && <Badge variant="outline">{BILLING_LABELS[c.service_billing as ServiceBilling]}</Badge>}
-            </li>
-          ))}
-        </ul>
-      ))}
-    </div>
+      {load.data && (
+        <StudioCard title="Open service calls" count={load.data.length}>
+          {load.data.length === 0 ? <EmptyState>No open service calls.</EmptyState> : (
+            <ul className={cn(CARD_ROWS, 'text-sm max-sm:text-base')}>
+              {load.data.map((c) => (
+                <li key={c.id} className={cn(CARD_ROW, 'flex-wrap', ROW_EDGE[c.nextVisit ? 'scheduled' : 'todo'])}>
+                  <Link className="flex items-center hover:opacity-80 max-lg:min-h-11 pointer-coarse:min-h-11" href={`/jobs/${c.id}`}><MonoId className="max-sm:text-base">{jobLabel(c.job_number, null)}</MonoId></Link>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="font-semibold break-words text-ink">{c.title}</p>
+                    <p className={`${CELL_SUB} break-words`}>{[c.customer_name, c.site_address].filter(Boolean).join(' · ')}</p>
+                  </div>
+                  {c.service_billing && <StatusChip tone="navy" className="max-sm:text-base">{BILLING_LABELS[c.service_billing as ServiceBilling]}</StatusChip>}
+                  <span className="text-xs whitespace-nowrap text-ink-muted max-sm:text-base">
+                    {c.nextVisit ? `${formatDayShort(phoenixDay(new Date(c.nextVisit)))} ${formatShortTime(c.nextVisit)}` : 'Not scheduled'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </StudioCard>
+      )}
+    </StudioPage>
   )
 }

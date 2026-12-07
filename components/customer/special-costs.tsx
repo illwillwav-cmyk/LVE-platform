@@ -1,6 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { CustomerPicker, customersQuery } from '@/components/customer-picker'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, CARD_ROWS } from '@/components/ui/studio-page'
 import { customerLabel } from '@/lib/customers'
 import { itemsQuery } from '@/lib/library'
 import { formatUnitCost, parseUnitCostToCents } from '@/lib/money'
@@ -83,9 +85,10 @@ export function SpecialCosts({ by }: { by: { customerId: string } | { itemId: st
   const ready = !!picked && cents !== null && cents >= 0 && !taken
 
   return (
-    <section className="flex flex-col gap-2" aria-label={byCustomer ? 'Special costs' : 'Special costs by customer'}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className={byCustomer ? 'font-semibold' : 'text-sm font-medium'}>{byCustomer ? 'Special costs' : 'Special costs by customer'}</h2>
+    // On the customer page it is a Studio card (title bar, hairline rows); on the item form it stays a plain block.
+    <section className={byCustomer ? CARD_FRAME : 'flex flex-col gap-2'} aria-label={byCustomer ? 'Special costs' : 'Special costs by customer'}>
+      <div className={byCustomer ? CARD_BAR : 'flex flex-wrap items-center gap-2'}>
+        <h2 className={byCustomer ? CARD_HEAD : 'text-sm font-medium'}>{byCustomer ? 'Special costs' : 'Special costs by customer'}</h2>
         {!editing && (
           <Button type="button" size="sm" variant="outline" className="ml-auto min-h-11 md:min-h-8" onClick={() => { setItemQuery(''); setEditing({ otherId: null, existing: false, draft: blank }) }}>
             Add special cost
@@ -94,17 +97,17 @@ export function SpecialCosts({ by }: { by: { customerId: string } | { itemId: st
       </div>
       {rows.isError && <LoadError what="the special costs" onRetry={() => rows.refetch()} />}
       {rows.data?.length === 0 && !editing && (
-        <p className="text-sm text-muted-foreground">
+        <p className={cn('text-sm text-ink-muted', byCustomer && `${CARD_BODY} max-sm:text-base`)}>
           {byCustomer ? 'No special costs. Estimates for this customer use the normal cost.' : 'No customer has a special cost on this item.'}
         </p>
       )}
       {!!rows.data?.length && (
-        <ul className="flex flex-col divide-y rounded-md border text-sm">
+        <ul className={cn('text-sm', byCustomer ? CARD_ROWS : 'flex flex-col divide-y rounded-md border')}>
           {rows.data.map((r) => {
             const name = labelOf(r)
             const expired = isExpired(r, today)
             return (
-              <li key={`${r.customer_id}:${r.item_id}`} data-special-cost={name} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2">
+              <li key={`${r.customer_id}:${r.item_id}`} data-special-cost={name} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', byCustomer ? 'py-2 pr-2 pl-4' : 'p-2')}>
                 <span className="min-w-0 flex-1 basis-48 font-medium break-words">{name}</span>
                 <span className="tabular-nums">{formatUnitCost(Number(r.unit_cost_cents))}</span>
                 <span className="text-muted-foreground">{vendorName(r.supplier_id)}</span>
@@ -128,7 +131,7 @@ export function SpecialCosts({ by }: { by: { customerId: string } | { itemId: st
         </ul>
       )}
       {editing && draft && (
-        <div className="grid gap-3 rounded-md border bg-muted/30 p-3 sm:grid-cols-2">
+        <div className={cn('grid gap-3 sm:grid-cols-2', byCustomer ? `${CARD_BODY} border-t border-line2` : 'rounded-md border bg-muted/30 p-3')}>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor={`${uid}-other`}>{byCustomer ? 'Item' : 'Customer'}</Label>
             {editing.existing ? (

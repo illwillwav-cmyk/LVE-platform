@@ -2,116 +2,27 @@
 
 import { useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle,
-  BookOpen,
-  Boxes,
-  Briefcase,
-  CalendarDays,
-  Camera,
-  CheckSquare,
-  Clock,
-  FileText,
-  Home,
-  Inbox,
-  Layers,
-  LogOut,
-  MapPin,
-  Menu,
-  Package,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  TrendingUp,
-  ShoppingCart,
-  Users,
-  KeyRound,
-  Wrench,
-  X,
+  ChevronDown, ClipboardCheck, Ellipsis, Flag, HardHat, LogOut, Map as MapIcon, Menu, PanelLeftClose, PanelLeftOpen, Pin, PinOff, TrendingUp, X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Kbd } from '@/components/kbd'
+import { ModeSwitch } from '@/components/mode-switch'
 import { NotificationBell } from '@/components/notification-bell'
 import { QuickSearch, SearchButton } from '@/components/quick-search'
 import { SaveStatus } from '@/components/save-status'
-import { Badge } from '@/components/ui/badge'
+import { BrandMark, ShellHeader } from '@/components/shell-header'
 import { Button } from '@/components/ui/button'
 import { clearOfflineCache } from '@/lib/offline-cache'
+import { jobLabel } from '@/lib/job-common'
+import { JOB_GROUPS, jobSection } from '@/lib/job-sections'
+import {
+  goHref, isActive, isTypingTarget, openJobId, parsePins, PINS_KEY, splitNav, togglePin, type MainNavItem, type PinnedJob,
+} from '@/lib/shell'
 import { fetchFromTheFieldCount, fromTheFieldCountKey } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
 import { lockVault } from '@/lib/vault'
-
-type NavItem = {
-  href: string
-  label: string
-  exact?: boolean
-  matchPrefixes: string[]
-  icon: ComponentType<{ className?: string }>
-  badgeKey?: 'field'
-}
-
-type NavGroup = {
-  id: string
-  label?: string
-  items: NavItem[]
-}
-
-const navGroups: NavGroup[] = [
-  {
-    id: 'top',
-    items: [
-      { href: '/', label: 'Home', exact: true, matchPrefixes: ['/'], icon: Home },
-    ],
-  },
-  {
-    id: 'sell',
-    label: 'Sell',
-    items: [
-      { href: '/requests', label: 'Requests', matchPrefixes: ['/requests'], icon: Inbox },
-      { href: '/estimates', label: 'Estimates', matchPrefixes: ['/estimates'], icon: FileText },
-      { href: '/walks', label: 'Job walks', matchPrefixes: ['/walks'], icon: Camera },
-      { href: '/customers', label: 'Customers', matchPrefixes: ['/customers'], icon: Users },
-      { href: '/sites', label: 'Sites', matchPrefixes: ['/sites'], icon: MapPin },
-    ],
-  },
-  {
-    id: 'run',
-    label: 'Run',
-    items: [
-      { href: '/jobs', label: 'Jobs', matchPrefixes: ['/jobs'], icon: Briefcase },
-      { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays },
-      { href: '/service', label: 'Service', matchPrefixes: ['/service'], icon: Wrench },
-      { href: '/tasks?assignee=me', label: 'Tasks', matchPrefixes: ['/tasks'], icon: CheckSquare },
-      { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks'], icon: AlertTriangle, badgeKey: 'field' },
-      { href: '/time', label: 'Time', matchPrefixes: ['/time'], icon: Clock },
-      { href: '/costs', label: 'Job costs', matchPrefixes: ['/costs'], icon: TrendingUp },
-    ],
-  },
-  {
-    id: 'supply',
-    label: 'Supply',
-    items: [
-      { href: '/purchasing', label: 'Purchasing', matchPrefixes: ['/purchasing'], icon: ShoppingCart },
-      { href: '/inventory', label: 'Inventory', matchPrefixes: ['/inventory'], icon: Boxes },
-    ],
-  },
-  {
-    id: 'library',
-    label: 'Library',
-    items: [
-      { href: '/library/items', label: 'Items', matchPrefixes: ['/library/items'], icon: Package },
-      { href: '/library/assemblies', label: 'Assemblies', matchPrefixes: ['/library/assemblies'], icon: Layers },
-      { href: '/guides', label: 'Field guide', matchPrefixes: ['/guides'], icon: BookOpen },
-    ],
-  },
-  {
-    id: 'bottom',
-    items: [
-      { href: '/vault', label: 'Vault', matchPrefixes: ['/vault'], icon: KeyRound },
-      { href: '/settings', label: 'Settings', matchPrefixes: ['/settings'], icon: Settings },
-    ],
-  },
-]
 
 const SIDEBAR_KEY = 'lve.sidebar'
 
@@ -125,11 +36,11 @@ function readCollapsed(): boolean {
 
 // Read through useSyncExternalStore so the server render (always expanded) and the browser's first render agree;
 // reading localStorage in useState made every office page a hydration mismatch once someone collapsed it.
-const collapseListeners = new Set<() => void>()
-function subscribeCollapsed(f: () => void) {
-  collapseListeners.add(f)
+const storeListeners = new Set<() => void>()
+function subscribeStore(f: () => void) {
+  storeListeners.add(f)
   window.addEventListener('storage', f)
-  return () => { collapseListeners.delete(f); window.removeEventListener('storage', f) }
+  return () => { storeListeners.delete(f); window.removeEventListener('storage', f) }
 }
 
 function writeCollapsed(collapsed: boolean) {
@@ -138,12 +49,86 @@ function writeCollapsed(collapsed: boolean) {
   } catch {
     // ignore storage errors in restricted browsing modes
   }
-  collapseListeners.forEach((f) => f())
+  storeListeners.forEach((f) => f())
 }
 
-function isActive(pathname: string, item: NavItem): boolean {
-  if (item.exact) return pathname === item.href
-  return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+function readPinsRaw(): string | null {
+  try {
+    return window.localStorage.getItem(PINS_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writePins(pins: PinnedJob[]) {
+  try {
+    window.localStorage.setItem(PINS_KEY, JSON.stringify(pins))
+  } catch {
+    // ignore storage errors in restricted browsing modes
+  }
+  storeListeners.forEach((f) => f())
+}
+
+const { main: mainItems, more: moreGroups } = splitNav()
+const JOB_ICONS: Record<string, typeof Flag> = { overview: Flag, 'plan-group': MapIcon, money: TrendingUp, field: HardHat, closeout: ClipboardCheck }
+const linkClass = (active: boolean, compact = false) =>
+  `relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-sm transition-colors lg:pointer-fine:min-h-[34px] ${
+    compact ? 'justify-center px-0' : ''
+  } ${active ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)]' : 'font-medium text-ink2 hover:bg-black/4'}`
+const labelClass = 'flex items-center gap-1.5 px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-[.06em] text-ink-muted uppercase'
+
+/** The job open in the page: its number and title, a pin, and its groups of sections (the page's own tabs). */
+function JobSection({ id, pinned, onTogglePin, onNavigate }: {
+  id: string; pinned: boolean; onTogglePin: (job: PinnedJob) => void; onNavigate?: () => void
+}) {
+  const params = useSearchParams()
+  const job = useQuery({
+    queryKey: ['nav', 'job', id],
+    staleTime: 60_000,
+    queryFn: async () => (await createClient().from('jobs').select('job_number, phase_no, title, kind').eq('id', id).maybeSingle()).data,
+  })
+  const number = job.data ? jobLabel(job.data.job_number, job.data.phase_no) : null
+  // the page hides Closeout on a service call; until the job loads it stays hidden here too
+  const groups = JOB_GROUPS.filter((g) => job.data?.kind === 'install' || g.id !== 'closeout')
+  const current = jobSection(params.get('tab') ?? undefined, groups).group.id
+  return (
+    <>
+      <div className={labelClass}>
+        <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-navy" />
+        <span className="min-w-0 flex-1 truncate">
+          {number ? <><span className="font-mono tracking-normal normal-case">{number}</span> {job.data!.title}</> : 'This job'}
+        </span>
+        {number && (
+          <button
+            type="button"
+            aria-label={pinned ? 'Unpin this job' : 'Pin this job'}
+            aria-pressed={pinned}
+            title={pinned ? 'Unpin this job' : 'Pin this job (this computer only)'}
+            onClick={() => onTogglePin({ id, label: `${number} ${job.data!.title}` })}
+            className="-my-1 grid size-7 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-black/4 hover:text-ink pointer-coarse:size-11"
+          >
+            {pinned ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
+          </button>
+        )}
+      </div>
+      {groups.map((g) => {
+        const Icon = JOB_ICONS[g.id]
+        const active = current === g.id
+        return (
+          <Link
+            key={g.id}
+            href={g.id === 'overview' ? `/jobs/${id}` : `/jobs/${id}?tab=${g.id}`}
+            aria-current={active ? 'page' : undefined}
+            onClick={onNavigate}
+            className={`${linkClass(active)} pl-7`}
+          >
+            <Icon className={`size-4 shrink-0 ${active ? 'text-navy' : ''}`} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{g.label}</span>
+          </Link>
+        )
+      })}
+    </>
+  )
 }
 
 export function Nav() {
@@ -152,7 +137,32 @@ export function Nav() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const openSearch = () => setSearchOpen(true)
-  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false)
+  const collapsed = useSyncExternalStore(subscribeStore, readCollapsed, () => false)
+  const pinsRaw = useSyncExternalStore(subscribeStore, readPinsRaw, () => null)
+  const pins = useMemo(() => parsePins(pinsRaw), [pinsRaw])
+  const jobId = openJobId(pathname)
+
+  // "Other pages" starts closed, and opens by itself whenever you land on a page that lives in it.
+  const inMore = moreGroups.some((g) => g.items.some((i) => isActive(pathname, i)))
+  const [more, setMore] = useState({ open: inMore, path: pathname })
+  if (more.path !== pathname) setMore({ open: more.open || inMore, path: pathname })
+
+  // G then H / J / S / E jumps to a main page (the hints beside them). Not while typing or with a dialog open.
+  useEffect(() => {
+    let gAt = -Infinity
+    function onKey(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      if (e.key.toLowerCase() === 'g') { gAt = e.timeStamp; return }
+      const href = e.timeStamp - gAt < 1000 ? goHref(e.key) : undefined
+      gAt = -Infinity
+      if (!href) return
+      e.preventDefault()
+      router.push(href)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [router])
 
   const fieldCount = useQuery({
     queryKey: fromTheFieldCountKey,
@@ -172,13 +182,42 @@ export function Nav() {
     },
   })
 
+  // The drawer is modal: focus starts on Close, Tab stays inside, Escape closes, the page behind doesn't scroll,
+  // and focus goes back to Menu when it closes.
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const drawer = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+  // The drawer is lg:hidden but stays mounted; close it when the viewport grows to lg (iPad rotated) so it stops locking scroll and reading as an open dialog.
   useEffect(() => {
-    if (!drawerOpen) return
+    const m = matchMedia('(min-width: 1024px)')
+    const f = () => m.matches && setDrawerOpen(false)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  useEffect(() => {
+    if (!drawerOpen) {
+      if (wasOpen.current) menuButton.current?.focus()
+      wasOpen.current = false
+      return
+    }
+    wasOpen.current = true
+    drawer.current?.querySelector<HTMLElement>('[aria-label="Close menu"]')?.focus()
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') setDrawerOpen(false)
+      if (e.key !== 'Tab' || !drawer.current) return
+      const all = [...drawer.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
+      const first = all[0]
+      const last = all[all.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = overflow
+    }
   }, [drawerOpen])
 
   function toggleCollapsed() {
@@ -196,51 +235,89 @@ export function Nav() {
 
   const fromFieldBadge = fieldCount.data ?? 0
 
+  function renderLink(item: MainNavItem, opts: { compact: boolean; onNavigate?: () => void }) {
+    const Icon = item.icon
+    // on a job page the job section below holds the one current row, as in the mockup
+    const active = isActive(pathname, item) && !(jobId && !opts.compact && item.href === '/jobs')
+    const count = item.badgeKey === 'field' ? fromFieldBadge : 0
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        title={opts.compact ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
+        onClick={opts.onNavigate}
+        className={linkClass(active, opts.compact)}
+      >
+        <Icon className={`size-4 shrink-0 ${active ? 'text-navy' : ''}`} aria-hidden />
+        {/* compact: the label stays for screen readers and getByRole, only the eye loses it */}
+        <span className={opts.compact ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{item.label}</span>
+        {/* aria-hidden: the hint must not join the link's name ("Home", not "Home G H") */}
+        {!opts.compact && item.goKey && <span aria-hidden className="ml-auto pointer-coarse:hidden"><Kbd className="opacity-80">G {item.goKey}</Kbd></span>}
+        {!opts.compact && count > 0 && (
+          <span aria-label={`${count} waiting`} className="ml-auto shrink-0 rounded-[9px] bg-[var(--brand-red)] px-1.5 py-px font-mono text-[11px] font-semibold text-white">
+            {count}
+          </span>
+        )}
+        {opts.compact && count > 0 && (
+          <span
+            aria-label={`${count} waiting`}
+            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[var(--brand-red)]"
+          />
+        )}
+      </Link>
+    )
+  }
+
   function renderNavList(opts: { compact: boolean; onNavigate?: () => void }) {
     return (
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-2 py-3">
-        {navGroups.map((group) => (
-          <div key={group.id} className="flex flex-col gap-0.5">
-            {group.label && !opts.compact && (
-              <p className="px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {group.label}
-              </p>
-            )}
-            {group.items.map((item) => {
-              const Icon = item.icon
-              const active = isActive(pathname, item)
-              const count = item.badgeKey === 'field' ? fromFieldBadge : 0
+      <div className="flex flex-1 flex-col gap-px overflow-y-auto px-2 pt-2.5 pb-3">
+        {mainItems.map((item) => renderLink(item, opts))}
+
+        {!opts.compact && jobId && (
+          <Suspense fallback={null}>
+            <JobSection
+              id={jobId}
+              pinned={pins.some((p) => p.id === jobId)}
+              onTogglePin={(job) => writePins(togglePin(pins, job))}
+              onNavigate={opts.onNavigate}
+            />
+          </Suspense>
+        )}
+
+        {!opts.compact && pins.length > 0 && (
+          <>
+            <p className={labelClass}>Pinned</p>
+            {pins.map((p) => {
+              const active = jobId === p.id
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={opts.compact ? item.label : undefined}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={opts.onNavigate}
-                  className={`relative flex min-h-11 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors lg:min-h-8 ${
-                    opts.compact ? 'justify-center px-0' : ''
-                  } ${
-                    active
-                      ? 'border-l-2 border-l-[var(--brand-red)] bg-muted font-medium text-primary'
-                      : 'border-l-2 border-l-transparent text-foreground hover:bg-muted'
-                  }`}
-                >
-                  <Icon className="size-4 shrink-0" aria-hidden />
-                  {!opts.compact && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-                  {!opts.compact && count > 0 && (
-                    <Badge variant="secondary" aria-label={`${count} waiting`} className="ml-auto shrink-0 px-1.5 py-0 text-xs">
-                      {count}
-                    </Badge>
-                  )}
-                  {opts.compact && count > 0 && (
-                    <span
-                      aria-label={`${count} waiting`}
-                      className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive"
-                    />
-                  )}
+                <Link key={p.id} href={`/jobs/${p.id}`} aria-current={active ? 'page' : undefined} onClick={opts.onNavigate} className={linkClass(active)}>
+                  <span aria-hidden className="size-2 shrink-0 rounded-[2px] bg-navy/60" />
+                  <span className="min-w-0 flex-1 truncate">{p.label}</span>
                 </Link>
               )
             })}
+          </>
+        )}
+
+        {opts.compact && <div aria-hidden className="mx-2 my-2 border-t border-line" />}
+        {/* Not named "More": estimate pages have their own "More" menu button, and the two would clash. */}
+        <button
+          type="button"
+          aria-expanded={more.open}
+          title={opts.compact ? 'Other pages' : undefined}
+          onClick={() => setMore({ open: !more.open, path: pathname })}
+          className={`${linkClass(false, opts.compact)} ${opts.compact ? '' : 'mt-3'} w-full text-left`}
+        >
+          {opts.compact ? <Ellipsis className="size-4 shrink-0" aria-hidden /> : null}
+          <span className={opts.compact ? 'sr-only' : 'min-w-0 flex-1 truncate'}>Other pages</span>
+          {!opts.compact && <ChevronDown className={`size-4 shrink-0 text-ink-muted transition-transform ${more.open ? '' : '-rotate-90'}`} aria-hidden />}
+        </button>
+        {more.open && moreGroups.map((group) => (
+          <div key={group.id} className="flex flex-col gap-px">
+            {group.label && !opts.compact && <p className={labelClass}>{group.label}</p>}
+            {group.label && opts.compact && <div aria-hidden className="mx-2 my-2 border-t border-line" />}
+            {group.items.map((item) => renderLink(item, opts))}
           </div>
         ))}
       </div>
@@ -250,21 +327,20 @@ export function Nav() {
   return (
     <>
       <QuickSearch open={searchOpen} onOpenChange={setSearchOpen} />
-      {/* Below 1024 px: slim top bar with Logo (Home), SaveStatus, Bell, and Menu */}
-      <header className="sticky top-0 z-30 border-b-2 border-b-primary bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden">
+      {/* Below 1024 px: navy top bar with the wordmark (Home), SaveStatus, Search, Bell, and Menu */}
+      <header className="sticky top-0 z-30 bg-navy-dd text-white lg:hidden">
         <nav aria-label="Main navigation" className="flex h-14 items-center gap-2 px-3 sm:px-4">
-          <Link href="/" aria-label="Home" className="mr-1 flex h-11 shrink-0 items-center rounded-md">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a plain image keeps the page free of loaders */}
-            <img src="/logo.png" alt="LVE" className="h-auto max-h-8 w-auto max-w-[40vw]" />
+          <Link href="/" aria-label="Home" className="mr-1 flex h-11 min-w-0 shrink items-center rounded-md">
+            <BrandMark />
           </Link>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 text-[#c9d2ea] [&_[role=status]]:text-[#c3cce4] [&_button]:hover:bg-white/10 [&_button]:hover:text-white">
             <SaveStatus />
             <SearchButton onOpen={openSearch} />
             <NotificationBell area="office" />
             <Button
-              variant="outline"
-              size="sm"
-              className="h-11 gap-1.5 px-3"
+              ref={menuButton}
+              variant="ghost"
+              className="h-11 min-w-11 gap-1.5 border border-white/14 px-3"
               aria-label="Menu"
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(true)}
@@ -277,60 +353,42 @@ export function Nav() {
         </nav>
       </header>
 
-      {/* 1024 px and wider: collapsible grouped left sidebar */}
-      <aside
-        className={`hidden shrink-0 border-r bg-background lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
-          collapsed ? 'lg:w-14' : 'lg:w-60'
-        }`}
-      >
-        <nav aria-label="Main navigation" className="flex h-full flex-col">
-          <div className={`flex h-14 shrink-0 items-center border-b-2 border-b-primary px-2 ${collapsed ? 'justify-center' : 'gap-1.5 px-3'}`}>
-            {!collapsed && (
-              <Link href="/" className="mr-auto flex h-10 min-w-0 items-center rounded-md">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a plain image keeps the page free of loaders */}
-                <img src="/logo.png" alt="LVE" className="h-auto max-h-7 w-auto max-w-[130px]" />
-              </Link>
-            )}
-            {!collapsed && <SearchButton onOpen={openSearch} />}
-            {!collapsed && <NotificationBell area="office" />}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              onClick={toggleCollapsed}
-            >
-              {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
-            </Button>
-          </div>
+      <ShellHeader onOpenSearch={openSearch} name={me.data?.name ?? ''} role={me.data?.role ?? 'office'} onSignOut={signOut} />
 
-          {collapsed && (
-            <div className="flex flex-col items-center border-b py-1.5">
-              <SearchButton onOpen={openSearch} />
-              <NotificationBell area="office" />
-            </div>
-          )}
-
+      {/* 1024 px and wider: the collapsible grouped sidebar under the header */}
+      <aside className={`hidden shrink-0 border-r border-line bg-sunken lg:block ${collapsed ? 'lg:w-14' : 'lg:w-[212px]'}`}>
+        {/* The header scrolls away (estimate pages keep their own sticky bars at top 0), so the nav sticks at the
+            top, as tall as the first screen under the header. */}
+        <nav aria-label="Main navigation" className="sticky top-0 flex h-[calc(100dvh-3rem)] flex-col">
           {renderNavList({ compact: collapsed })}
 
-          <div className="mt-auto flex flex-col gap-1.5 border-t p-2.5">
+          <div className="mt-auto flex flex-col gap-1.5 border-t border-line p-2.5">
             {!collapsed && <SaveStatus />}
-            {!collapsed && me.data?.name && (
-              <div className="px-1 text-xs">
-                <p className="truncate font-medium text-foreground">{me.data.name}</p>
-                <p className="capitalize text-muted-foreground">{me.data.role}</p>
-              </div>
-            )}
-            <Button
-              variant="ghost"
-              size={collapsed ? 'icon' : 'sm'}
-              className={collapsed ? 'mx-auto size-9' : 'w-full justify-start gap-2'}
-              aria-label="Sign out"
-              onClick={signOut}
-            >
-              <LogOut className="size-4 shrink-0" aria-hidden />
-              {!collapsed && <span>Sign out</span>}
-            </Button>
+            {/* Red, as in the mockup: leaving for the field app is the one loud button in the sidebar. */}
+            {collapsed ? <ModeSwitch to="field" iconOnly className="mx-auto border-transparent bg-brand-red text-white hover:bg-brand-red/90 hover:text-white" /> : <ModeSwitch to="field" className="w-full justify-center font-semibold border-transparent bg-brand-red text-white hover:bg-brand-red/90 hover:text-white" />}
+            {/* Sign out and the collapse toggle share a row, so the list keeps the height an 800 px laptop needs */}
+            <div className={`flex items-center gap-1 ${collapsed ? 'flex-col' : ''}`}>
+              <Button
+                variant="ghost"
+                size={collapsed ? 'icon' : 'sm'}
+                className={collapsed ? 'size-9 hover:bg-black/4 pointer-coarse:size-11' : 'flex-1 justify-start gap-2 text-ink2 hover:bg-black/4 pointer-coarse:h-11'}
+                aria-label="Sign out"
+                onClick={signOut}
+              >
+                <LogOut className="size-4 shrink-0" aria-hidden />
+                {!collapsed && <span>Sign out</span>}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-9 shrink-0 text-ink-muted hover:bg-black/4 pointer-coarse:size-11"
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                onClick={toggleCollapsed}
+              >
+                {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
+              </Button>
+            </div>
           </div>
         </nav>
       </aside>
@@ -343,9 +401,9 @@ export function Nav() {
             onClick={() => setDrawerOpen(false)}
             aria-hidden
           />
-          <div className="fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col bg-background shadow-xl">
-            <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
-              <span className="text-sm font-semibold text-primary">LVE Menu</span>
+          <div ref={drawer} className="fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col bg-sunken shadow-[var(--shadow-pop)]">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+              <span className="text-sm font-semibold text-navy">LVE Menu</span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -359,14 +417,15 @@ export function Nav() {
 
             {renderNavList({ compact: false, onNavigate: () => setDrawerOpen(false) })}
 
-            <div className="border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div className="border-t border-line p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               {me.data?.name && (
                 <div className="mb-2 px-1 text-xs">
-                  <p className="truncate font-medium text-foreground">{me.data.name}</p>
-                  <p className="capitalize text-muted-foreground">{me.data.role}</p>
+                  <p className="truncate font-medium text-ink">{me.data.name}</p>
+                  <p className="capitalize text-ink-muted">{me.data.role}</p>
                 </div>
               )}
-              <Button variant="outline" className="h-11 w-full justify-start gap-2.5" onClick={signOut}>
+              <ModeSwitch to="field" className="mb-2 w-full justify-center font-semibold border-transparent bg-brand-red text-white hover:bg-brand-red/90 hover:text-white" />
+              <Button variant="outline" className="h-11 w-full justify-start gap-2.5 bg-surface" onClick={signOut}>
                 <LogOut className="size-4" aria-hidden />
                 Sign out
               </Button>

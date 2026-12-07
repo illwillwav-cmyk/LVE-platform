@@ -9,7 +9,7 @@ const today = '2026-11-14'
 const j = (job_number: number, status: 'active' | 'complete' | 'cancelled') =>
   ({ id: `job-${job_number}`, job_number, phase_no: null, title: `Job ${job_number}`, customer_name: 'Alex Sample', site_address: '1 Main St', status })
 const tk = (id: string, due_date: string | null, status: 'todo' | 'done' = 'todo') =>
-  ({ id, job_id: 'job-1001', title: id, status, priority: 'normal' as const, due_date, sort_order: 0 })
+  ({ id, job_id: 'job-1001', title: id, status, priority: 'normal' as const, due_date, sort_order: 0, requires_photo: false, progress_total: null })
 
 describe('myJobCards', () => {
   it('lists active jobs only, newest first', () => expect(myJobCards([j(1001, 'active'), j(1002, 'active'), j(1003, 'complete'), j(1004, 'cancelled')], [], today)
@@ -156,7 +156,7 @@ it('no tech screen reaches a money module through any chain of imports', async (
   const reached = await importWalk(['app/(tech)', 'components/tech', 'app/(guide)', 'components/guide'])
   expect(reached).toEqual(expect.arrayContaining(['lib/tech.ts', 'lib/tasks.ts', 'lib/job-common.ts', 'lib/job-materials.ts', 'lib/job-files.ts',
     'lib/field-log.ts', 'lib/daily-report.ts', 'lib/time.ts', 'lib/material-requests.ts', 'lib/roadblocks.ts',
-    'lib/guides.ts', 'lib/guide-text.ts', 'lib/notifications.ts', 'lib/sites.ts']))
+    'lib/guides.ts', 'lib/guide-text.ts', 'lib/notifications.ts', 'lib/sites.ts', 'lib/plan-devices.ts', 'lib/hub.ts']))
   expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf|service-calls)\.tsx?$/.test(f))).toEqual([])
 })
 
@@ -174,8 +174,9 @@ it('closeout reaches no money module', async () => {
   expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|project)\.tsx?$/.test(f))).toEqual([])
 })
 
-it('no field or crew file reaches lib/job-costing.ts', async () => {
-  const reached = await importWalk(['app/(field)', 'components/field', 'lib/field.ts', 'lib/job-common.ts'])
+// The field screens are walked in lib/field-wall.test.ts, which allows the office-only panel's dynamic import.
+it('no crew module reaches lib/job-costing.ts', async () => {
+  const reached = await importWalk(['lib/field.ts', 'lib/job-common.ts'])
   expect(reached.filter((f) => f === 'lib/job-costing.ts')).toEqual([])
 })
 
@@ -193,7 +194,7 @@ describe('fetchJobNumber', () => {
 
 // The tech's phone keeps the job (offline cache): no billing word, warranty-for job or warranty date reaches it.
 describe('what a tech screen reads', () => {
-  const office = /\*|service_billing|warranty|price|cost|sell|margin|budget|contract|amount|cents/
+  const office = /\*|service_billing|warranty|price|cost|sell|margin|budget|contract|amount|cents|msrp/
   it('the job: named columns, none of them billing or warranty', async () => {
     let cols = ''
     const db = { from: () => ({ select: (c: string) => { cols = c; return { eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) } } }) }

@@ -7,7 +7,7 @@ test.describe.configure({ mode: 'serial' })
 test.afterAll(() => execSync('npm run db:dev', { stdio: 'inherit' }))
 
 const sql = (q: string) =>
-  execSync('docker exec -i supabase_db_lv-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q', { input: q })
+  execSync(`docker exec -i ${process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_lv-platform'} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q`, { input: q })
 
 const PHONE = { width: 375, height: 812 }
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'

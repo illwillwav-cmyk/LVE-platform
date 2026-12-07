@@ -9,17 +9,21 @@ import {
 describe('parseLayout', () => {
   it('is the default when there is no saved row', () => expect(parseLayout(null)).toEqual(DEFAULT_LAYOUT))
   it('reads a saved row in its order', () =>
-    expect(parseLayout(['schedule:f', 'labor:f', 'todo:l'])).toEqual([{ id: 'schedule', size: 'f' }, { id: 'labor', size: 'f' }, { id: 'todo', size: 'l' }]))
+    expect(parseLayout(['schedule:f', 'labor:f', 'todo:l', 'studio:v'])).toEqual([{ id: 'schedule', size: 'f' }, { id: 'labor', size: 'f' }, { id: 'todo', size: 'l' }]))
   it('drops unknown widgets, unknown or disallowed sizes, repeats and junk, never throwing', () =>
-    expect(parseLayout(['chart:l', 'todo:xl', 'todo', 'schedule:s', ':', '', 'money:m', 'money:l', 'hours:s:x', 'hours:s', 42 as unknown as string]))
+    expect(parseLayout(['chart:l', 'todo:xl', 'todo', 'schedule:s', ':', '', 'money:m', 'money:l', 'hours:s:x', 'hours:s', 42 as unknown as string, 'studio:v']))
       .toEqual([{ id: 'money', size: 'm' }, { id: 'hours', size: 's' }]))
-  it('keeps an emptied layout empty (the person removed everything)', () => expect(parseLayout([])).toEqual([]))
+  it('keeps an emptied layout empty (the person removed everything)', () => expect(parseLayout(['studio:v'])).toEqual([]))
+  it('adds the Studio widgets once to a row saved before them, at their default places', () =>
+    expect(serializeLayout(parseLayout(['todo:m', 'onsite:s', 'week:m']))).toEqual(['problems:l', 'todo:m', 'risk:l', 'onsite:s', 'week:m', 'backlog:s', 'studio:v']))
+  it('keeps a Studio widget removed after that save', () =>
+    expect(parseLayout(['todo:m', 'studio:v'])).toEqual([{ id: 'todo', size: 'm' }]))
   it('round-trips through serializeLayout', () => expect(parseLayout(serializeLayout(DEFAULT_LAYOUT))).toEqual(DEFAULT_LAYOUT))
 })
 
 describe('default layout', () => {
   it('is the spec order and sizes', () =>
-    expect(serializeLayout(DEFAULT_LAYOUT)).toEqual(['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'margins:m', 'week:m']))
+    expect(serializeLayout(DEFAULT_LAYOUT)).toEqual(['problems:l', 'todo:s', 'risk:l', 'onsite:s', 'labor:l', 'backlog:s', 'hours:m', 'money:m', 'margins:m', 'week:m', 'schedule:f', 'studio:v']))
   it('shows every widget at an allowed size', () => {
     expect(hiddenWidgets(DEFAULT_LAYOUT)).toEqual([])
     for (const w of DEFAULT_LAYOUT) expect(WIDGETS[w.id].sizes).toContain(w.size)
@@ -28,7 +32,7 @@ describe('default layout', () => {
 
 describe('editing', () => {
   const l = DEFAULT_LAYOUT
-  it('moves a widget to the top', () => expect(moveWidget(l, 2, 0).map((w) => w.id).slice(0, 3)).toEqual(['schedule', 'todo', 'onsite']))
+  it('moves a widget to the top', () => expect(moveWidget(l, 2, 0).map((w) => w.id).slice(0, 3)).toEqual(['risk', 'problems', 'todo']))
   it('ignores a move out of range', () => expect(moveWidget(l, 0, 99)).toBe(l))
   it('resizes only to an allowed size', () => {
     expect(resizeWidget(l, 'labor', 'f').find((w) => w.id === 'labor')!.size).toBe('f')
@@ -52,7 +56,7 @@ describe('fetchLayout and saveLayout', () => {
   it('reads the caller\'s row (or the default) and drops unknowns', async () => {
     const db = (widgets: string[] | null) => ({ from: () => ({ select: () => ({ maybeSingle: async () => ({ data: widgets && { widgets, updated_at: 'T1' }, error: null }) }) }) }) as unknown as SupabaseClient<Database>
     expect(await fetchLayout(db(null))).toEqual({ widgets: DEFAULT_LAYOUT, updatedAt: null })
-    expect(await fetchLayout(db(['gone:l', 'week:s']))).toEqual({ widgets: [{ id: 'week', size: 's' }], updatedAt: 'T1' })
+    expect(await fetchLayout(db(['gone:l', 'week:s', 'studio:v']))).toEqual({ widgets: [{ id: 'week', size: 's' }], updatedAt: 'T1' })
   })
 
   // A fake that records each call and answers maybeSingle with `result`.
@@ -66,7 +70,7 @@ describe('fetchLayout and saveLayout', () => {
   it('inserts the first layout and updates a later one only if it is still as read', async () => {
     const first = fake({ data: { updated_at: 'T2' }, error: null })
     expect(await saveLayout(first.db, 'u1', [{ id: 'labor', size: 'f' }], null)).toEqual({ widgets: [{ id: 'labor', size: 'f' }], updatedAt: 'T2' })
-    expect(first.calls[1]).toEqual(['insert', expect.objectContaining({ user_id: 'u1', widgets: ['labor:f'] })])
+    expect(first.calls[1]).toEqual(['insert', expect.objectContaining({ user_id: 'u1', widgets: ['labor:f', 'studio:v'] })])
     const later = fake({ data: { updated_at: 'T3' }, error: null })
     await saveLayout(later.db, 'u1', [{ id: 'todo', size: 's' }], 'T2')
     expect(later.calls).toContainEqual(['eq', 'updated_at', 'T2'])

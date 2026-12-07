@@ -18,8 +18,8 @@ const input = (extra: Partial<Input> = {}): Input => ({
 
 describe('slotsFromTakeoff', () => {
   it('numbers a camera line across two sheets in sheet order, then top to bottom, with the sheet names', () => {
-    expect(slotsFromTakeoff(input()).map((s) => [s.label, s.location, s.sort_order])).toEqual([
-      ['CAM-01', 'E-201 Level 1', 0], ['CAM-02', 'E-201 Level 1', 1], ['CAM-03', 'E-202 Level 2', 2],
+    expect(slotsFromTakeoff(input()).map((s) => [s.label, s.location, s.sort_order, s.takeoff_mark_id])).toEqual([
+      ['CAM-01', 'E-201 Level 1', 0, 'c'], ['CAM-02', 'E-201 Level 1', 1, 'b'], ['CAM-03', 'E-202 Level 2', 2, 'a'],
     ])
   })
   it('orders a sheet top to bottom (page space is y up), then a row left to right', () => {

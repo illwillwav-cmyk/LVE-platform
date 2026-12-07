@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { phoenixTime } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
+import type { PinTone } from '@/lib/plans'
 import { fetchAll } from '@/lib/paging'
 
 type Db = SupabaseClient<Database>
@@ -25,6 +26,9 @@ export const REQUEST_SOURCES: { value: RequestSource; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 export const requestStatusLabel = (s: string) => REQUEST_STATUSES.find((x) => x.value === s)?.label ?? s
+const REQUEST_TONE: Record<string, PinTone> = { new: 'scheduled', walk_scheduled: 'review', estimating: 'prog', won: 'done', lost: 'todo' }
+// The Studio status tone for a request; anything unknown reads as to-do.
+export const requestTone = (s: string): PinTone => REQUEST_TONE[s] ?? 'todo'
 
 type Customer = { name: string; company_name: string; phone: string; email: string } | null
 type Property = { street1: string; street2: string; city: string } | null

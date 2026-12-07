@@ -291,14 +291,14 @@ isOneToOne: false
                   ]
                 },"customers": {
                   Row: {
-                    "billing_city": string,"billing_country": string,"billing_postal_code": string,"billing_province": string,"billing_street1": string,"billing_street2": string,"company_name": string,"created_at": string,"custom_fields": NonNullable<Json>,"email": string,"emails": NonNullable<Json>,"first_name": string,"id": string,"is_archived": boolean,"is_company": boolean,"is_lead": boolean,"jobber_id": string,"jobber_updated_at": string | null,"jobber_url": string,"last_name": string,"lead_source": string,"name": string,"phone": string,"phones": NonNullable<Json>,"tags": (string)[]
+                    "billing_city": string,"billing_country": string,"billing_postal_code": string,"billing_province": string,"billing_street1": string,"billing_street2": string,"company_name": string,"created_at": string,"custom_fields": NonNullable<Json>,"email": string,"emails": NonNullable<Json>,"first_name": string,"id": string,"is_archived": boolean,"is_company": boolean,"is_lead": boolean,"jobber_id": string,"jobber_updated_at": string | null,"jobber_url": string,"last_name": string,"lead_source": string,"name": string,"phone": string,"phones": NonNullable<Json>,"rfi_code": string | null,"tags": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "billing_city"?: string,"billing_country"?: string,"billing_postal_code"?: string,"billing_province"?: string,"billing_street1"?: string,"billing_street2"?: string,"company_name"?: string,"created_at"?: string,"custom_fields"?: NonNullable<Json>,"email"?: string,"emails"?: NonNullable<Json>,"first_name"?: string,"id"?: string,"is_archived"?: boolean,"is_company"?: boolean,"is_lead"?: boolean,"jobber_id"?: string,"jobber_updated_at"?: string | null,"jobber_url"?: string,"last_name"?: string,"lead_source"?: string,"name"?: string,"phone"?: string,"phones"?: NonNullable<Json>,"tags"?: (string)[]
+                    "billing_city"?: string,"billing_country"?: string,"billing_postal_code"?: string,"billing_province"?: string,"billing_street1"?: string,"billing_street2"?: string,"company_name"?: string,"created_at"?: string,"custom_fields"?: NonNullable<Json>,"email"?: string,"emails"?: NonNullable<Json>,"first_name"?: string,"id"?: string,"is_archived"?: boolean,"is_company"?: boolean,"is_lead"?: boolean,"jobber_id"?: string,"jobber_updated_at"?: string | null,"jobber_url"?: string,"last_name"?: string,"lead_source"?: string,"name"?: string,"phone"?: string,"phones"?: NonNullable<Json>,"rfi_code"?: string | null,"tags"?: (string)[]
                   }
                   Update: {
-                    "billing_city"?: string,"billing_country"?: string,"billing_postal_code"?: string,"billing_province"?: string,"billing_street1"?: string,"billing_street2"?: string,"company_name"?: string,"created_at"?: string,"custom_fields"?: NonNullable<Json>,"email"?: string,"emails"?: NonNullable<Json>,"first_name"?: string,"id"?: string,"is_archived"?: boolean,"is_company"?: boolean,"is_lead"?: boolean,"jobber_id"?: string,"jobber_updated_at"?: string | null,"jobber_url"?: string,"last_name"?: string,"lead_source"?: string,"name"?: string,"phone"?: string,"phones"?: NonNullable<Json>,"tags"?: (string)[]
+                    "billing_city"?: string,"billing_country"?: string,"billing_postal_code"?: string,"billing_province"?: string,"billing_street1"?: string,"billing_street2"?: string,"company_name"?: string,"created_at"?: string,"custom_fields"?: NonNullable<Json>,"email"?: string,"emails"?: NonNullable<Json>,"first_name"?: string,"id"?: string,"is_archived"?: boolean,"is_company"?: boolean,"is_lead"?: boolean,"jobber_id"?: string,"jobber_updated_at"?: string | null,"jobber_url"?: string,"last_name"?: string,"lead_source"?: string,"name"?: string,"phone"?: string,"phones"?: NonNullable<Json>,"rfi_code"?: string | null,"tags"?: (string)[]
                   }
                   Relationships: [
                     
@@ -363,14 +363,14 @@ isOneToOne: false
                   ]
                 },"device_slots": {
                   Row: {
-                    "created_at": string,"device_type": Database["public"]['Enums']["device_type"],"id": string,"job_id": string,"job_material_id": string | null,"label": string,"location": string,"sort_order": number
+                    "created_at": string,"device_type": Database["public"]['Enums']["device_type"],"id": string,"job_id": string,"job_material_id": string | null,"label": string,"location": string,"sort_order": number,"takeoff_mark_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"device_type": Database["public"]['Enums']["device_type"],"id"?: string,"job_id": string,"job_material_id"?: string | null,"label"?: string,"location"?: string,"sort_order"?: number
+                    "created_at"?: string,"device_type": Database["public"]['Enums']["device_type"],"id"?: string,"job_id": string,"job_material_id"?: string | null,"label"?: string,"location"?: string,"sort_order"?: number,"takeoff_mark_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"device_type"?: Database["public"]['Enums']["device_type"],"id"?: string,"job_id"?: string,"job_material_id"?: string | null,"label"?: string,"location"?: string,"sort_order"?: number
+                    "created_at"?: string,"device_type"?: Database["public"]['Enums']["device_type"],"id"?: string,"job_id"?: string,"job_material_id"?: string | null,"label"?: string,"location"?: string,"sort_order"?: number,"takeoff_mark_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -385,6 +385,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "job_materials"
       referencedColumns: ["id","job_id"]
+    },{
+      foreignKeyName: "device_slots_takeoff_mark_id_fkey"
+      columns: ["takeoff_mark_id"]
+isOneToOne: false
+      referencedRelation: "takeoff_marks"
+      referencedColumns: ["id"]
     }
                   ]
                 },"devices": {
@@ -521,14 +527,14 @@ isOneToOne: false
                   ]
                 },"estimate_lines": {
                   Row: {
-                    "assembly_id": string | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"drop_per_run": number | null,"id": string,"item_id": string | null,"labour_class_id": string | null,"labour_difficulty": number | null,"labour_hours_per_unit": number,"labour_markup_bp": number | null,"labour_rate_cents": number | null,"material_markup_bp": number | null,"measure": Database["public"]['Enums']["item_measure"],"quantity": number,"run_count": number | null,"section_id": string,"sort_order": number,"takeoff_item_id": string | null,"takeoff_style": number | null,"unit": string,"unit_cost_cents": number,"version_id": string,"waste_bp": number | null
+                    "assembly_id": string | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"created_at": string,"description": string,"device_style": Database["public"]['Enums']["device_style"] | null,"device_type": Database["public"]['Enums']["device_type"] | null,"drop_per_run": number | null,"id": string,"item_id": string | null,"labour_class_id": string | null,"labour_difficulty": number | null,"labour_hours_per_unit": number,"labour_markup_bp": number | null,"labour_rate_cents": number | null,"material_markup_bp": number | null,"measure": Database["public"]['Enums']["item_measure"],"quantity": number,"run_count": number | null,"section_id": string,"sort_order": number,"takeoff_item_id": string | null,"takeoff_style": number | null,"unit": string,"unit_cost_cents": number,"version_id": string,"waste_bp": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "assembly_id"?: string | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"drop_per_run"?: number | null,"id"?: string,"item_id"?: string | null,"labour_class_id"?: string | null,"labour_difficulty"?: number | null,"labour_hours_per_unit"?: number,"labour_markup_bp"?: number | null,"labour_rate_cents"?: number | null,"material_markup_bp"?: number | null,"measure"?: Database["public"]['Enums']["item_measure"],"quantity"?: number,"run_count"?: number | null,"section_id": string,"sort_order": number,"takeoff_item_id"?: string | null,"takeoff_style"?: number | null,"unit"?: string,"unit_cost_cents"?: number,"version_id": string,"waste_bp"?: number | null
+                    "assembly_id"?: string | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"drop_per_run"?: number | null,"id"?: string,"item_id"?: string | null,"labour_class_id"?: string | null,"labour_difficulty"?: number | null,"labour_hours_per_unit"?: number,"labour_markup_bp"?: number | null,"labour_rate_cents"?: number | null,"material_markup_bp"?: number | null,"measure"?: Database["public"]['Enums']["item_measure"],"quantity"?: number,"run_count"?: number | null,"section_id": string,"sort_order": number,"takeoff_item_id"?: string | null,"takeoff_style"?: number | null,"unit"?: string,"unit_cost_cents"?: number,"version_id": string,"waste_bp"?: number | null
                   }
                   Update: {
-                    "assembly_id"?: string | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"drop_per_run"?: number | null,"id"?: string,"item_id"?: string | null,"labour_class_id"?: string | null,"labour_difficulty"?: number | null,"labour_hours_per_unit"?: number,"labour_markup_bp"?: number | null,"labour_rate_cents"?: number | null,"material_markup_bp"?: number | null,"measure"?: Database["public"]['Enums']["item_measure"],"quantity"?: number,"run_count"?: number | null,"section_id"?: string,"sort_order"?: number,"takeoff_item_id"?: string | null,"takeoff_style"?: number | null,"unit"?: string,"unit_cost_cents"?: number,"version_id"?: string,"waste_bp"?: number | null
+                    "assembly_id"?: string | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"drop_per_run"?: number | null,"id"?: string,"item_id"?: string | null,"labour_class_id"?: string | null,"labour_difficulty"?: number | null,"labour_hours_per_unit"?: number,"labour_markup_bp"?: number | null,"labour_rate_cents"?: number | null,"material_markup_bp"?: number | null,"measure"?: Database["public"]['Enums']["item_measure"],"quantity"?: number,"run_count"?: number | null,"section_id"?: string,"sort_order"?: number,"takeoff_item_id"?: string | null,"takeoff_style"?: number | null,"unit"?: string,"unit_cost_cents"?: number,"version_id"?: string,"waste_bp"?: number | null
                   }
                   Relationships: [
                     {
@@ -1199,14 +1205,14 @@ isOneToOne: false
                   ]
                 },"items": {
                   Row: {
-                    "amps": number | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"category": string,"channels": number | null,"cost_updated_at": string,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"device_type_confirmed": boolean,"doors": number | null,"hardware_kit": boolean,"id": string,"includes_storage": boolean | null,"is_active": boolean,"jobber_id": string | null,"labour_class_id": string | null,"labour_hours_per_unit": number,"manufacturer": string,"measure": Database["public"]['Enums']["item_measure"],"name": string,"outputs": number | null,"package_feet": number | null,"part_number": string,"poe_draw_w": number | null,"poe_watts": number | null,"ports": number | null,"price_check_days": number | null,"self_powered": boolean | null,"supplier_id": string | null,"unit": string,"unit_cost_cents": number,"warranty_months": number | null
+                    "amps": number | null,"cable_kind": Database["public"]['Enums']["cable_kind"] | null,"category": string,"channels": number | null,"cost_updated_at": string,"created_at": string,"description": string,"device_style": Database["public"]['Enums']["device_style"] | null,"device_type": Database["public"]['Enums']["device_type"] | null,"device_type_confirmed": boolean,"doors": number | null,"hardware_kit": boolean,"id": string,"includes_storage": boolean | null,"is_active": boolean,"jobber_id": string | null,"labour_class_id": string | null,"labour_hours_per_unit": number,"manufacturer": string,"measure": Database["public"]['Enums']["item_measure"],"msrp_cents": number | null,"name": string,"outputs": number | null,"package_feet": number | null,"part_number": string,"poe_draw_w": number | null,"poe_watts": number | null,"ports": number | null,"price_check_days": number | null,"self_powered": boolean | null,"supplier_id": string | null,"unit": string,"unit_cost_cents": number,"warranty_months": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
+                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"msrp_cents"?: number | null,"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
                   }
                   Update: {
-                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
+                    "amps"?: number | null,"cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"category"?: string,"channels"?: number | null,"cost_updated_at"?: string,"created_at"?: string,"description"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"device_type_confirmed"?: boolean,"doors"?: number | null,"hardware_kit"?: boolean,"id"?: string,"includes_storage"?: boolean | null,"is_active"?: boolean,"jobber_id"?: string | null,"labour_class_id"?: string | null,"labour_hours_per_unit"?: number,"manufacturer"?: string,"measure"?: Database["public"]['Enums']["item_measure"],"msrp_cents"?: number | null,"name"?: string,"outputs"?: number | null,"package_feet"?: number | null,"part_number"?: string,"poe_draw_w"?: number | null,"poe_watts"?: number | null,"ports"?: number | null,"price_check_days"?: number | null,"self_powered"?: boolean | null,"supplier_id"?: string | null,"unit"?: string,"unit_cost_cents"?: number,"warranty_months"?: number | null
                   }
                   Relationships: [
                     {
@@ -1283,14 +1289,14 @@ isOneToOne: false
                   ]
                 },"job_files": {
                   Row: {
-                    "as_built": boolean,"created_at": string,"daily_report_id": string | null,"file_name": string,"id": string,"job_id": string,"job_note_id": string | null,"kind": Database["public"]['Enums']["job_file_kind"],"material_request_id": string | null,"mime_type": string | null,"roadblock_id": string | null,"size_bytes": number,"storage_path": string,"task_id": string | null,"uploaded_by": string
+                    "as_built": boolean,"created_at": string,"daily_report_id": string | null,"file_name": string,"id": string,"job_id": string,"job_note_id": string | null,"kind": Database["public"]['Enums']["job_file_kind"],"material_request_id": string | null,"mime_type": string | null,"plan_pin_id": string | null,"roadblock_id": string | null,"size_bytes": number,"storage_path": string,"task_id": string | null,"uploaded_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "as_built"?: boolean,"created_at"?: string,"daily_report_id"?: string | null,"file_name": string,"id"?: string,"job_id": string,"job_note_id"?: string | null,"kind": Database["public"]['Enums']["job_file_kind"],"material_request_id"?: string | null,"mime_type"?: string | null,"roadblock_id"?: string | null,"size_bytes"?: number,"storage_path": string,"task_id"?: string | null,"uploaded_by"?: string
+                    "as_built"?: boolean,"created_at"?: string,"daily_report_id"?: string | null,"file_name": string,"id"?: string,"job_id": string,"job_note_id"?: string | null,"kind": Database["public"]['Enums']["job_file_kind"],"material_request_id"?: string | null,"mime_type"?: string | null,"plan_pin_id"?: string | null,"roadblock_id"?: string | null,"size_bytes"?: number,"storage_path": string,"task_id"?: string | null,"uploaded_by"?: string
                   }
                   Update: {
-                    "as_built"?: boolean,"created_at"?: string,"daily_report_id"?: string | null,"file_name"?: string,"id"?: string,"job_id"?: string,"job_note_id"?: string | null,"kind"?: Database["public"]['Enums']["job_file_kind"],"material_request_id"?: string | null,"mime_type"?: string | null,"roadblock_id"?: string | null,"size_bytes"?: number,"storage_path"?: string,"task_id"?: string | null,"uploaded_by"?: string
+                    "as_built"?: boolean,"created_at"?: string,"daily_report_id"?: string | null,"file_name"?: string,"id"?: string,"job_id"?: string,"job_note_id"?: string | null,"kind"?: Database["public"]['Enums']["job_file_kind"],"material_request_id"?: string | null,"mime_type"?: string | null,"plan_pin_id"?: string | null,"roadblock_id"?: string | null,"size_bytes"?: number,"storage_path"?: string,"task_id"?: string | null,"uploaded_by"?: string
                   }
                   Relationships: [
                     {
@@ -1318,6 +1324,12 @@ isOneToOne: false
       referencedRelation: "material_requests"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "job_files_plan_pin_id_fkey"
+      columns: ["plan_pin_id"]
+isOneToOne: false
+      referencedRelation: "plan_pins"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "job_files_roadblock_id_fkey"
       columns: ["roadblock_id"]
 isOneToOne: false
@@ -1339,14 +1351,14 @@ isOneToOne: false
                   ]
                 },"job_materials": {
                   Row: {
-                    "cable_kind": Database["public"]['Enums']["cable_kind"] | null,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"id": string,"item_id": string | null,"job_id": string,"manufacturer": string,"part_number": string,"quantity": number,"sort_order": number,"task_id": string | null,"unit": string
+                    "cable_kind": Database["public"]['Enums']["cable_kind"] | null,"created_at": string,"description": string,"device_type": Database["public"]['Enums']["device_type"] | null,"id": string,"item_id": string | null,"job_id": string,"manufacturer": string,"ordered_at": string | null,"ordered_by": string | null,"ordered_by_name": string,"ordered_note": string,"part_number": string,"quantity": number,"sort_order": number,"task_id": string | null,"unit": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"item_id"?: string | null,"job_id": string,"manufacturer"?: string,"part_number"?: string,"quantity": number,"sort_order"?: number,"task_id"?: string | null,"unit"?: string
+                    "cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"item_id"?: string | null,"job_id": string,"manufacturer"?: string,"ordered_at"?: string | null,"ordered_by"?: string | null,"ordered_by_name"?: string,"ordered_note"?: string,"part_number"?: string,"quantity": number,"sort_order"?: number,"task_id"?: string | null,"unit"?: string
                   }
                   Update: {
-                    "cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"item_id"?: string | null,"job_id"?: string,"manufacturer"?: string,"part_number"?: string,"quantity"?: number,"sort_order"?: number,"task_id"?: string | null,"unit"?: string
+                    "cable_kind"?: Database["public"]['Enums']["cable_kind"] | null,"created_at"?: string,"description"?: string,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"item_id"?: string | null,"job_id"?: string,"manufacturer"?: string,"ordered_at"?: string | null,"ordered_by"?: string | null,"ordered_by_name"?: string,"ordered_note"?: string,"part_number"?: string,"quantity"?: number,"sort_order"?: number,"task_id"?: string | null,"unit"?: string
                   }
                   Relationships: [
                     {
@@ -1360,6 +1372,12 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_materials_ordered_by_fkey"
+      columns: ["ordered_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "job_materials_task_id_fkey"
@@ -1409,6 +1427,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "job_notes_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"job_plan_uploads": {
+                  Row: {
+                    "created_at": string,"file_name": string,"id": string,"job_id": string,"page_count": number,"size_bytes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"file_name"?: string,"id"?: string,"job_id": string,"page_count": number,"size_bytes": number
+                  }
+                  Update: {
+                    "created_at"?: string,"file_name"?: string,"id"?: string,"job_id"?: string,"page_count"?: number,"size_bytes"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_plan_uploads_job_id_fkey"
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
@@ -1469,14 +1507,14 @@ isOneToOne: false
                   ]
                 },"job_purchase_orders": {
                   Row: {
-                    "created_at": string,"expected_date": string | null,"fulfillment_method": string,"id": string,"job_id": string,"notes": string,"picked_up_at": string | null,"picked_up_by": string | null,"po_number": string,"receive_location_id": string | null,"staging_location": string,"status": string,"supplier_id": string | null,"tracking_number": string,"updated_at": string,"vendor_name": string,"verified_on_site_at": string | null,"verified_on_site_by": string | null
+                    "carrier": string,"created_at": string,"expected_date": string | null,"fulfillment_method": string,"id": string,"job_id": string,"notes": string,"picked_up_at": string | null,"picked_up_by": string | null,"pickup_location": string,"pickup_ready_at": string | null,"pickup_ref": string,"po_number": string,"receive_location_id": string | null,"sent_by_name": string,"sent_how": string | null,"sent_on": string | null,"staging_location": string,"status": string,"supplier_id": string | null,"tracking_number": string,"updated_at": string,"vendor_name": string,"verified_on_site_at": string | null,"verified_on_site_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"expected_date"?: string | null,"fulfillment_method"?: string,"id"?: string,"job_id": string,"notes"?: string,"picked_up_at"?: string | null,"picked_up_by"?: string | null,"po_number"?: string,"receive_location_id"?: string | null,"staging_location"?: string,"status"?: string,"supplier_id"?: string | null,"tracking_number"?: string,"updated_at"?: string,"vendor_name"?: string,"verified_on_site_at"?: string | null,"verified_on_site_by"?: string | null
+                    "carrier"?: string,"created_at"?: string,"expected_date"?: string | null,"fulfillment_method"?: string,"id"?: string,"job_id": string,"notes"?: string,"picked_up_at"?: string | null,"picked_up_by"?: string | null,"pickup_location"?: string,"pickup_ready_at"?: string | null,"pickup_ref"?: string,"po_number"?: string,"receive_location_id"?: string | null,"sent_by_name"?: string,"sent_how"?: string | null,"sent_on"?: string | null,"staging_location"?: string,"status"?: string,"supplier_id"?: string | null,"tracking_number"?: string,"updated_at"?: string,"vendor_name"?: string,"verified_on_site_at"?: string | null,"verified_on_site_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"expected_date"?: string | null,"fulfillment_method"?: string,"id"?: string,"job_id"?: string,"notes"?: string,"picked_up_at"?: string | null,"picked_up_by"?: string | null,"po_number"?: string,"receive_location_id"?: string | null,"staging_location"?: string,"status"?: string,"supplier_id"?: string | null,"tracking_number"?: string,"updated_at"?: string,"vendor_name"?: string,"verified_on_site_at"?: string | null,"verified_on_site_by"?: string | null
+                    "carrier"?: string,"created_at"?: string,"expected_date"?: string | null,"fulfillment_method"?: string,"id"?: string,"job_id"?: string,"notes"?: string,"picked_up_at"?: string | null,"picked_up_by"?: string | null,"pickup_location"?: string,"pickup_ready_at"?: string | null,"pickup_ref"?: string,"po_number"?: string,"receive_location_id"?: string | null,"sent_by_name"?: string,"sent_how"?: string | null,"sent_on"?: string | null,"staging_location"?: string,"status"?: string,"supplier_id"?: string | null,"tracking_number"?: string,"updated_at"?: string,"vendor_name"?: string,"verified_on_site_at"?: string | null,"verified_on_site_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1589,6 +1627,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"job_sheets": {
+                  Row: {
+                    "archived": boolean,"created_at": string,"id": string,"images": NonNullable<Json>,"job_id": string,"page_box": (number)[],"page_no": number,"page_rotate": number,"rotation": number,"sheet_number": string,"sort_order": number,"supersedes": string | null,"takeoff_sheet_id": string | null,"title": string,"upload_id": string | null,"user_unit": number,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"created_at"?: string,"id"?: string,"images": NonNullable<Json>,"job_id": string,"page_box": (number)[],"page_no": number,"page_rotate": number,"rotation"?: number,"sheet_number"?: string,"sort_order"?: number,"supersedes"?: string | null,"takeoff_sheet_id"?: string | null,"title"?: string,"upload_id"?: string | null,"user_unit"?: number,"version"?: number
+                  }
+                  Update: {
+                    "archived"?: boolean,"created_at"?: string,"id"?: string,"images"?: NonNullable<Json>,"job_id"?: string,"page_box"?: (number)[],"page_no"?: number,"page_rotate"?: number,"rotation"?: number,"sheet_number"?: string,"sort_order"?: number,"supersedes"?: string | null,"takeoff_sheet_id"?: string | null,"title"?: string,"upload_id"?: string | null,"user_unit"?: number,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_sheets_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_sheets_supersedes_fkey"
+      columns: ["supersedes"]
+isOneToOne: false
+      referencedRelation: "job_sheets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_sheets_takeoff_sheet_id_fkey"
+      columns: ["takeoff_sheet_id"]
+isOneToOne: false
+      referencedRelation: "takeoff_sheets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "job_sheets_upload_id_job_id_fkey"
+      columns: ["upload_id","job_id"]
+isOneToOne: false
+      referencedRelation: "job_plan_uploads"
+      referencedColumns: ["id","job_id"]
+    }
+                  ]
                 },"job_walk_items": {
                   Row: {
                     "cable_run_ft": number | null,"category": string,"created_at": string,"description": string,"est_hours": number,"id": string,"item_id": string | null,"location_label": string,"manufacturer": string,"mount_notes": string,"notes": string,"part_number": string,"quantity": number,"sort_order": number,"unit": string,"walk_id": string
@@ -1617,14 +1693,14 @@ isOneToOne: false
                   ]
                 },"job_walk_photos": {
                   Row: {
-                    "caption": string,"created_at": string,"file_name": string,"id": string,"location_label": string,"storage_path": string,"taken_by": string | null,"walk_id": string,"walk_item_id": string | null
+                    "caption": string,"created_at": string,"file_name": string,"id": string,"location_label": string,"markup": Json | null,"original_path": string | null,"storage_path": string,"taken_by": string | null,"walk_id": string,"walk_item_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "caption"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"location_label"?: string,"storage_path": string,"taken_by"?: string | null,"walk_id": string,"walk_item_id"?: string | null
+                    "caption"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"location_label"?: string,"markup"?: Json | null,"original_path"?: string | null,"storage_path": string,"taken_by"?: string | null,"walk_id": string,"walk_item_id"?: string | null
                   }
                   Update: {
-                    "caption"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"location_label"?: string,"storage_path"?: string,"taken_by"?: string | null,"walk_id"?: string,"walk_item_id"?: string | null
+                    "caption"?: string,"created_at"?: string,"file_name"?: string,"id"?: string,"location_label"?: string,"markup"?: Json | null,"original_path"?: string | null,"storage_path"?: string,"taken_by"?: string | null,"walk_id"?: string,"walk_item_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1991,14 +2067,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string | null,"actor_name": string,"created_at": string,"detail": string,"guide_id": string | null,"guide_review_id": string | null,"guide_revision_id": string | null,"id": string,"job_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id": string | null,"proposal_email_id": string | null,"proposal_signature_id": string | null,"recipient_id": string | null,"roadblock_id": string | null,"to_leads": boolean
+                    "actor_id": string | null,"actor_name": string,"created_at": string,"detail": string,"guide_id": string | null,"guide_review_id": string | null,"guide_revision_id": string | null,"id": string,"job_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id": string | null,"proposal_email_id": string | null,"proposal_signature_id": string | null,"recipient_id": string | null,"rfi_id": string | null,"roadblock_id": string | null,"to_leads": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
+                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"rfi_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
                   }
                   Update: {
-                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
+                    "actor_id"?: string | null,"actor_name"?: string,"created_at"?: string,"detail"?: string,"guide_id"?: string | null,"guide_review_id"?: string | null,"guide_revision_id"?: string | null,"id"?: string,"job_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"material_request_id"?: string | null,"proposal_email_id"?: string | null,"proposal_signature_id"?: string | null,"recipient_id"?: string | null,"rfi_id"?: string | null,"roadblock_id"?: string | null,"to_leads"?: boolean
                   }
                   Relationships: [
                     {
@@ -2056,11 +2132,67 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "notifications_rfi_id_fkey"
+      columns: ["rfi_id"]
+isOneToOne: false
+      referencedRelation: "rfis"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "notifications_roadblock_id_fkey"
       columns: ["roadblock_id"]
 isOneToOne: false
       referencedRelation: "roadblocks"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"plan_pins": {
+                  Row: {
+                    "created_at": string,"created_by": string,"device_style": Database["public"]['Enums']["device_style"] | null,"device_type": Database["public"]['Enums']["device_type"] | null,"id": string,"job_file_id": string | null,"job_id": string,"kind": Database["public"]['Enums']["plan_pin_kind"],"label": string,"note": string,"rfi_id": string | null,"roadblock_id": string | null,"sheet_id": string,"task_id": string | null,"x": number,"y": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"job_file_id"?: string | null,"job_id": string,"kind": Database["public"]['Enums']["plan_pin_kind"],"label"?: string,"note"?: string,"rfi_id"?: string | null,"roadblock_id"?: string | null,"sheet_id": string,"task_id"?: string | null,"x": number,"y": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"device_style"?: Database["public"]['Enums']["device_style"] | null,"device_type"?: Database["public"]['Enums']["device_type"] | null,"id"?: string,"job_file_id"?: string | null,"job_id"?: string,"kind"?: Database["public"]['Enums']["plan_pin_kind"],"label"?: string,"note"?: string,"rfi_id"?: string | null,"roadblock_id"?: string | null,"sheet_id"?: string,"task_id"?: string | null,"x"?: number,"y"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "plan_pins_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_pins_job_file_id_fkey"
+      columns: ["job_file_id"]
+isOneToOne: false
+      referencedRelation: "job_files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_pins_rfi_id_fkey"
+      columns: ["rfi_id"]
+isOneToOne: false
+      referencedRelation: "rfis"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_pins_roadblock_id_fkey"
+      columns: ["roadblock_id"]
+isOneToOne: false
+      referencedRelation: "roadblocks"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_pins_sheet_id_job_id_fkey"
+      columns: ["sheet_id","job_id"]
+isOneToOne: false
+      referencedRelation: "job_sheets"
+      referencedColumns: ["id","job_id"]
+    },{
+      foreignKeyName: "plan_pins_task_id_job_id_fkey"
+      columns: ["task_id","job_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id","job_id"]
     }
                   ]
                 },"profiles": {
@@ -2166,6 +2298,64 @@ isOneToOne: true
       columns: ["version_id"]
 isOneToOne: true
       referencedRelation: "estimate_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rfi_templates": {
+                  Row: {
+                    "background": string,"created_at": string,"created_by": string | null,"id": string,"name": string,"responsibility": string,"sections": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "background"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"responsibility"?: string,"sections"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "background"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"responsibility"?: string,"sections"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rfi_templates_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rfis": {
+                  Row: {
+                    "answered_at": string | null,"answered_email": string | null,"answered_ip": string | null,"answered_name": string | null,"answered_user_agent": string | null,"answers": Json | null,"background": string,"contact_text": string,"cost_impact": Database["public"]['Enums']["rfi_impact"] | null,"created_at": string,"created_by": string,"customer_id": string,"estimate_id": string | null,"first_viewed_at": string | null,"from_text": string,"id": string,"job_id": string | null,"job_no_text": string,"number": string | null,"project_text": string,"response_needed_by": string | null,"responsibility": string,"schedule_impact": Database["public"]['Enums']["rfi_impact"] | null,"sections": NonNullable<Json>,"sent_at": string | null,"seq": number | null,"site_text": string,"snapshot": Json | null,"status": Database["public"]['Enums']["rfi_status"],"subject": string,"to_text": string,"token": string | null,"view_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answered_at"?: string | null,"answered_email"?: string | null,"answered_ip"?: string | null,"answered_name"?: string | null,"answered_user_agent"?: string | null,"answers"?: Json | null,"background"?: string,"contact_text"?: string,"cost_impact"?: Database["public"]['Enums']["rfi_impact"] | null,"created_at"?: string,"created_by"?: string,"customer_id": string,"estimate_id"?: string | null,"first_viewed_at"?: string | null,"from_text"?: string,"id"?: string,"job_id"?: string | null,"job_no_text"?: string,"number"?: string | null,"project_text"?: string,"response_needed_by"?: string | null,"responsibility"?: string,"schedule_impact"?: Database["public"]['Enums']["rfi_impact"] | null,"sections"?: NonNullable<Json>,"sent_at"?: string | null,"seq"?: number | null,"site_text"?: string,"snapshot"?: Json | null,"status"?: Database["public"]['Enums']["rfi_status"],"subject"?: string,"to_text"?: string,"token"?: string | null,"view_count"?: number
+                  }
+                  Update: {
+                    "answered_at"?: string | null,"answered_email"?: string | null,"answered_ip"?: string | null,"answered_name"?: string | null,"answered_user_agent"?: string | null,"answers"?: Json | null,"background"?: string,"contact_text"?: string,"cost_impact"?: Database["public"]['Enums']["rfi_impact"] | null,"created_at"?: string,"created_by"?: string,"customer_id"?: string,"estimate_id"?: string | null,"first_viewed_at"?: string | null,"from_text"?: string,"id"?: string,"job_id"?: string | null,"job_no_text"?: string,"number"?: string | null,"project_text"?: string,"response_needed_by"?: string | null,"responsibility"?: string,"schedule_impact"?: Database["public"]['Enums']["rfi_impact"] | null,"sections"?: NonNullable<Json>,"sent_at"?: string | null,"seq"?: number | null,"site_text"?: string,"snapshot"?: Json | null,"status"?: Database["public"]['Enums']["rfi_status"],"subject"?: string,"to_text"?: string,"token"?: string | null,"view_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rfis_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rfis_customer_id_fkey"
+      columns: ["customer_id"]
+isOneToOne: false
+      referencedRelation: "customers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rfis_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: false
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rfis_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
       referencedColumns: ["id"]
     }
                   ]
@@ -2754,16 +2944,25 @@ isOneToOne: false
 "add_change_order":
 { Args: { "p_job_id": string,"p_source_estimate_id"?: string,"p_title": string }; Returns: string
                            },
+"add_job_sheet":
+{ Args: { "p_job": string,"p_meta": Json,"p_page_no": number,"p_sheet_id": string,"p_upload": string }; Returns: string
+                           },
 "add_phase":
 { Args: { "p_project_id": string,"p_source_estimate_id"?: string,"p_title": string }; Returns: string
                            },
 "add_sheet":
 { Args: { "p_estimate_id": string,"p_file_name": string,"p_id": string,"p_images": Json,"p_name": string,"p_page_box": (number)[],"p_page_count": number,"p_page_no": number,"p_page_rotate": number,"p_size_bytes": number,"p_user_unit": number }; Returns: string
                            },
+"answer_rfi":
+{ Args: { "p_answers": Json,"p_email": string,"p_ip": string,"p_name": string,"p_token": string,"p_user_agent": string }; Returns: string
+                           },
 "apply_customer_sync":
 { Args: { "p_customers": Json,"p_properties": Json }; Returns: {
               "archived": number,"customers": number,"properties": number
             }[]
+                           },
+"apply_look_ahead_move":
+{ Args: { "p_add_people": (string)[],"p_add_tasks": Json,"p_ends_at": string,"p_remove_people": (string)[],"p_remove_tasks": Json,"p_starts_at": string,"p_visit_id": string }; Returns: undefined
                            },
 "approve_change_order":
 { Args: { "p_alternate_ids": (string)[],"p_approved_by": string,"p_baseline": Json,"p_estimate_id": string,"p_materials": Json,"p_method": string,"p_note"?: string,"p_value_cents": number }; Returns: string
@@ -2835,7 +3034,8 @@ isOneToOne: false
       } },
 "confirm_material_fulfillment":
 { Args: { "p_action": string,"p_po_id": string }; Returns: {
-              "created_at": string,
+              "carrier": string,
+"created_at": string,
 "expected_date": string | null,
 "fulfillment_method": string,
 "id": string,
@@ -2843,8 +3043,14 @@ isOneToOne: false
 "notes": string,
 "picked_up_at": string | null,
 "picked_up_by": string | null,
+"pickup_location": string,
+"pickup_ready_at": string | null,
+"pickup_ref": string,
 "po_number": string,
 "receive_location_id": string | null,
+"sent_by_name": string,
+"sent_how": string | null,
+"sent_on": string | null,
 "staging_location": string,
 "status": string,
 "supplier_id": string | null,
@@ -2875,6 +3081,18 @@ isOneToOne: false
 "create_job_from_site":
 { Args: { "p_customer_id": string,"p_details": string,"p_job_number"?: number,"p_jobber_job_id"?: string,"p_property_id": string,"p_title": string }; Returns: string
                            },
+"create_pinned_device":
+{ Args: { "p_job": string,"p_label"?: string,"p_note"?: string,"p_sheet": string,"p_style"?: Database["public"]['Enums']["device_style"],"p_type": Database["public"]['Enums']["device_type"],"p_x": number,"p_y": number }; Returns: string
+                           },
+"create_pinned_photo":
+{ Args: { "p_job": string,"p_mime": string,"p_sheet": string,"p_size": number,"p_storage_path": string,"p_x": number,"p_y": number }; Returns: string
+                           },
+"create_pinned_problem":
+{ Args: { "p_job": string,"p_kind": Database["public"]['Enums']["roadblock_kind"],"p_reason": string,"p_sheet": string,"p_task"?: string,"p_x": number,"p_y": number }; Returns: string
+                           },
+"create_pinned_task":
+{ Args: { "p_description"?: string,"p_due"?: string,"p_job": string,"p_priority"?: Database["public"]['Enums']["task_priority"],"p_sheet": string,"p_title": string,"p_x": number,"p_y": number }; Returns: string
+                           },
 "create_project":
 { Args: { "p_customer_id": string,"p_property_id"?: string,"p_title": string }; Returns: string
                            },
@@ -2884,6 +3102,9 @@ isOneToOne: false
 "delete_drawing":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"delete_pin":
+{ Args: { "p_pin": string }; Returns: undefined
+                           },
 "generate_job_pos_for_new_material":
 { Args: { "p_job_id": string }; Returns: number
                            },
@@ -2891,6 +3112,9 @@ isOneToOne: false
 { Args: { "p_job_id": string }; Returns: number
                            },
 "get_proposal_by_token":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"get_rfi_by_token":
 { Args: { "p_token": string }; Returns: Json
                            },
 "house_standards":
@@ -2921,6 +3145,11 @@ isOneToOne: false
               "estimate_number": number,"is_alternate": boolean,"job_id": string,"labour_hours": number,"material_cost_cents": number,"project_title": string,"section_id": string,"section_name": string,"sort_order": number,"version_no": number
             }[]
                            },
+"job_device_marks":
+{ Args: { "p_job": string }; Returns: {
+              "device_style": Database["public"]['Enums']["device_style"],"device_type": Database["public"]['Enums']["device_type"],"item_name": string,"job_sheet_id": string,"mark_id": string,"slot_label": string,"x": number,"y": number
+            }[]
+                           },
 "job_flow_counts":
 { Args: { "p_job_id"?: string }; Returns: {
               "has_checkin": boolean,"has_visit": boolean,"job_id": string,"unordered_count": number
@@ -2946,19 +3175,70 @@ isOneToOne: false
               "item_id": string,"package_feet": number
             }[]
                            },
+"job_rfi_pins":
+{ Args: { "p_job": string }; Returns: {
+              "number": string,"pin_id": string,"status": Database["public"]['Enums']["rfi_status"],"subject": string
+            }[]
+                           },
 "list_crew_catalog_items":
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"manufacturer": string,"name": string,"part_number": string,"unit": string
             }[]
                            },
+"mark_materials_ordered":
+{ Args: { "p_ids": (string)[],"p_note"?: string }; Returns: number
+                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
                            },
+"mark_po_sent":
+{ Args: { "p_carrier": string,"p_expected": string,"p_how": string,"p_notes": string,"p_pickup_location": string,"p_pickup_ready_at": string,"p_pickup_ref": string,"p_po_id": string,"p_po_number": string,"p_sent_on": string,"p_tracking": string }; Returns: {
+              "carrier": string,
+"created_at": string,
+"expected_date": string | null,
+"fulfillment_method": string,
+"id": string,
+"job_id": string,
+"notes": string,
+"picked_up_at": string | null,
+"picked_up_by": string | null,
+"pickup_location": string,
+"pickup_ready_at": string | null,
+"pickup_ref": string,
+"po_number": string,
+"receive_location_id": string | null,
+"sent_by_name": string,
+"sent_how": string | null,
+"sent_on": string | null,
+"staging_location": string,
+"status": string,
+"supplier_id": string | null,
+"tracking_number": string,
+"updated_at": string,
+"vendor_name": string,
+"verified_on_site_at": string | null,
+"verified_on_site_by": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "job_purchase_orders"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "mark_proposal_viewed":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"mark_rfi_viewed":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
+"move_pin":
+{ Args: { "p_pin": string,"p_x": number,"p_y": number }; Returns: undefined
+                           },
 "next_job_number":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"pin_rfi":
+{ Args: { "p_job": string,"p_rfi": string,"p_sheet": string,"p_x": number,"p_y": number }; Returns: string
                            },
 "publish_guide_revision":
 { Args: { "p_over_newer"?: boolean,"p_revision_id": string }; Returns: undefined
@@ -3044,6 +3324,12 @@ isOneToOne: false
               "address": string,"customer_name": string,"is_archived": boolean,"matched": string,"property_id": string,"snippet": string
             }[]
                            },
+"seed_job_sheets":
+{ Args: { "p_job": string }; Returns: number
+                           },
+"send_rfi":
+{ Args: { "p_rfi": string,"p_snapshot": Json,"p_token": string }; Returns: string
+                           },
 "service_call_site":
 { Args: { "p_property_id": string }; Returns: Json
                            },
@@ -3066,6 +3352,9 @@ isOneToOne: false
                            },
 "start_guide_revision":
 { Args: { "p_guide_id": string }; Returns: string
+                           },
+"unmark_materials_ordered":
+{ Args: { "p_ids": (string)[] }; Returns: number
                            },
 "unread_notification_count":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -3091,10 +3380,15 @@ isOneToOne: false
                            },
 "vault_save_login":
 { Args: { "p_action"?: string,"p_actor": string,"p_device": string,"p_device_name": string,"p_id": string,"p_ip": string,"p_key_id": string,"p_kind": string,"p_method": string,"p_name": string,"p_notes": string,"p_notes_nonce": string,"p_passkey": string,"p_property": string,"p_secret": string,"p_secret_changed"?: boolean,"p_secret_nonce": string,"p_url": string,"p_user_agent": string,"p_username": string }; Returns: string
+                           },
+"visit_crew":
+{ Args: { "p_schedule_ids": (string)[] }; Returns: {
+              "first_name": string,"initials": string,"schedule_id": string
+            }[]
                            }
           }
           Enums: {
-            "cable_kind": "cat_copper"|"fiber"|"composite_reader"|"coax"|"speaker"|"other","check_scope": "section"|"estimate","check_severity": "note"|"warning","closeout_check": "as_builts"|"test_aim"|"walkthrough","device_event_kind": "serviced"|"config_changed"|"rma_sent"|"rma_back"|"replaced"|"removed"|"note","device_status": "active"|"replaced"|"removed","device_type": "camera"|"card_reader"|"electric_strike"|"maglock"|"lock_power_supply"|"rex"|"door_contact"|"access_controller"|"fire_alarm_interface"|"wap"|"data_drop"|"cable"|"poe_switch"|"poe_injector"|"camera_power_supply"|"nvr"|"nvr_licence"|"hard_drive"|"patch_panel"|"ups"|"cable_support"|"conduit"|"firestop"|"display"|"mount"|"intrusion_panel"|"keypad"|"motion_pir"|"glass_break"|"siren"|"intercom"|"gate_operator"|"speaker"|"amplifier"|"media_converter"|"enclosure"|"programming_labour"|"other","estimate_status": "draft"|"sent"|"viewed"|"accepted"|"declined"|"expired","field_source": "roadblock"|"note"|"report"|"comment"|"task_photo","guide_category": "cameras"|"access_control"|"cabling"|"intrusion"|"audio_av"|"networking"|"safety"|"company","guide_file_kind": "photo"|"attachment","guide_review_reason": "out_of_date"|"step_wrong"|"missing_step"|"unsafe"|"other","guide_review_status": "open"|"updated"|"no_change","guide_revision_status": "draft"|"submitted"|"sent_back"|"declined"|"published"|"superseded","item_measure": "count"|"length","job_file_kind": "print"|"office"|"photo","job_kind": "install"|"service","job_status": "active"|"complete"|"cancelled","material_request_status": "requested"|"ordered"|"delivered"|"declined","notification_kind": "roadblock_raised"|"roadblock_resolved"|"request_status"|"guide_submitted"|"guide_decided"|"guide_review_requested"|"guide_review_closed"|"proposal_signed"|"call_assigned"|"vault_device_added"|"proposal_reminder","price_display": "lump_sum"|"by_section"|"itemised","roadblock_kind": "problem"|"material","roadblock_status": "open"|"resolved","section_kind": "cameras"|"access_control"|"data_wap"|"intrusion_av_intercom"|"head_end"|"other","site_file_kind": "crew"|"office","task_priority": "low"|"normal"|"high"|"urgent","task_status": "todo"|"scheduled"|"in_progress"|"blocked"|"review"|"done","user_role": "office"|"tech"|"supervisor"
+            "cable_kind": "cat_copper"|"fiber"|"composite_reader"|"coax"|"speaker"|"other","check_scope": "section"|"estimate","check_severity": "note"|"warning","closeout_check": "as_builts"|"test_aim"|"walkthrough","device_event_kind": "serviced"|"config_changed"|"rma_sent"|"rma_back"|"replaced"|"removed"|"note","device_status": "active"|"replaced"|"removed","device_style": "dome"|"bullet"|"turret"|"ptz"|"fisheye"|"multisensor"|"lpr"|"box"|"reader_standard"|"reader_keypad","device_type": "camera"|"card_reader"|"electric_strike"|"maglock"|"lock_power_supply"|"rex"|"door_contact"|"access_controller"|"fire_alarm_interface"|"wap"|"data_drop"|"cable"|"poe_switch"|"poe_injector"|"camera_power_supply"|"nvr"|"nvr_licence"|"hard_drive"|"patch_panel"|"ups"|"cable_support"|"conduit"|"firestop"|"display"|"mount"|"intrusion_panel"|"keypad"|"motion_pir"|"glass_break"|"siren"|"intercom"|"gate_operator"|"speaker"|"amplifier"|"media_converter"|"enclosure"|"programming_labour"|"other","estimate_status": "draft"|"sent"|"viewed"|"accepted"|"declined"|"expired","field_source": "roadblock"|"note"|"report"|"comment"|"task_photo","guide_category": "cameras"|"access_control"|"cabling"|"intrusion"|"audio_av"|"networking"|"safety"|"company","guide_file_kind": "photo"|"attachment","guide_review_reason": "out_of_date"|"step_wrong"|"missing_step"|"unsafe"|"other","guide_review_status": "open"|"updated"|"no_change","guide_revision_status": "draft"|"submitted"|"sent_back"|"declined"|"published"|"superseded","item_measure": "count"|"length","job_file_kind": "print"|"office"|"photo","job_kind": "install"|"service","job_status": "active"|"complete"|"cancelled","material_request_status": "requested"|"ordered"|"delivered"|"declined","notification_kind": "roadblock_raised"|"roadblock_resolved"|"request_status"|"guide_submitted"|"guide_decided"|"guide_review_requested"|"guide_review_closed"|"proposal_signed"|"call_assigned"|"vault_device_added"|"proposal_reminder"|"rfi_answered","plan_pin_kind": "task"|"problem"|"photo"|"rfi"|"device","price_display": "lump_sum"|"by_section"|"itemised","rfi_impact": "yes"|"no"|"tbd","rfi_status": "draft"|"sent"|"answered","roadblock_kind": "problem"|"material","roadblock_status": "open"|"resolved","section_kind": "cameras"|"access_control"|"data_wap"|"intrusion_av_intercom"|"head_end"|"other","site_file_kind": "crew"|"office","task_priority": "low"|"normal"|"high"|"urgent","task_status": "todo"|"scheduled"|"in_progress"|"blocked"|"review"|"done","user_role": "office"|"tech"|"supervisor"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -3214,7 +3508,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "cable_kind": ["cat_copper", "fiber", "composite_reader", "coax", "speaker", "other"],"check_scope": ["section", "estimate"],"check_severity": ["note", "warning"],"closeout_check": ["as_builts", "test_aim", "walkthrough"],"device_event_kind": ["serviced", "config_changed", "rma_sent", "rma_back", "replaced", "removed", "note"],"device_status": ["active", "replaced", "removed"],"device_type": ["camera", "card_reader", "electric_strike", "maglock", "lock_power_supply", "rex", "door_contact", "access_controller", "fire_alarm_interface", "wap", "data_drop", "cable", "poe_switch", "poe_injector", "camera_power_supply", "nvr", "nvr_licence", "hard_drive", "patch_panel", "ups", "cable_support", "conduit", "firestop", "display", "mount", "intrusion_panel", "keypad", "motion_pir", "glass_break", "siren", "intercom", "gate_operator", "speaker", "amplifier", "media_converter", "enclosure", "programming_labour", "other"],"estimate_status": ["draft", "sent", "viewed", "accepted", "declined", "expired"],"field_source": ["roadblock", "note", "report", "comment", "task_photo"],"guide_category": ["cameras", "access_control", "cabling", "intrusion", "audio_av", "networking", "safety", "company"],"guide_file_kind": ["photo", "attachment"],"guide_review_reason": ["out_of_date", "step_wrong", "missing_step", "unsafe", "other"],"guide_review_status": ["open", "updated", "no_change"],"guide_revision_status": ["draft", "submitted", "sent_back", "declined", "published", "superseded"],"item_measure": ["count", "length"],"job_file_kind": ["print", "office", "photo"],"job_kind": ["install", "service"],"job_status": ["active", "complete", "cancelled"],"material_request_status": ["requested", "ordered", "delivered", "declined"],"notification_kind": ["roadblock_raised", "roadblock_resolved", "request_status", "guide_submitted", "guide_decided", "guide_review_requested", "guide_review_closed", "proposal_signed", "call_assigned", "vault_device_added", "proposal_reminder"],"price_display": ["lump_sum", "by_section", "itemised"],"roadblock_kind": ["problem", "material"],"roadblock_status": ["open", "resolved"],"section_kind": ["cameras", "access_control", "data_wap", "intrusion_av_intercom", "head_end", "other"],"site_file_kind": ["crew", "office"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["todo", "scheduled", "in_progress", "blocked", "review", "done"],"user_role": ["office", "tech", "supervisor"]
+            "cable_kind": ["cat_copper", "fiber", "composite_reader", "coax", "speaker", "other"],"check_scope": ["section", "estimate"],"check_severity": ["note", "warning"],"closeout_check": ["as_builts", "test_aim", "walkthrough"],"device_event_kind": ["serviced", "config_changed", "rma_sent", "rma_back", "replaced", "removed", "note"],"device_status": ["active", "replaced", "removed"],"device_style": ["dome", "bullet", "turret", "ptz", "fisheye", "multisensor", "lpr", "box", "reader_standard", "reader_keypad"],"device_type": ["camera", "card_reader", "electric_strike", "maglock", "lock_power_supply", "rex", "door_contact", "access_controller", "fire_alarm_interface", "wap", "data_drop", "cable", "poe_switch", "poe_injector", "camera_power_supply", "nvr", "nvr_licence", "hard_drive", "patch_panel", "ups", "cable_support", "conduit", "firestop", "display", "mount", "intrusion_panel", "keypad", "motion_pir", "glass_break", "siren", "intercom", "gate_operator", "speaker", "amplifier", "media_converter", "enclosure", "programming_labour", "other"],"estimate_status": ["draft", "sent", "viewed", "accepted", "declined", "expired"],"field_source": ["roadblock", "note", "report", "comment", "task_photo"],"guide_category": ["cameras", "access_control", "cabling", "intrusion", "audio_av", "networking", "safety", "company"],"guide_file_kind": ["photo", "attachment"],"guide_review_reason": ["out_of_date", "step_wrong", "missing_step", "unsafe", "other"],"guide_review_status": ["open", "updated", "no_change"],"guide_revision_status": ["draft", "submitted", "sent_back", "declined", "published", "superseded"],"item_measure": ["count", "length"],"job_file_kind": ["print", "office", "photo"],"job_kind": ["install", "service"],"job_status": ["active", "complete", "cancelled"],"material_request_status": ["requested", "ordered", "delivered", "declined"],"notification_kind": ["roadblock_raised", "roadblock_resolved", "request_status", "guide_submitted", "guide_decided", "guide_review_requested", "guide_review_closed", "proposal_signed", "call_assigned", "vault_device_added", "proposal_reminder", "rfi_answered"],"plan_pin_kind": ["task", "problem", "photo", "rfi", "device"],"price_display": ["lump_sum", "by_section", "itemised"],"rfi_impact": ["yes", "no", "tbd"],"rfi_status": ["draft", "sent", "answered"],"roadblock_kind": ["problem", "material"],"roadblock_status": ["open", "resolved"],"section_kind": ["cameras", "access_control", "data_wap", "intrusion_av_intercom", "head_end", "other"],"site_file_kind": ["crew", "office"],"task_priority": ["low", "normal", "high", "urgent"],"task_status": ["todo", "scheduled", "in_progress", "blocked", "review", "done"],"user_role": ["office", "tech", "supervisor"]
           }
         }
 } as const

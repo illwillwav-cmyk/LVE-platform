@@ -108,8 +108,11 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   await expect(poSection.locator('tfoot')).toHaveText(/^Total\s*\$20\.00$/)
   await expect(poSection.getByRole('row', { name: /Dome camera/ })).toContainText('$20.00')
 
-  // Scenario 3 (partial): before PO # is set, Download PDF & Email vendor are disabled with "Add a PO number first"
-  await expect(poSection.getByRole('button', { name: 'Add a PO number first' }).first()).toBeDisabled()
+  // Scenario 3 (partial): before PO # is set, Download PDF & Email vendor (under More) are disabled with "Add a PO number first"
+  await poSection.getByRole('button', { name: /^More actions for / }).first().click()
+  await expect(page.getByRole('menuitem', { name: 'Add a PO number first' })).toHaveCount(2)
+  for (const item of await page.getByRole('menuitem', { name: 'Add a PO number first' }).all()) await expect(item).toBeDisabled()
+  await page.keyboard.press('Escape')
 
   // Scenario 2: Committed
   const poNumInput = poSection.getByLabel('PO #')
@@ -131,12 +134,13 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
 
   // Set status to Received at Shop (At shop) -> Committed $0.00
   const statusPatched = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes('job_purchase_orders'))
-  await poSection.getByLabel('Status').selectOption('received_shop')
+  await poSection.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Arrived at shop' }).click()
   await statusPatched
   await expect(poSection).toContainText('Committed $0.00')
 
   // Scenario 3: PDF download (200 application/pdf) & supervisor 403
-  const downloadLink = poSection.locator('a', { hasText: 'Download PDF' })
+  await poSection.getByRole('button', { name: /^More actions for / }).first().click()
+  const downloadLink = page.getByRole('menu').locator('a', { hasText: 'Download PDF' })
   const pdfHref = (await downloadLink.getAttribute('href'))!
   expect(pdfHref).toMatch(/^\/purchasing\/[0-9a-f-]+\/pdf$/)
 
@@ -160,9 +164,11 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   await supCtx.close()
 
   // Scenario 4: Email vendor mailto
-  const emailBtn = poSection.getByRole('button', { name: 'Email vendor' })
+  await poSection.getByRole('button', { name: /^More actions for / }).first().click()
+  const emailBtn = page.getByRole('menuitem', { name: 'Email vendor' })
   const mailto = (await emailBtn.getAttribute('data-mailto'))!
   expect(mailto.startsWith('mailto:orders%40adi.test?subject=Purchase%20order%20')).toBe(true)
+  await page.keyboard.press('Escape')
 
   // Scenario 2a: Generate POs for new material (change order)
   const { data: cat6 } = await db.from('items').select('id').eq('name', 'Cat6 plenum').single()
@@ -181,8 +187,11 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   await expect(poSection).toContainText('Cat6 plenum')
   await expect(poSection).toContainText('Waiting for PO')
   await expect(poSection).toContainText('$18.50')
-  // New PO without number shows disabled "Add a PO number first"
-  await expect(poSection.getByRole('button', { name: 'Add a PO number first' }).first()).toBeDisabled()
+  // New PO without number shows disabled "Add a PO number first" under its More
+  const waitingCard = poSection.locator('div.rounded-md.border').filter({ hasText: 'Waiting for PO' }).last()
+  await waitingCard.getByRole('button', { name: /^More actions for / }).click()
+  await expect(page.getByRole('menuitem', { name: 'Add a PO number first' }).first()).toBeDisabled()
+  await page.keyboard.press('Escape')
 
   // Pressing again says "Nothing new to order"
   await poSection.getByRole('button', { name: 'Generate POs for new material' }).click()
@@ -222,15 +231,17 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   await noEstPoInput.blur()
   await noEstPatch
 
-  const noEstPdfHref = (await poSection.locator('a', { hasText: 'Download PDF' }).getAttribute('href'))!
+  await poSection.getByRole('button', { name: /^More actions for / }).first().click()
+  const noEstPdfHref = (await page.getByRole('menu').locator('a', { hasText: 'Download PDF' }).getAttribute('href'))!
+  await page.keyboard.press('Escape')
   const noEstPdf = await page.request.get(noEstPdfHref)
   expect(noEstPdf.status()).toBe(200)
   expect(noEstPdf.headers()['content-type']).toContain('application/pdf')
 
   // Purchasing queue opens cleanly for both jobs (including the no-estimate job) and shows Total
   await page.goto('/purchasing')
-  await expect(page.getByText('PO-NOEST-1')).toBeVisible()
-  await expect(page.getByText('PO-9001')).toBeVisible()
+  await expect(page.getByRole('table').getByText('PO-NOEST-1')).toBeVisible()
+  await expect(page.getByRole('table').getByText('PO-9001')).toBeVisible()
 
   // Scenario 5: Vendor prices on item form (ADI $135, Wesco $129, prefer ADI -> $135, prefer Wesco -> $129, edit cost $120 -> Wesco $120)
   await page.goto('/library/items')
@@ -280,7 +291,7 @@ test('PO costs, committed rollups, new material, PDF, email, no-estimate job, ve
   const wescoRow = page.getByRole('tabpanel').getByRole('listitem').filter({ has: page.getByLabel('Rename Wesco') })
   await wescoRow.getByRole('button', { name: 'Import prices' }).click()
   await dialog.getByLabel('Price file (CSV)').setInputFiles(WESCO_CSV)
-  await expect(dialog.getByRole('button', { name: 'Apply 1 price change', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Apply 1 price change and 1 MSRP', exact: true })).toBeVisible()
   await expect(dialog).toContainText('1 not in the catalogue')
   await expect(dialog).toContainText('1 bad row')
   await dialog.getByRole('button', { name: 'Apply 1 price change' }).click()

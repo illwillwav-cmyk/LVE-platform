@@ -57,6 +57,7 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
         cost: cols.cost,
         ...(cols.vendorPart ? { vendorPart: cols.vendorPart } : {}),
         ...(cols.manufacturer ? { manufacturer: cols.manufacturer } : {}),
+        ...(cols.msrp ? { msrp: cols.msrp } : {}),
       },
       supplier.id,
       itemsLoad.data,
@@ -66,10 +67,10 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
 
   const apply = useMutation({
     mutationFn: async () => {
-      if (!plan || !plan.changes.length) return 0
+      if (!plan || !plan.changes.length && !plan.msrp.length) return 0
       setPartialError(null)
-      await applyPriceImport(createClient(), supplier.id, plan.changes)
-      return plan.changes.length
+      await applyPriceImport(createClient(), supplier.id, plan.changes, plan.msrp)
+      return plan.changes.length + plan.msrp.length
     },
     onSuccess: (count) => {
       invalidateCatalogue(queryClient)
@@ -84,7 +85,7 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
       queryClient.invalidateQueries({ queryKey: ['suppliers'] })
       if (e instanceof PartlySavedError) {
         setPartialError(
-          `Saved ${e.saved} of ${plan?.changes.length ?? 0} price changes before an error. Re-running this import is safe.`,
+          `Saved ${e.saved} of ${(plan?.changes.length ?? 0) + (plan?.msrp.length ?? 0)} price changes before an error. Re-running this import is safe.`,
         )
       } else {
         toast.error('Could not apply price changes')
@@ -207,6 +208,23 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
                 ))}
               </select>
             </div>
+
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="col-msrp">MSRP (optional)</Label>
+              <select
+                id="col-msrp"
+                className={selectClass}
+                value={cols.msrp ?? ''}
+                disabled={apply.isPending}
+                onChange={(e) => setCols((c) => ({ ...c, msrp: e.target.value || undefined }))}
+              >
+                <option value="">None</option>
+                {headers.map((h) => (
+                  <option key={h} value={h}>{h}</option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">Reference only — never the cost, never on proposals</p>
+            </div>
           </div>
         )}
 
@@ -217,6 +235,7 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
               {plan.added} new, {plan.unmatched.length} not in the catalogue, {plan.ambiguous.length} ambiguous,{' '}
               {plan.bad.length} {plan.bad.length === 1 ? 'bad row' : 'bad rows'}
               {plan.unchanged > 0 ? ` (${plan.unchanged} unchanged)` : ''}
+              {plan.msrp.length > 0 ? `, ${plan.msrp.length} MSRP ${plan.msrp.length === 1 ? 'update' : 'updates'}` : ''}
             </p>
 
             {plan.changes.length > 0 && (
@@ -280,12 +299,12 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
           Cancel
         </Button>
         <Button
-          disabled={!plan || plan.changes.length === 0 || apply.isPending}
+          disabled={!plan || plan.changes.length + plan.msrp.length === 0 || apply.isPending}
           onClick={() => apply.mutate()}
         >
           {apply.isPending
             ? 'Applying…'
-            : `Apply ${plan?.changes.length ?? 0} ${plan?.changes.length === 1 ? 'price change' : 'price changes'}`}
+            : `Apply ${plan?.changes.length ?? 0} ${plan?.changes.length === 1 ? 'price change' : 'price changes'}${plan?.msrp.length ? ` and ${plan.msrp.length} MSRP` : ''}`}
         </Button>
       </DialogFooter>
     </>

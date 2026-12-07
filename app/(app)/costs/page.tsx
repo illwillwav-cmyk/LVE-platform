@@ -9,6 +9,7 @@ import { RunningJobs } from '@/components/costs/running-jobs'
 import { WipTable } from '@/components/costs/wip-table'
 import { LoadError } from '@/components/load-error'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CARD, PageHead, StudioPage } from '@/components/ui/studio-page'
 import {
   fetchJobBilled, fetchJobCosts, fetchLastCheckouts, fetchWipTasks, inLastDays, jobBilledKey, jobCostsKey, lastCheckoutKey, wipTasksKey,
 } from '@/lib/job-costing'
@@ -52,7 +53,7 @@ export default function CostsPage({ searchParams }: { searchParams: Promise<{ ta
   const failed = jobs.isError || costs.isError || (!wip && checkouts.isError) || (wip && (tasks.isError || billed.isError))
   const retry = () => { jobs.refetch(); costs.refetch(); if (wip) { tasks.refetch(); billed.refetch() } else checkouts.refetch() }
 
-  let body: React.ReactNode = <p className="text-sm text-muted-foreground">Loading…</p>
+  let body: React.ReactNode = <p className={`${CARD} text-sm text-ink-muted`}>Loading…</p>
   if (failed) body = <LoadError what="job costs" onRetry={retry} />
   else if (jobs.data && costs.data) {
     if (wip && tasks.data && billed.data) body = <WipTable jobs={jobs.data} costs={costs.data} tasks={tasks.data} billed={billed.data} />
@@ -63,14 +64,14 @@ export default function CostsPage({ searchParams }: { searchParams: Promise<{ ta
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">Job costs</h1>
+    <StudioPage>
+      <PageHead eyebrow="Running jobs, profit and WIP" title="Job costs" />
       <div className="overflow-x-auto">
         <Tabs value={tab} onValueChange={(v) => router.replace(`/costs?tab=${v}`, { scroll: false })}>
-          <TabsList>{TABS.map(([v, label]) => <TabsTrigger key={v} value={v}>{label}</TabsTrigger>)}</TabsList>
+          <TabsList>{TABS.map(([v, label]) => <TabsTrigger key={v} value={v} className="px-2.5 data-active:bg-surface max-lg:min-h-11!">{label}</TabsTrigger>)}</TabsList>
         </Tabs>
       </div>
       {body}
-    </div>
+    </StudioPage>
   )
 }

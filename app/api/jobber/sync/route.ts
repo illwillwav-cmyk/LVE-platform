@@ -4,6 +4,7 @@ import { getJobberClient } from '@/lib/jobber'
 import { syncCustomers } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { viewingAsRefusal } from '@/lib/view-as'
 
 export async function POST(request: Request) {
   let supabase
@@ -13,6 +14,9 @@ export async function POST(request: Request) {
     if (e instanceof ForbiddenError) return new NextResponse('Forbidden', { status: 403 })
     throw e
   }
+  // View as is read only: no pushing to or pulling from Jobber while viewing as someone.
+  const viewing = await viewingAsRefusal()
+  if (viewing) return NextResponse.json({ error: viewing.message }, { status: 409 })
   const body = await request.json().catch(() => ({}))
   const admin = createAdminClient()
   // Takes the 5-minute lease, and unless forced only when the last sync is over 15 minutes old.

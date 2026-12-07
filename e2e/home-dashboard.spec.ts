@@ -9,7 +9,7 @@ test.afterAll(() => execSync('npm run db:dev', { stdio: 'inherit' }))
 
 // Backdated (and this week, possibly later today) time and a bid without an estimate skip the guards, as postgres.
 const sql = (q: string) =>
-  execSync('docker exec -i supabase_db_lv-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q', { input: q })
+  execSync(`docker exec -i ${process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_lv-platform'} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q`, { input: q })
 
 const ids = { customer: crypto.randomUUID(), job: crypto.randomUUID(), done: crypto.randomUUID(), section: crypto.randomUUID(), task: crypto.randomUUID(), visit: crypto.randomUUID(), project: crypto.randomUUID() }
 // A second office person, made for this run only; the password never leaves the test.
@@ -30,7 +30,7 @@ const az = (dayOffset: number, hhmm: string) => {
 const wednesday = new Date(az(2, '12:00')).toISOString().slice(0, 10)
 
 const order = (page: Page) => page.locator('[data-widget]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-widget')}:${e.getAttribute('data-size')}`))
-const DEFAULT = ['todo:l', 'onsite:s', 'schedule:f', 'labor:l', 'hours:m', 'money:m', 'margins:m', 'week:m']
+const DEFAULT = ['problems:l', 'todo:s', 'risk:l', 'onsite:s', 'labor:l', 'backlog:s', 'hours:m', 'money:m', 'margins:m', 'week:m', 'schedule:f']
 
 test.beforeAll(async () => {
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -135,7 +135,7 @@ test('an office person moves, sizes and removes widgets, saves, and sees it agai
   // the sensor starts listening for arrows a moment after the lift; a person never presses that fast, a test can
   await expect(async () => {
     await page.keyboard.press('ArrowUp')
-    await expect(page.getByText('Team schedule is over To do.')).toBeAttached({ timeout: 500 })
+    await expect(page.getByText('Team schedule is over Today’s problems.')).toBeAttached({ timeout: 500 })
   }).toPass()
   await page.keyboard.press('Space')
   await expect(page.getByText('Team schedule dropped at position 1.')).toBeAttached()
@@ -214,12 +214,12 @@ test('a save over a layout another tab changed is refused with a Reload', async 
     await expect.poll(async () => (await order(p))[0]).toBe('schedule:f')
     await p.getByRole('button', { name: 'Customize' }).click()
   }
-  await a.getByRole('button', { name: 'Remove widget On site now' }).click()
+  await a.getByRole('button', { name: 'Remove widget Crews on site' }).click()
   await a.getByRole('button', { name: 'Save layout' }).click()
   await expect(a.getByText('Layout saved')).toBeVisible()
   const saved = await order(a)
 
-  await b.getByRole('button', { name: 'Remove widget To do' }).click()
+  await b.getByRole('button', { name: 'Remove widget Waiting on you' }).click()
   await b.getByRole('button', { name: 'Save layout' }).click()
   await expect(b.getByText('Your layout changed in another tab. Reload to see it.')).toBeVisible()
   await b.getByRole('button', { name: 'Reload' }).click()

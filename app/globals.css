@@ -47,6 +47,43 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Studio look: new names only, so nothing existing (estimating) changes. */
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink-muted: var(--ink-muted);
+  --color-navy: var(--navy);
+  --color-navy-d: var(--navy-d);
+  --color-navy-dd: var(--navy-dd);
+  --color-navy-50: var(--navy-50);
+  --color-navy-100: var(--navy-100);
+  --color-status-todo: var(--status-todo);
+  --color-status-todo-ink: var(--status-todo-ink);
+  --color-status-todo-50: var(--status-todo-50);
+  --color-status-scheduled: var(--status-scheduled);
+  --color-status-scheduled-ink: var(--status-scheduled-ink);
+  --color-status-scheduled-50: var(--status-scheduled-50);
+  --color-status-prog: var(--status-prog);
+  --color-status-prog-ink: var(--status-prog-ink);
+  --color-status-prog-50: var(--status-prog-50);
+  --color-status-block: var(--status-block);
+  --color-status-block-ink: var(--status-block-ink);
+  --color-status-block-50: var(--status-block-50);
+  --color-status-review: var(--status-review);
+  --color-status-review-ink: var(--status-review-ink);
+  --color-status-review-50: var(--status-review-50);
+  --color-status-done: var(--status-done);
+  --color-status-done-ink: var(--status-done-ink);
+  --color-status-done-50: var(--status-done-50);
+  --color-status-photo: var(--status-photo);
+  --color-status-photo-ink: var(--status-photo-ink);
+  --color-status-photo-50: var(--status-photo-50);
+  --shadow-card: 0 1px 0 rgba(13, 17, 23, 0.03), 0 1px 3px rgba(13, 17, 23, 0.07);
+  --shadow-pop: 0 30px 60px -20px rgba(13, 17, 23, 0.22), 0 2px 6px rgba(13, 17, 23, 0.06);
 }
 
 :root {
@@ -83,6 +120,41 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Studio tokens (docs/superpowers/specs/2026-12-05-lve-studio-look-design.md). Status colours match lib/plans.ts pinColour. */
+  --page: #eceef2;
+  --surface: #ffffff;
+  --sunken: #f3f4f6;
+  --line: #e3e6eb;
+  --line2: #eef0f3;
+  --ink: #0d1117;
+  --ink2: #353c48;
+  --ink-muted: #5d6470;
+  --navy: #1f3b7c;
+  --navy-d: #14275a;
+  --navy-dd: #0f1f47;
+  --navy-50: #eef2fa;
+  --navy-100: #dce4f5;
+  --status-todo: #6b7280;
+  --status-todo-ink: #4b5260;
+  --status-todo-50: #f0f1f4;
+  --status-scheduled: #2563eb;
+  --status-scheduled-ink: #1d4ed8;
+  --status-scheduled-50: #e9f0fe;
+  --status-prog: #d97706;
+  --status-prog-ink: #a14a06;
+  --status-prog-50: #fef4e4;
+  --status-block: #d7263d;
+  --status-block-ink: #b3172b;
+  --status-block-50: #fdecee;
+  --status-review: #7c3aed;
+  --status-review-ink: #6d28d9;
+  --status-review-50: #f3edfe;
+  --status-done: #16a34a;
+  --status-done-ink: #137a3b;
+  --status-done-50: #e8f6ed;
+  --status-photo: #475569;
+  --status-photo-ink: #334155;
+  --status-photo-50: #eef1f5;
 }
 
 .dark {
@@ -177,5 +249,64 @@ a, button, input, select, textarea, label, summary, [role='tab'], [role='menuite
 @media (max-width: 767px) {
   .ag-selection-checkbox .ag-checkbox-input, .ag-header-select-all .ag-checkbox-input {
     position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; translate: -50% -50%;
+  }
+}
+
+/* Studio office pages on a phone follow the Phone rule (16px text) like [data-phone]: the mockup's small sizes
+   (eyebrows, table heads, sm buttons, tab triggers, labels) are kept from sm up, so desktop and Surface are unchanged.
+   Unlayered, so it beats the size utilities; only small sizes are named, so headings keep theirs. */
+@media (max-width: 639px) {
+  [data-studio] :is(.text-xs, .text-sm, .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
+    .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .text-\[0\.8rem\], [data-size='sm'], [data-slot='tabs-trigger'],
+    [data-slot='badge'], label, th, small, kbd),
+  [data-studio] .leaflet-container .leaflet-control-attribution {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+}
+
+/* Studio pages (StudioPage's data-studio): the mockup's 34 px buttons with 8 px corners and blue-grey tab trays.
+   In the utilities layer and keyed on the size class itself, so a button given its own height (cn drops h-8 then)
+   keeps it; Estimating has no data-studio and does not change. */
+@layer utilities {
+  [data-studio] [data-slot='button'].h-8, [data-studio] [data-slot='button'].h-9 {
+    height: 34px;
+  }
+  /* Inputs and select triggers line up with the 34 px buttons beside them. */
+  [data-studio] [data-slot='input'].h-8, [data-studio] [data-slot='select-trigger'][data-size='default'] {
+    height: 34px;
+  }
+  [data-studio] [data-slot='button'].rounded-lg {
+    border-radius: 8px;
+  }
+  [data-studio] [data-slot='button'].border-border {
+    border-color: var(--line);
+  }
+  [data-studio] [data-slot='tabs-list'][data-variant='default'] {
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--sunken);
+  }
+  [data-studio] [data-orientation='horizontal'] > [data-slot='tabs-list'][data-variant='default'] {
+    height: 34px;
+  }
+  [data-studio] [data-slot='tabs-list'][data-variant='default'] [data-slot='tabs-trigger'] {
+    border-radius: 7px;
+    color: var(--ink-muted);
+  }
+  [data-studio] [data-slot='tabs-list'][data-variant='default'] [data-slot='tabs-trigger'][data-active] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-card);
+  }
+}
+@media (pointer: coarse) {
+  [data-studio] :is([data-slot='button'], [data-slot='tabs-trigger'], [data-slot='input'], [data-slot='select-trigger']) {
+    min-height: 44px;
+  }
+  [data-studio] [data-slot='button'][data-size^='icon'] {
+    min-width: 44px;
   }
 }

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(58);
 
 -- The tech wall (Review Focus 1): a tech who is on a job reads no priced row, from any table.
 -- Tasks that add a tech table add it to the allow-list, the column-shape list and the fixtures here.
@@ -141,6 +141,12 @@ insert into job_schedules (id, job_id, starts_at, ends_at)
 insert into job_schedule_assignees (schedule_id, job_id, user_id)
   values ('00000000-0000-0000-0000-0000000000a8', :'j', '00000000-0000-0000-0000-00000000000b');
 insert into job_schedule_tasks (schedule_id, task_id, job_id) values ('00000000-0000-0000-0000-0000000000a8', :'t1', :'j');
+-- job plans: an uploaded sheet on J with a task pin on T's task
+insert into job_plan_uploads (id, job_id, file_name, size_bytes, page_count) values ('00000000-0000-0000-0000-0000000000aa', :'j', 'Plan.pdf', 10, 1);
+insert into job_sheets (id, job_id, upload_id, page_no, images, page_box, page_rotate)
+  values ('00000000-0000-0000-0000-0000000000ab', :'j', '00000000-0000-0000-0000-0000000000aa', 1, '{}', '{0,0,10,10}', 0);
+insert into plan_pins (created_by, job_id, sheet_id, x, y, kind, task_id)
+  values ('00000000-0000-0000-0000-00000000000a', :'j', '00000000-0000-0000-0000-0000000000ab', 1, 1, 'task', :'t1');
 select cmp_ok((select count(*)::int from estimate_lines), '>', 0);
 select cmp_ok((select count(*)::int from job_baseline), '>', 0);
 select cmp_ok((select count(*)::int from items), '>', 0);
@@ -166,7 +172,7 @@ select cmp_ok((select count(*)::int from jobber_expenses), '>', 0, 'a Jobber exp
 select is((select count(*)::int from profiles where role = 'supervisor'), 1, 'a supervisor exists');
 -- shape: the tech tables cannot hold money
 select is_empty($$select table_name::text, column_name::text from information_schema.columns
-  where table_schema = 'public' and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
+  where table_schema = 'public' and table_name in ('jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins')
     and data_type in ('numeric','integer','bigint','smallint','real','double precision','money','json','jsonb','ARRAY')
     and (table_name, column_name) not in (('jobs','job_number'), ('jobs','phase_no'), ('jobs','setup_hidden'), ('jobs','warranty_months'), ('tasks','sort_order'), ('tasks','progress_done'), ('tasks','progress_total'), ('job_materials','quantity'),
          ('job_materials','sort_order'), ('job_files','size_bytes'), ('daily_reports','hours'), ('material_requests','quantity'),
@@ -175,15 +181,22 @@ select is_empty($$select table_name::text, column_name::text from information_sc
          ('time_entries','checkout_lat'), ('time_entries','checkout_lng'), ('time_entries','checkout_accuracy_m'),
          ('job_purchase_order_items','quantity_ordered'), ('job_purchase_order_items','quantity_received'), ('job_purchase_order_items','quantity_stocked'), ('job_purchase_order_items','sort_order'),
          ('inventory_transactions','quantity'), ('inventory_stock','quantity'), ('inventory_stock','min_quantity'), ('jobber_notes','job_number'),
-         ('devices','vlan'), ('devices','nvr_channel'), ('device_slots','sort_order'), ('home_layouts','widgets'), ('guide_step_photos','size_bytes'))$$,
-  'tech tables hold no number, JSON or array column beyond the thirty-five named (quantities, sizes, order and GPS, never money)');
+         ('devices','vlan'), ('devices','nvr_channel'), ('device_slots','sort_order'), ('home_layouts','widgets'), ('guide_step_photos','size_bytes'),
+         ('job_plan_uploads','size_bytes'), ('job_plan_uploads','page_count'), ('job_sheets','page_no'), ('job_sheets','images'),
+         ('job_sheets','page_box'), ('job_sheets','page_rotate'), ('job_sheets','rotation'), ('job_sheets','user_unit'),
+         ('job_sheets','version'), ('job_sheets','sort_order'), ('plan_pins','x'), ('plan_pins','y'))$$,
+  'tech tables hold no number, JSON or array column beyond the forty-seven named (quantities, sizes, order, GPS and plan geometry, never money)');
 select is_empty($$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','private') and p.prosecdef
     and p.proname not in ('get_proposal_by_token','mark_proposal_viewed','is_office','is_supervisor','leads_job',
                           'job_budget','job_bom','section_holds','house_standards','save_house_standards','package_feet_of','clock_in_by_job_number',
                           'generate_job_pos_from_bom','confirm_material_fulfillment','convert_job_walk_to_estimate','list_crew_catalog_items','record_inventory_transaction',
                           'job_site','site_other_jobs','site_summaries','visit_started_by_check_in','import_jobber_jobs','import_jobber_job_details','sign_proposal',
-                          'create_service_call','service_call_site','vault_events','vault_revealed_by')$$,
+                          'create_service_call','service_call_site','vault_events','vault_revealed_by',
+                          'send_rfi','get_rfi_by_token','mark_rfi_viewed','answer_rfi',
+                          'seed_job_sheets','add_job_sheet','create_pinned_task','create_pinned_problem','create_pinned_photo','pin_rfi',
+                          'move_pin','delete_pin','job_rfi_pins','create_pinned_device','job_device_marks',
+                          'supervisor_sees_job','visit_crew','mark_materials_ordered','unmark_materials_ordered','mark_po_sent')$$,
   'no security-definer function beyond the named allow-list');
 select is_empty($$select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v','m')$$, 'still no views');
 
@@ -211,6 +224,8 @@ select is((select count(*)::int from guide_comments), 2, 'and their tip with its
 select is((select count(*)::int from site_notes), 1, 'a tech on a job reads that site''s notes and no other site''s');
 select is((select count(*)::int from site_files), 1, 'and that site''s crew files and no other site''s');
 select is((select count(*)::int from closeout_signoffs), 1, 'a tech on a job reads its sign-offs');
+select is((select count(*)::int from job_sheets) + (select count(*)::int from plan_pins) + (select count(*)::int from job_plan_uploads), 3,
+          'a tech on a job reads its plan sheet, upload and pin');
 select is((select count(*)::int from jobber_notes), 1, 'and that site''s Jobber note, never the Jobber job and its total');
 select is((select count(*)::int from devices), 1, 'a tech reads the devices at their job''s site and no other site''s');
 select is((select count(*)::int from device_events), 1, 'and only those devices'' history');
@@ -222,7 +237,7 @@ select is(json_array_length(site_summaries()), 0, 'a tech reads no site summary,
 -- query_to_xml runs each count as the current role, under that role's row-level security
 select is_empty($$select c.relname::text from pg_class c
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-    and c.relname not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts')
+    and c.relname not in ('profiles','jobs','tasks','task_assignees','job_schedules','job_schedule_assignees','job_materials','job_files','job_notes','daily_reports','time_entries','material_requests','roadblocks','notifications','notification_reads','guides','guide_revisions','guide_steps','guide_files','task_guides','guide_reads','guide_reviews','guide_feedback','guide_comments','site_notes','site_files','jobber_notes','job_purchase_orders','job_purchase_order_items','inventory_locations','inventory_stock','inventory_transactions','closeout_signoffs','devices','device_events','device_slots','home_layouts','guide_step_photos','site_file_texts','job_plan_uploads','job_sheets','plan_pins')
     and has_table_privilege(c.oid, 'select')
     and (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', c.relname), false, true, '')))[1]::text::int > 0$$,
   'a tech on a job reads zero rows from every table outside the allow-list');

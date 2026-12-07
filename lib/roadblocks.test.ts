@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import { fakeDb, photo1, photo2 } from './field-log-fake'
 import type { RequestWithJob } from './material-requests'
-import { filterRoadblocks, materialReason, parseRoadblockFilter, reportRoadblock, ROADBLOCK_REFUSED, unifiedRows, validateRoadblock,
+import { filterRoadblocks, roadblockTone, materialReason, parseRoadblockFilter, reportRoadblock, ROADBLOCK_REFUSED, unifiedRows, validateRoadblock,
   type RoadblockWithJob } from './roadblocks'
 
 let f: ReturnType<typeof fakeDb>
@@ -100,4 +100,11 @@ it('filters by kind, open and job; unknown values are ignored', () => {
   expect(ids({ kind: 'problem', status: 'all', jobId: null })).toEqual(['p1', 'p2', 'p3'])
   expect(ids({ kind: 'material', status: 'all', jobId: 'j1' })).toEqual(['m1', 'm2'])
   expect(ids({ kind: 'all', status: 'open', jobId: 'j2' })).toEqual(['p3'])
+})
+
+it('roadblockTone: open problem block, resolved done, declined request todo', () => {
+  const r = (kind: 'problem' | 'material', status: string) => ({ kind, status, open: status === 'open' })
+  expect(roadblockTone(r('problem', 'open'))).toBe('block')
+  expect(roadblockTone(r('problem', 'resolved'))).toBe('done')
+  expect(['requested', 'ordered', 'delivered', 'declined'].map((s) => roadblockTone(r('material', s)))).toEqual(['todo', 'scheduled', 'done', 'todo'])
 })

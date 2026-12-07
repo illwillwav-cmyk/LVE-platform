@@ -50,7 +50,7 @@ async function openProposal(page: Page) {
 
 test('without email set up, Email proposal is hidden, Copy link stays, and Settings says so', async ({ page }) => {
   await openProposal(page)
-  await expect(page.getByRole('button', { name: 'Create link' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Lock and download' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Email proposal' })).toHaveCount(0)
   await page.goto('/settings?tab=company')
   await expect(page.getByText('Email isn’t set up yet')).toBeVisible()
@@ -153,7 +153,7 @@ test('Ctrl/Cmd+K finds an estimate by number; on a phone the search icon does, w
   await signIn(page)
   await page.goto('/jobs')
   const search = page.getByRole('dialog')
-  const input = search.getByPlaceholder('Number, name or address')
+  const input = search.getByLabel('Search LVE')
   await expect(async () => {   // retried until the page has hydrated and its shortcut is listening
     await page.keyboard.press('ControlOrMeta+k')
     await expect(input).toBeVisible({ timeout: 1000 })
@@ -170,7 +170,7 @@ test('Ctrl/Cmd+K finds an estimate by number; on a phone the search icon does, w
   const button = page.getByRole('button', { name: 'Search (Ctrl+K)' })
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await button.click()
-  await page.getByRole('dialog').getByPlaceholder('Number, name or address').fill('Okapi')
+  await page.getByRole('dialog').getByLabel('Search LVE').fill('Okapi')
   await page.getByRole('dialog').getByRole('option', { name: 'Okapi HOA quinn@okapi.test' }).click()
   await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)

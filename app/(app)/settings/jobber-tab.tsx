@@ -9,6 +9,7 @@ import { PHOENIX } from '@/lib/az-clock'
 import { runJobsImport, type ImportPage, type ImportPhase, type ImportProgress } from '@/lib/jobber/import-loop'
 import { invalidateCatalogue } from '@/lib/library'
 import { LoadError } from '@/components/load-error'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -85,28 +86,14 @@ export function JobberTab() {
   if (!s) return null
 
   return (
-    <div className="flex max-w-xl flex-col gap-4 py-4 text-sm">
+    <div className="flex min-w-0 flex-col gap-4 text-sm max-sm:text-base">
+      <StudioCard title="Sync">
+      <div className={`${CARD_BODY} flex flex-col gap-4`}>
       {s.fake && <Badge variant="secondary">Using sample data</Badge>}
       <p>
         {s.connected ? <>Connected to <strong>{s.accountName}</strong></> : 'Not connected'}
         {s.needsReauth && <span className="text-destructive"> — Jobber needs to be reconnected</span>}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <dt className="text-muted-foreground">Items imported</dt>
-        <dd>{when(s.itemsImportedAt)}</dd>
-        <dt className="text-muted-foreground">Customers synced</dt>
-        <dd>{when(s.customersSyncedAt)}</dd>
-        <dt className="text-muted-foreground">Jobs imported</dt>
-        <dd>{when(s.jobsSyncedAt)}</dd>
-        <dt className="text-muted-foreground">Job details imported</dt>
-        <dd>{when(s.detailsSyncedAt)}</dd>
-        {s.lastSyncError && (
-          <>
-            <dt className="text-muted-foreground">Last sync error</dt>
-            <dd className="text-destructive">{s.lastSyncError}</dd>
-          </>
-        )}
-      </dl>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => setConfirming(true)}>
           Import items from Jobber
@@ -149,6 +136,26 @@ export function JobberTab() {
       <a href="/api/jobber/connect" className={buttonVariants({ className: 'w-fit' })}>
         {s.connected ? 'Reconnect Jobber' : 'Connect Jobber'}
       </a>
+      </div>
+      </StudioCard>
+      <StudioCard title="Last sync">
+      <dl className={`${CARD_BODY} grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5`}>
+        <dt className="text-ink-muted">Items imported</dt>
+        <dd>{when(s.itemsImportedAt)}</dd>
+        <dt className="text-ink-muted">Customers synced</dt>
+        <dd>{when(s.customersSyncedAt)}</dd>
+        <dt className="text-ink-muted">Jobs imported</dt>
+        <dd>{when(s.jobsSyncedAt)}</dd>
+        <dt className="text-ink-muted">Job details imported</dt>
+        <dd>{when(s.detailsSyncedAt)}</dd>
+        {s.lastSyncError && (
+          <>
+            <dt className="text-ink-muted">Last sync error</dt>
+            <dd className="text-destructive">{s.lastSyncError}</dd>
+          </>
+        )}
+      </dl>
+      </StudioCard>
       <Dialog open={confirming} onOpenChange={(o) => !importItems.isPending && setConfirming(o)}>
         <DialogContent>
           <DialogHeader>

@@ -8,6 +8,7 @@ import { DeviceDialog, type DeviceDialogOpen } from '@/components/site/device-di
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CARD_BODY, EmptyState, StudioCard, TBL, TBL_CELL, TBL_HEAD } from '@/components/ui/studio-page'
 import { DEVICE_TYPES } from '@/lib/device-types'
 import { deviceKeys, fetchSiteDevices, warrantyEnds, type Device } from '@/lib/devices'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
@@ -35,7 +36,7 @@ export function SiteDevices({ propertyId, customerId, jobs, jobFilter, deviceId 
   const [chosen, setOpen] = useState<DeviceDialogOpen | null>(null)
   const [linked, setLinked] = useState(deviceId ?? null)   // ?device=<id> (a site search result) opens that device once
 
-  if (!load.data) return load.isError ? <LoadError what="the devices" onRetry={() => load.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+  if (!load.data) return load.isError ? <LoadError what="the devices" onRetry={() => load.refetch()} /> : <p className="text-sm text-ink-muted max-sm:text-base">Loading…</p>
   const { devices, events } = load.data
   const byId = new Map(devices.map((d) => [d.id, d]))
   const open = chosen ?? (linked && byId.get(linked) ? { device: byId.get(linked) } : null)
@@ -54,67 +55,71 @@ export function SiteDevices({ propertyId, customerId, jobs, jobFilter, deviceId 
   const gone = shown.filter((d) => d.status !== 'active')
   const rows = showGone ? [...active, ...gone] : active
 
+  const th = TBL_HEAD, td = `${TBL_CELL} break-words`
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input aria-label="Search devices" placeholder="Search label, serial, MAC, IP, switch…" className="min-w-0 flex-1 basis-56"
+    <StudioCard title="Devices" count={rows.length} actions={<>
+      {(['xlsx', 'pdf'] as const).map((format) => (
+        <a key={format} className="inline-flex items-center underline max-sm:text-base pointer-coarse:min-h-11"
+          href={`/sites/${propertyId}/device-schedule?${new URLSearchParams({ format, ...(jobFilter ? { job: jobFilter } : {}) })}`}>
+          Download schedule ({format === 'xlsx' ? 'Excel' : 'PDF'})
+        </a>
+      ))}
+      <Button size="sm" onClick={() => setOpen({})}>Add device</Button>
+    </>}>
+      <div className={`${CARD_BODY} flex flex-col gap-2 border-b border-line2`}>
+        <Input aria-label="Search devices" placeholder="Search label, serial, MAC, IP, switch…" className="w-full bg-surface sm:w-80 max-sm:h-11 max-sm:text-base pointer-coarse:h-11"
           value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Button onClick={() => setOpen({})}>Add device</Button>
+        {jobFilter && (
+          <p className="text-sm max-sm:text-base">
+            Showing {labelOfJob(jobFilter)} only · <Link className="underline" href={`/sites/${propertyId}?tab=devices`}>Show all</Link>
+          </p>
+        )}
       </div>
-      <p className="flex flex-wrap items-center gap-x-4 text-sm">
-        {(['xlsx', 'pdf'] as const).map((format) => (
-          <a key={format} className="underline" href={`/sites/${propertyId}/device-schedule?${new URLSearchParams({ format, ...(jobFilter ? { job: jobFilter } : {}) })}`}>
-            Download schedule ({format === 'xlsx' ? 'Excel' : 'PDF'})
-          </a>
-        ))}
-      </p>
-      {jobFilter && (
-        <p className="text-sm">
-          Showing {labelOfJob(jobFilter)} only · <Link className="underline" href={`/sites/${propertyId}?tab=devices`}>Show all</Link>
-        </p>
-      )}
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{devices.length === 0 ? 'No devices are recorded at this site yet.' : 'No device matches.'}</p>
+        <EmptyState>{devices.length === 0 ? 'No devices are recorded at this site yet.' : 'No device matches.'}</EmptyState>
       ) : (
-        <table className="w-full text-sm max-sm:block sm:[&_td]:px-1.5 sm:[&_th]:px-1.5">
-          <thead className="max-sm:hidden">
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="py-1">Label</th><th>Type</th><th>Model</th><th>Location</th><th>Serial</th><th>MAC</th><th>IP</th>
-              <th>Switch / port</th><th>Installed</th><th>Warranty ends</th><th>Status</th>
-            </tr>
-          </thead>
-          <tbody className="max-sm:flex max-sm:flex-col max-sm:gap-2">
-            {rows.map((d) => {
-              const ends = warrantyEnds(d, d.item_id ? months.data?.get(d.item_id) ?? null : null)
-              return (
-                <tr key={d.id} data-device={d.label} className="border-b max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-1 max-sm:rounded-md max-sm:border max-sm:p-3 [&>td]:break-words">
-                  <td className="py-1 font-mono">
-                    <button type="button" className="text-left underline max-sm:inline-block max-sm:py-2" onClick={() => setOpen({ device: d })}>{d.label || 'No label'}</button>
-                  </td>
-                  <td>{typeLabel(d)}</td>
-                  <td>{[d.manufacturer, d.model].filter(Boolean).join(' ')}</td>
-                  <td className="max-sm:col-span-2">{d.location}</td>
-                  <td className="font-mono">{d.serial}</td>
-                  <td className="font-mono">{d.mac?.toUpperCase()}</td>
-                  <td className="font-mono">{d.ip}</td>
-                  <td>{switchAt(d)}</td>
-                  <td className="tabular-nums">
-                    {d.installed_on}
-                    {d.job_id && <> · <Link className="underline" href={`/jobs/${d.job_id}`}>{labelOfJob(d.job_id)}</Link></>}
-                  </td>
-                  <td className="tabular-nums">{ends ? (ends < today ? <span className="text-destructive">Ended {ends}</span> : ends) : ''}</td>
-                  <td className="capitalize">{d.status}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className={TBL}>
+            <thead>
+              <tr>
+                <th className={th}>Label</th><th className={th}>Type</th><th className={th}>Model</th><th className={th}>Location</th><th className={th}>Serial</th>
+                <th className={th}>MAC</th><th className={th}>IP</th><th className={th}>Switch / port</th><th className={th}>Installed</th>
+                <th className={th}>Warranty ends</th><th className={th}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((d) => {
+                const ends = warrantyEnds(d, d.item_id ? months.data?.get(d.item_id) ?? null : null)
+                return (
+                  <tr key={d.id} data-device={d.label}>
+                    <td className={`${td} font-mono`}>
+                      <button type="button" className="text-left font-semibold underline pointer-coarse:min-h-11" onClick={() => setOpen({ device: d })}>{d.label || 'No label'}</button>
+                    </td>
+                    <td className={td}>{typeLabel(d)}</td>
+                    <td className={td}>{[d.manufacturer, d.model].filter(Boolean).join(' ')}</td>
+                    <td className={`${td} min-w-32`}>{d.location}</td>
+                    <td className={`${td} font-mono`}>{d.serial}</td>
+                    <td className={`${td} font-mono`}>{d.mac?.toUpperCase()}</td>
+                    <td className={`${td} font-mono`}>{d.ip}</td>
+                    <td className={td}>{switchAt(d)}</td>
+                    <td className={`${td} tabular-nums`}>
+                      {d.installed_on}
+                      {d.job_id && <> · <Link className="underline" href={`/jobs/${d.job_id}`}>{labelOfJob(d.job_id)}</Link></>}
+                    </td>
+                    <td className={`${td} tabular-nums`}>{ends ? (ends < today ? <span className="text-destructive">Ended {ends}</span> : ends) : ''}</td>
+                    <td className={`${td} capitalize`}>{d.status}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {gone.length > 0 && !showGone && (
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowGone(true)}>Show removed ({gone.length})</Button>
+        <Button variant="ghost" size="sm" className="m-2 self-start" onClick={() => setShowGone(true)}>Show removed ({gone.length})</Button>
       )}
       <DeviceDialog open={open} onClose={() => { setOpen(null); setLinked(null) }} onOpen={setOpen} propertyId={propertyId} customerId={customerId}
         siteDevices={devices} events={events} jobLabel={labelOfJob} personName={personName} />
-    </div>
+    </StudioCard>
   )
 }

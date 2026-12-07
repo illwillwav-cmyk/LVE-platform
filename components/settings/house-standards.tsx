@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, TBL } from '@/components/ui/studio-page'
 import { DEVICE_TYPES, medianHoursByType } from '@/lib/device-types'
 import {
   houseStandardChangesQuery,
@@ -103,8 +104,8 @@ export function HouseStandardsEditor({ office }: { office: boolean }) {
 
   // key={value} remounts an input whenever its saved value changes, including a rollback.
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div className="flex max-w-3xl flex-col gap-4">
+      <div className={`${CARD_FRAME} ${CARD_BODY} grid gap-4 sm:grid-cols-2`}>
         {feetFields.map((f) => (
           <div key={f} className="flex flex-col gap-2">
             <Label htmlFor={f}>{labels[f]}</Label>
@@ -130,23 +131,24 @@ export function HouseStandardsEditor({ office }: { office: boolean }) {
         ))}
       </div>
       {office && <LabourRates onSaved={refreshHistory} />}
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium">Hours per device type (catalogue middle)</h2>
+      <section className={CARD_FRAME}>
+        <div className={CARD_BAR}><h2 className={CARD_HEAD}>Hours per device type (catalogue middle)</h2></div>
+        <div className={`${CARD_BODY} flex flex-col gap-2`}>
         {!items ? (
           itemsLoad.isError ? <LoadError what="the catalogue" onRetry={() => itemsLoad.refetch()} />
-            : <p className="text-sm text-muted-foreground">Loading…</p>
+            : <p className="text-sm text-ink-muted">Loading…</p>
         ) : typeHours.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No typed catalogue items with hours yet.</p>
+          <p className="text-sm text-ink-muted">No typed catalogue items with hours yet.</p>
         ) : (
-          <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
+          <table className={`${TBL} tabular-nums`}>
             <thead>
-              <tr className="border-b text-left text-muted-foreground">
+              <tr className="text-left [&>th]:border-b [&>th]:border-line [&>th]:px-2.5 [&>th]:py-[9px] [&>th]:text-[11.5px] max-sm:[&>th]:text-base [&>th]:font-medium [&>th]:text-ink-muted">
                 <th className="py-1">Device type</th><th className="text-right">Hours each</th>
               </tr>
             </thead>
             <tbody>
               {typeHours.map((t) => (
-                <tr key={t.id} className="border-b">
+                <tr key={t.id} className="[&>td]:border-b [&>td]:border-line2 [&>td]:p-2.5">
                   <td className="py-1">{t.label}</td>
                   <td className="text-right">{formatHours(medians[t.id]!)}</td>
                 </tr>
@@ -154,23 +156,25 @@ export function HouseStandardsEditor({ office }: { office: boolean }) {
             </tbody>
           </table>
         )}
-      </section>
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium">History</h2>
+      </div>
+    </section>
+      <section className={CARD_FRAME}>
+        <div className={CARD_BAR}><h2 className={CARD_HEAD}>History</h2></div>
+        <div className={`${CARD_BODY} flex flex-col gap-2`}>
         {history.isError ? (
           <LoadError what="history" onRetry={() => history.refetch()} />
         ) : history.data?.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No changes yet.</p>
+          <p className="text-sm text-ink-muted">No changes yet.</p>
         ) : (
-          <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
+          <table className={`${TBL} tabular-nums`}>
             <thead>
-              <tr className="border-b text-left text-muted-foreground">
+              <tr className="text-left [&>th]:border-b [&>th]:border-line [&>th]:px-2.5 [&>th]:py-[9px] [&>th]:text-[11.5px] max-sm:[&>th]:text-base [&>th]:font-medium [&>th]:text-ink-muted">
                 <th className="py-1">Who</th><th>When</th><th>Field</th><th>Change</th>
               </tr>
             </thead>
             <tbody>
               {history.data?.map((h: HouseStandardChange) => (
-                <tr key={h.id} className="border-b">
+                <tr key={h.id} className="[&>td]:border-b [&>td]:border-line2 [&>td]:p-2.5">
                   <td className="py-1 break-words">{h.changed_by_name}</td>
                   <td>{when(h.created_at)}</td>
                   <td>{labels[h.field] ?? h.field}</td>
@@ -182,7 +186,8 @@ export function HouseStandardsEditor({ office }: { office: boolean }) {
             </tbody>
           </table>
         )}
-      </section>
+      </div>
+    </section>
     </div>
   )
 }
@@ -204,8 +209,9 @@ function LabourRates({ onSaved }: { onSaved: () => void }) {
     onSettled: onSaved,
   })
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="font-medium">Labor rates (office only)</h2>
+    <section className={CARD_FRAME}>
+      <div className={CARD_BAR}><h2 className={CARD_HEAD}>Labor rates (office only)</h2></div>
+      <div className={`${CARD_BODY} flex flex-col gap-2`}>
       {!settings ? (
         load.isError && <LoadError what="labor rates" onRetry={() => load.refetch()} />
       ) : (
@@ -215,7 +221,8 @@ function LabourRates({ onSaved }: { onSaved: () => void }) {
           ))}
         </div>
       )}
-      <p className="text-sm text-muted-foreground">Class cost rates: Labor classes tab.</p>
+      <p className="text-sm text-ink-muted">Class cost rates: Labor classes tab.</p>
+    </div>
     </section>
   )
 }

@@ -118,7 +118,7 @@ export function JobSetupCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <div>
           <h2 className="text-base font-semibold">Get this job ready</h2>
-          <p className="text-xs text-muted-foreground">Ready {progress.ready} of {progress.total}</p>
+          <p className="text-xs text-ink-muted">Ready {progress.ready} of {progress.total}</p>
         </div>
         <Button
           type="button"
@@ -138,11 +138,11 @@ export function JobSetupCard({
                 {ready ? (
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
                 ) : (
-                  <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <Circle className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className={ready ? 'font-medium text-muted-foreground' : 'font-medium'}>{line.label}</div>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <div className={ready ? 'font-medium text-ink-muted' : 'font-medium'}>{line.label}</div>
+                  <p className="truncate text-xs text-ink-muted">
                     {line.done ? doneSummary(line.key) : line.hidden ? 'Not needed for this job' : line.hint}
                   </p>
                 </div>
@@ -154,7 +154,7 @@ export function JobSetupCard({
                   </Button>
                   <button
                     type="button"
-                    className="text-xs text-muted-foreground underline-offset-4 hover:underline max-md:min-h-11"
+                    className="text-xs text-ink-muted underline-offset-4 hover:underline max-md:min-h-11"
                     onClick={() => hideKey(line.key)}
                   >
                     Not needed for this job

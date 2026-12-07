@@ -34,6 +34,7 @@ export function VisitDialog({
   crew,
   jobHrefPrefix,
   initialTaskIds,
+  onMove,
 }: {
   open: boolean
   onClose: () => void
@@ -45,6 +46,7 @@ export function VisitDialog({
   crew: CrewMember[]
   jobHrefPrefix: '/jobs' | '/field/jobs'
   initialTaskIds?: string[]
+  onMove?: () => void   // the Look-ahead's Move… (person and dates, tasks follow)
 }) {
   const queryClient = useQueryClient()
   const [jobId, setJobId] = useState(visit?.job_id ?? defaultJobId ?? jobs[0]?.id ?? '')
@@ -142,7 +144,7 @@ export function VisitDialog({
               ))}
             </select>
             {jobId && (
-              <Link href={`${jobHrefPrefix}/${jobId}`} className="text-xs text-muted-foreground underline">
+              <Link href={`${jobHrefPrefix}/${jobId}`} className="text-xs text-ink-muted underline">
                 Open job details →
               </Link>
             )}
@@ -194,7 +196,7 @@ export function VisitDialog({
             <Label>Assigned Crew</Label>
             <div className="flex flex-wrap gap-1.5 rounded-md border p-2">
               {crew.length === 0 ? (
-                <span className="text-xs text-muted-foreground">No field crew profiles found.</span>
+                <span className="text-xs text-ink-muted">No field crew profiles found.</span>
               ) : (
                 crew.map((m) => {
                   const selected = assignees.includes(m.id)
@@ -221,8 +223,8 @@ export function VisitDialog({
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1.5 text-sm font-medium">Tasks on this visit</legend>
               <div className="flex max-h-48 flex-col overflow-y-auto rounded-md border p-2">
-                {!jobTasks.data ? <span className="text-xs text-muted-foreground">{jobTasks.isError ? 'Couldn’t load the tasks' : 'Loading…'}</span>
-                  : jobTasks.data.tasks.length === 0 ? <span className="text-xs text-muted-foreground">This job has no open tasks.</span>
+                {!jobTasks.data ? <span className="text-xs text-ink-muted">{jobTasks.isError ? 'Couldn’t load the tasks' : 'Loading…'}</span>
+                  : jobTasks.data.tasks.length === 0 ? <span className="text-xs text-ink-muted">This job has no open tasks.</span>
                   : jobTasks.data.tasks.map((t) => (
                     <label key={t.id} className="flex min-h-11 items-center gap-2 break-words">
                       <input type="checkbox" className="size-4" checked={taskIds.includes(t.id)} onChange={() => toggleTask(t.id)} />
@@ -247,15 +249,18 @@ export function VisitDialog({
 
         <DialogFooter className="flex flex-wrap items-center justify-between gap-2">
           {visit ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={remove.isPending}
-              onClick={() => confirm('Delete this scheduled visit?') && remove.mutate()}
-            >
-              Delete
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() => confirm('Delete this scheduled visit?') && remove.mutate()}
+              >
+                Delete
+              </Button>
+              {onMove && <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onMove}>Move…</Button>}
+            </div>
           ) : <div />}
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

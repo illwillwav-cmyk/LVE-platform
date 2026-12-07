@@ -9,6 +9,7 @@ import { jobLabel } from '@/lib/job-common'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { priceEstimate } from '@/lib/pricing'
 import { buildProposalSnapshot, fetchProposalParts, type PriceDisplay } from '@/lib/proposal'
+import { viewingAsRefusal } from '@/lib/view-as'
 
 export async function POST(request: Request) {
   let supabase
@@ -18,6 +19,9 @@ export async function POST(request: Request) {
     if (e instanceof ForbiddenError) return new NextResponse('Forbidden', { status: 403 })
     throw e
   }
+  // View as is read only: no pushing to or pulling from Jobber while viewing as someone.
+  const viewing = await viewingAsRefusal()
+  if (viewing) return NextResponse.json({ error: viewing.message }, { status: 409 })
 
   const body = (await request.json().catch(() => null)) as { estimateId?: string; versionId?: string } | null
   const estimateId = body?.estimateId

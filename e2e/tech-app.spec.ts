@@ -43,8 +43,10 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await page.getByLabel('Status').click()
   await page.getByRole('menuitem', { name: 'accepted' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Mark accepted' }).click()
-  await expect(page.getByText('Accepted. Job J-1001 created.')).toBeVisible()
-  await page.getByRole('main').getByRole('link', { name: 'J-1001', exact: true }).click()
+  const job1Toast = page.getByText(/Accepted\. Job J-\d+ created\./).first() // the newest toast is first
+  await expect(job1Toast).toBeVisible()
+  const job1Number = (await job1Toast.innerText()).match(/J-\d+/)![0]
+  await page.getByRole('main').getByRole('link', { name: job1Number, exact: true }).click()
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/)
   job1Url = page.url()
 
@@ -91,7 +93,7 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await page.getByRole('button', { name: 'Schedule visit' }).click()
   const sDlg = page.getByRole('dialog')
   const jobSelect = sDlg.getByLabel('Job', { exact: true })
-  await jobSelect.selectOption((await jobSelect.locator('option', { hasText: 'J-1001' }).getAttribute('value'))!)
+  await jobSelect.selectOption((await jobSelect.locator('option', { hasText: job1Number }).getAttribute('value'))!)
   await sDlg.getByLabel('All-day visit').check()   // all day, so it is the Now card at any clock time
   await sDlg.getByRole('button', { name: 'Dev Tech' }).click()
   await sDlg.getByRole('button', { name: 'Schedule visit' }).click()
@@ -106,8 +108,10 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await page.getByLabel('Status').click()
   await page.getByRole('menuitem', { name: 'accepted' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Mark accepted' }).click()
-  await expect(page.getByText('Accepted. Job J-1002 created.')).toBeVisible()
-  await page.getByRole('main').getByRole('link', { name: 'J-1002', exact: true }).click()
+  const job2Toast = page.getByText(/Accepted\. Job J-\d+ created\./).first() // the newest toast is first
+  await expect(job2Toast).toBeVisible()
+  const job2Number = (await job2Toast.innerText()).match(/J-\d+/)![0]
+  await page.getByRole('main').getByRole('link', { name: job2Number, exact: true }).click()
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/)
   job2Url = page.url()
   await page.goto(`${job2Url}?tab=tasks`)
@@ -128,9 +132,9 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await tech.goto('/login')
   await signInTech(tech)
 
-  // 1. Today: Now card shows J-1001 and Check in. Check in; card says "On site".
+  // 1. Today: Now card shows job 1 and Check in. Check in; card says "On site".
   const nowSection = section(tech, 'Now')
-  await expect(nowSection).toContainText('J-1001')
+  await expect(nowSection).toContainText(job1Number)
   await fits375(tech, 'Today before check-in')
   await nowSection.getByRole('button', { name: 'Check in', exact: true }).click()
   await expect(section(tech, 'On site now')).toContainText('On site')
@@ -253,11 +257,11 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await expect(page.locator('[data-task-row]').filter({ hasText: 'General' })).toContainText('9 of 15 cables')
   await expect(page.locator('[data-task-row]').filter({ hasText: 'Mount lobby domes' }).getByLabel('Status')).toHaveValue('review')
 
-  // 5. Retry: abort first daily_reports POST on J-1002 -> Report failed -> Try again -> exactly ONE report
+  // 5. Retry: abort first daily_reports POST on job 2 -> Report failed -> Try again -> exactly ONE report
   await tech.goto('/my')
-  const j2Card = section(tech, 'Your other jobs').getByRole('listitem').filter({ hasText: 'J-1002' })
+  const j2Card = section(tech, 'Your other jobs').getByRole('listitem').filter({ hasText: job2Number })
   await j2Card.getByRole('button', { name: 'Check in', exact: true }).click()
-  await expect(section(tech, 'On site now')).toContainText('J-1002')
+  await expect(section(tech, 'On site now')).toContainText(job2Number)
   await section(tech, 'On site now').getByRole('link', { name: 'Open job' }).click()
   await expect(tech).toHaveURL(/\/my\/jobs\//)
   await tech.getByRole('button', { name: 'End my day', exact: true }).click()
@@ -266,7 +270,7 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 3
   await sheet.getByRole('button', { name: 'No, all good', exact: true }).click()
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 4
-  await sheet.getByLabel('What got done').fill('Checked J-1002 wiring')
+  await sheet.getByLabel('What got done').fill(`Checked ${job2Number} wiring`)
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 5
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 6
   await sheet.getByRole('button', { name: 'Next', exact: true }).click() // -> 7
@@ -289,9 +293,9 @@ test('tech app remake: Today, Prints, 2-tech progress conflict, 6-slide check-ou
   await expect(sheet).toContainText('Checked out · report sent', { timeout: 20_000 })
   await phone.close()
 
-  // Verify office sees exactly ONE report on J-1002
+  // Verify office sees exactly ONE report on job 2
   await page.goto(`${job2Url}?tab=field-log`)
-  await expect(page.getByText('Checked J-1002 wiring')).toHaveCount(1)
+  await expect(page.getByText(`Checked ${job2Number} wiring`)).toHaveCount(1)
 
   // 6. Desktop (1280x800): three columns visible on job screen, and check-out opens as a centred panel (<= 560 px wide)
   const desktop = await browser.newContext({

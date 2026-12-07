@@ -1,16 +1,18 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Download, Mail, PackageCheck, Truck } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Mail, MoreHorizontal, Send, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
+import { PoSentDialog, Radios } from '@/components/job/po-sent-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import {
   deletePurchaseOrder, fetchJobPurchaseOrders, generateJobPosFromBom, generatePosForNewMaterial, jobPosKey,
-  PO_STATUSES, poStatusMeta, purchasingQueueKey, updatePoItemReceived, updatePurchaseOrder,
+  poLogistics, poStatusMeta, poStepChoices, purchasingQueueKey, updatePoItemReceived, updatePurchaseOrder,
   type FulfillmentMethod, type PoStatus, type PoWithItems,
 } from '@/lib/purchasing'
 import { formatCents, formatUnitCost, parseUnitCostToCents } from '@/lib/money'
@@ -23,7 +25,7 @@ function fmtWhen(iso: string | null) {
   return iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
 }
 
-function PoCard({
+export function PoCard({
   po,
   jobId,
   jobCode,
@@ -50,6 +52,7 @@ function PoCard({
 }) {
   const queryClient = useQueryClient()
   const [expanded, setExpanded] = useState(true)
+  const [sending, setSending] = useState(false)
   const [costErrors, setCostErrors] = useState<Record<string, string>>({})
   const downloadRef = useRef<HTMLAnchorElement>(null)
   const meta = poStatusMeta(po.status)
@@ -109,128 +112,112 @@ function PoCard({
 
   const receivedCount = po.items.filter((i) => Number(i.quantity_received) >= Number(i.quantity_ordered) && Number(i.quantity_ordered) > 0).length
 
+  const logistics = poLogistics(po)
+  const choices = poStepChoices(po.fulfillment_method as FulfillmentMethod)
+  // The exact status only (a legacy Ordered shows under Sent): a pickup PO at Delivered to site must not read as Arrived at shop.
+  // The chip still names it.
+  const current = choices.find((c) => c.status === po.status)?.status ?? (po.status === 'ordered' ? 'po_issued' : null)
+  const setStatus = (status: PoStatus) =>
+    patchPo.mutate({
+      status,
+      ...(status === 'ready_pickup' ? { fulfillment_method: 'pickup' as const } : {}),
+      ...(status === 'pushed_site' ? { fulfillment_method: 'site_delivery' as const } : {}),
+    })
+
   return (
     <div className="flex flex-col gap-3 rounded-md border bg-card p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1 font-semibold"
+          className="inline-flex min-h-11! items-center gap-1 font-semibold"
           onClick={() => setExpanded((e) => !e)}
         >
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           {po.vendor_name || 'Unassigned Vendor'}
         </button>
         <Badge variant="outline" className={meta.tone}>{meta.label}</Badge>
-        {po.po_number && <span className="font-mono text-xs text-muted-foreground">PO #{po.po_number}</span>}
-        <span className="text-xs text-muted-foreground">
+        {po.po_number && <span className="font-mono text-xs text-ink-muted">PO #{po.po_number}</span>}
+        <span className="text-xs text-ink-muted">
           {po.items.length} {po.items.length === 1 ? 'item' : 'items'}
           {po.items.length > 0 ? ` · ${receivedCount}/${po.items.length} received` : ''}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <a ref={downloadRef} href={pdfHref} download className="hidden" aria-hidden tabIndex={-1} />
-          {hasPoNumber ? (
-            <>
-              <Button size="sm" variant="outline" nativeButton={false} render={<a href={pdfHref} download />}>
-                <Download className="mr-1 h-3.5 w-3.5" />
-                Download PDF
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                data-mailto={mailto}
-                onClick={() => {
-                  downloadRef.current?.click()
-                  window.location.href = mailto
-                  toast.success(
-                    vendorEmail
-                      ? 'PDF downloaded. Attach it to the email.'
-                      : `PDF downloaded. Attach it to the email. Add ${po.vendor_name || 'this vendor'}'s email in Settings › Vendors`,
-                  )
-                }}
-              >
-                <Mail className="mr-1 h-3.5 w-3.5" />
-                Email vendor
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button type="button" size="sm" variant="outline" disabled title="Add a PO number first">
-                <Download className="mr-1 h-3.5 w-3.5" />
-                Add a PO number first
-              </Button>
-              <Button type="button" size="sm" variant="outline" disabled title="Add a PO number first">
-                <Mail className="mr-1 h-3.5 w-3.5" />
-                Add a PO number first
-              </Button>
-            </>
-          )}
           {!readOnly && (
-            <>
-              {po.status !== 'ready_pickup' && po.status !== 'picked_up' && po.status !== 'on_site' && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={patchPo.isPending}
-                  onClick={() => {
-                    patchPo.mutate({ status: 'ready_pickup', fulfillment_method: 'pickup' })
-                    toast.success(`${po.vendor_name} marked Ready for Pickup`)
-                  }}
-                >
-                  <PackageCheck className="mr-1 h-3.5 w-3.5" />
-                  Ready for Pickup
-                </Button>
-              )}
-              {po.status !== 'pushed_site' && po.status !== 'on_site' && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={patchPo.isPending}
-                  onClick={() => {
-                    patchPo.mutate({ status: 'pushed_site', fulfillment_method: 'site_delivery' })
-                    toast.success(`${po.vendor_name} pushed to Site Inventory`)
-                  }}
-                >
-                  <Truck className="mr-1 h-3.5 w-3.5" />
-                  Push to Site
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={removePo.isPending}
-                onClick={() => confirm(`Delete the ${po.vendor_name} PO?`) && removePo.mutate()}
-              >
-                Remove
-              </Button>
-            </>
+            <Button type="button" className="min-h-11!" variant={po.sent_on ? 'outline' : 'default'} onClick={() => setSending(true)}>
+              <Send className="mr-1 h-3.5 w-3.5" />
+              {po.sent_on ? 'Edit sent details' : 'PO sent'}
+            </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button type="button" variant="outline" className="min-h-11!" aria-label={`More actions for ${po.vendor_name || 'Unassigned Vendor'}`} />}>
+              <MoreHorizontal className="mr-1 h-4 w-4" />
+              More
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              {hasPoNumber ? (
+                <>
+                  <DropdownMenuItem className="min-h-11!" render={<a href={pdfHref} download />}>
+                    <Download className="h-4 w-4" />
+                    Download PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11!"
+                    data-mailto={mailto}
+                    onClick={() => {
+                      downloadRef.current?.click()
+                      window.location.href = mailto
+                      toast.success(
+                        vendorEmail
+                          ? 'PDF downloaded. Attach it to the email.'
+                          : `PDF downloaded. Attach it to the email. Add ${po.vendor_name || 'this vendor'}'s email in Settings › Vendors`,
+                      )
+                    }}
+                  >
+                    <Mail className="h-4 w-4" />
+                    Email vendor
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuItem className="min-h-11!" disabled title="Download PDF: add a PO number first">
+                    <Download className="h-4 w-4" />
+                    Add a PO number first
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="min-h-11!" disabled title="Email vendor: add a PO number first">
+                    <Mail className="h-4 w-4" />
+                    Add a PO number first
+                  </DropdownMenuItem>
+                </>
+              )}
+              {!readOnly && (
+                <DropdownMenuItem
+                  className="min-h-11!"
+                  variant="destructive"
+                  disabled={removePo.isPending}
+                  onClick={() => confirm(`Delete the ${po.vendor_name} PO?`) && removePo.mutate()}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Remove
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
+      {logistics && <p className="text-sm text-foreground">{logistics}</p>}
+      {sending && <PoSentDialog po={po} open={sending} onOpenChange={setSending} onSaved={invalidate} />}
+
+      {/* Sent goes through PO sent, which asks for the QuickBooks PO # and how it's coming */}
+      <Radios label="Status" value={current} onChange={(s) => (s === 'po_issued' && !po.sent_on ? setSending(true) : setStatus(s))} disabled={readOnly || patchPo.isPending}
+        options={choices.map((c) => ({ id: c.status, label: c.label }))} />
 
       {/* PO Controls Grid */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Status
-          <select
-            className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
-            disabled={readOnly}
-            value={po.status}
-            onChange={(e) => patchPo.mutate({ status: e.target.value as PoStatus })}
-          >
-            {PO_STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Receive into
           <select
-            className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+            className="min-h-11! rounded-md border bg-background px-2 text-base text-foreground sm:text-sm"
             disabled={readOnly}
             value={po.receive_location_id ?? ''}
             onChange={(e) => patchPo.mutate({ receive_location_id: e.target.value || null })}
@@ -242,42 +229,45 @@ function PoCard({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          PO #
-          <Input
-            key={po.po_number}
-            className="h-8 text-sm font-mono"
-            defaultValue={po.po_number}
-            readOnly={readOnly}
-            placeholder="e.g. PO-2041"
-            onBlur={(e) => {
-              const v = e.target.value.trim()
-              if (v !== po.po_number) {
-                const nextStatus = po.status === 'waiting_po' && v ? 'po_issued' : po.status
-                patchPo.mutate({ po_number: v, status: nextStatus })
-              }
-            }}
-          />
-        </label>
+        {/* Once sent, PO #, Expected and Tracking live in Edit sent details only, so the two never disagree. */}
+        {!po.sent_on && (
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            PO #
+            <Input
+              key={po.po_number}
+              className="min-h-11! text-base font-mono sm:text-sm"
+              defaultValue={po.po_number}
+              readOnly={readOnly}
+              placeholder="e.g. PO-2041"
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                if (v !== po.po_number) {
+                  const nextStatus = po.status === 'waiting_po' && v ? 'po_issued' : po.status
+                  patchPo.mutate({ po_number: v, status: nextStatus })
+                }
+              }}
+            />
+          </label>
+        )}
 
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Fulfillment
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Crew gets it from
           <select
-            className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+            className="min-h-11! rounded-md border bg-background px-2 text-base text-foreground sm:text-sm"
             disabled={readOnly}
             value={po.fulfillment_method}
             onChange={(e) => patchPo.mutate({ fulfillment_method: e.target.value as FulfillmentMethod })}
           >
-            <option value="pickup">Shop Pickup (Tech)</option>
-            <option value="site_delivery">Push / Deliver to Site</option>
+            <option value="pickup">Shop (tech picks up)</option>
+            <option value="site_delivery">Site drop</option>
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Staging / Drop Location
           <Input
             key={po.staging_location}
-            className="h-8 text-sm"
+            className="min-h-11! text-base sm:text-sm"
             defaultValue={po.staging_location}
             readOnly={readOnly}
             placeholder="Bay 2 / Site Gang Box"
@@ -285,36 +275,40 @@ function PoCard({
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Expected Date
-          <Input
-            key={po.expected_date ?? ''}
-            type="date"
-            className="h-8 text-sm"
-            defaultValue={po.expected_date ?? ''}
-            readOnly={readOnly}
-            onBlur={(e) => (e.target.value || null) !== po.expected_date && patchPo.mutate({ expected_date: e.target.value || null })}
-          />
-        </label>
+        {!po.sent_on && (
+          <>
+            <label className="flex flex-col gap-1 text-xs text-ink-muted">
+              Expected Date
+              <Input
+                key={po.expected_date ?? ''}
+                type="date"
+                className="min-h-11! text-base sm:text-sm"
+                defaultValue={po.expected_date ?? ''}
+                readOnly={readOnly}
+                onBlur={(e) => (e.target.value || null) !== po.expected_date && patchPo.mutate({ expected_date: e.target.value || null })}
+              />
+            </label>
 
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Tracking #
-          <Input
-            key={po.tracking_number}
-            className="h-8 text-sm font-mono"
-            defaultValue={po.tracking_number}
-            readOnly={readOnly}
-            placeholder="Optional"
-            onBlur={(e) => e.target.value.trim() !== po.tracking_number && patchPo.mutate({ tracking_number: e.target.value.trim() })}
-          />
-        </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-muted">
+              Tracking #
+              <Input
+                key={po.tracking_number}
+                className="min-h-11! text-base font-mono sm:text-sm"
+                defaultValue={po.tracking_number}
+                readOnly={readOnly}
+                placeholder="Optional"
+                onBlur={(e) => e.target.value.trim() !== po.tracking_number && patchPo.mutate({ tracking_number: e.target.value.trim() })}
+              />
+            </label>
+          </>
+        )}
       </div>
 
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
         Coordinator / Staging Notes
         <Input
           key={po.notes}
-          className="h-8 text-sm"
+          className="min-h-11! text-base sm:text-sm"
           defaultValue={po.notes}
           readOnly={readOnly}
           placeholder="Backorder notes, pickup instructions, site contact for delivery..."
@@ -323,7 +317,7 @@ function PoCard({
       </label>
 
       {(po.picked_up_at || po.verified_on_site_at) && (
-        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-4 text-xs text-ink-muted">
           {po.picked_up_at && (
             <span>
               Picked up by <strong>{names.get(po.picked_up_by ?? '') ?? 'Tech'}</strong> on {fmtWhen(po.picked_up_at)}
@@ -341,7 +335,7 @@ function PoCard({
         <div className="overflow-x-auto">
           <table className="w-full text-xs [&_td]:px-1.5 [&_th]:px-1.5">
             <thead>
-              <tr className="border-b text-left text-muted-foreground">
+              <tr className="border-b text-left text-ink-muted">
                 <th className="py-1">Manufacturer</th>
                 <th>Part #</th>
                 <th>Description</th>
@@ -366,7 +360,7 @@ function PoCard({
                         <span>{item.description}</span>
                         {cost === 0 && <Badge variant="outline" className="text-[10px] text-amber-800 border-amber-300 bg-amber-50">No cost</Badge>}
                       </div>
-                      {!item.item_id && <span className="block text-muted-foreground">Not a catalogue item: not added to stock.</span>}
+                      {!item.item_id && <span className="block text-ink-muted">Not a catalogue item: not added to stock.</span>}
                     </td>
                     <td className="text-right">{Number(item.quantity_ordered)}</td>
                     <td className="text-right">
@@ -376,7 +370,7 @@ function PoCard({
                         step="any"
                         min="0"
                         readOnly={readOnly}
-                        className="ml-auto h-7 w-20 text-right text-xs tabular-nums"
+                        className="ml-auto min-h-11! w-20 text-right text-xs tabular-nums"
                         defaultValue={String(Number(item.quantity_received))}
                         onBlur={(e) => {
                           const v = Number(e.target.value)
@@ -393,7 +387,7 @@ function PoCard({
                         aria-label={`Unit cost for ${item.description}`}
                         inputMode="decimal"
                         readOnly={readOnly}
-                        className="ml-auto h-7 w-24 text-right text-xs tabular-nums"
+                        className="ml-auto min-h-11! w-24 text-right text-xs tabular-nums"
                         defaultValue={formatUnitCost(cost)}
                         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                         onBlur={(e) => {
@@ -421,7 +415,7 @@ function PoCard({
             </tbody>
             <tfoot>
               <tr className="border-t font-semibold">
-                <td colSpan={7} className="py-1.5 text-right text-muted-foreground">Total</td>
+                <td colSpan={7} className="py-1.5 text-right text-ink-muted">Total</td>
                 <td className="py-1.5 text-right tabular-nums">{formatCents(poMoney.orderedCents)}</td>
               </tr>
             </tfoot>
@@ -510,14 +504,14 @@ export function PurchasingPanel({
           <h2 className="text-sm font-semibold">Vendor POs &amp; Material Staging</h2>
           {pos.length > 0 && !money.data ? (
             // Costs still loading, or failed: never show them as $0.00
-            <p className="text-xs text-muted-foreground">{money.isError ? 'Costs could not be loaded.' : 'Loading costs…'}</p>
+            <p className="text-xs text-ink-muted">{money.isError ? 'Costs could not be loaded.' : 'Loading costs…'}</p>
           ) : pos.length > 0 ? (
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-xs text-ink-muted tabular-nums">
               Ordered {formatCents(jobMoney.orderedCents)} · Committed {formatCents(jobMoney.committedCents)} · Received {formatCents(jobMoney.receivedCents)}
               {jobMoney.noCostLines > 0 && ` · ${jobMoney.noCostLines} ${jobMoney.noCostLines === 1 ? 'line has' : 'lines have'} no cost`}
             </p>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-ink-muted">
               Track coordinator POs by vendor, stage orders for shop pickup, or push materials directly to site inventory.
             </p>
           )}
@@ -535,9 +529,9 @@ export function PurchasingPanel({
       </div>
 
       {load.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading purchase orders…</p>
+        <p className="text-sm text-ink-muted">Loading purchase orders…</p>
       ) : pos.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-ink-muted">
           No vendor POs created yet. Click <strong>Generate Vendor POs from BOM</strong> to split this job’s materials by vendor for purchasing.
         </p>
       ) : (

@@ -32,12 +32,12 @@ export function ScopeTab({ jobId, baseline, hasEstimate }: { jobId: string; base
   return (
     <div className="flex flex-col gap-2">
       <ContractLine jobId={jobId} baseline={baseline} hasEstimate={hasEstimate} />
-      {!hasEstimate && <p className="text-sm text-muted-foreground">No estimate. This job was made from its site, so it has no accepted bid to show.</p>}
+      {!hasEstimate && <p className="text-sm text-ink-muted">No estimate. This job was made from its site, so it has no accepted bid to show.</p>}
       {baseline.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
             <thead>
-              <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+              <tr className="border-b text-left whitespace-nowrap text-ink-muted">
                 <th className="py-1">Section</th><th className="text-right">Hours</th><th className="text-right">Material cost</th>
                 <th className="text-right">Labor cost</th><th className="text-right">Sell</th><th className="text-right">Gross margin</th><th className="text-right">Net margin</th>
               </tr>
@@ -49,7 +49,7 @@ export function ScopeTab({ jobId, baseline, hasEstimate }: { jobId: string; base
                   <tr key={b.id} className="border-b">
                     <td className="py-1 break-words max-sm:min-w-40">
                       {b.section_name}
-                      {b.is_alternate && <span className="ml-2 rounded-md border px-1.5 text-xs text-muted-foreground">Alternate</span>}
+                      {b.is_alternate && <span className="ml-2 rounded-md border px-1.5 text-xs text-ink-muted">Alternate</span>}
                     </td>
                     <Cells m={baselineMoney(b)} />
                   </tr>

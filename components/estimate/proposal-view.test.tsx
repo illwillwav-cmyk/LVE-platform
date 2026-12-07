@@ -77,11 +77,11 @@ describe('proposal page', () => {
       expect(after(web)).toEqual(after(pdf))
       return after(web)
     }
-    const shamrock = { name: 'Pat Lee', companyName: 'Shamrock', siteAddress: '1 Main St, Phoenix' }
-    expect(header({ ...shamrock, siteName: 'Shamrock HQ' })).toEqual(['Shamrock', 'Site: Shamrock HQ, 1 Main St, Phoenix'])
-    expect(header({ ...shamrock, siteName: '' })).toEqual(['Shamrock', 'Site: 1 Main St, Phoenix'])
-    expect(header({ ...shamrock, companyName: '', siteName: '' })).toEqual(['Pat Lee', 'Site: 1 Main St, Phoenix'])
+    const clover = { name: 'Pat Lee', companyName: 'Clover', siteAddress: '1 Main St, Phoenix' }
+    expect(header({ ...clover, siteName: 'Clover HQ' })).toEqual(['Clover', 'Site: Clover HQ, 1 Main St, Phoenix'])
+    expect(header({ ...clover, siteName: '' })).toEqual(['Clover', 'Site: 1 Main St, Phoenix'])
+    expect(header({ ...clover, companyName: '', siteName: '' })).toEqual(['Pat Lee', 'Site: 1 Main St, Phoenix'])
     // a proposal sent before site names: the company line as now, the site as it was sent
-    expect(header(shamrock)).toEqual(['Shamrock', 'Site: 1 Main St, Phoenix'])
+    expect(header(clover)).toEqual(['Clover', 'Site: 1 Main St, Phoenix'])
   })
 })

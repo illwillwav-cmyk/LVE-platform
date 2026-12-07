@@ -220,6 +220,8 @@ for (const width of widths) {
     await check('today', '/my')
     for (const view of ['tasks', 'devices', 'info', 'files', 'site']) await check(`job ${view}`, `/my/jobs/${ids.job}?view=${view}`)
     await check('check-out', `/my/jobs/${ids.job}?sheet=checkout`)
+    await check('job plans', `/my/jobs/${ids.job}?view=plans`)
+    await check('problem sheet', `/my/jobs/${ids.job}?sheet=problem`)
     await check('device wizard', `/my/jobs/${ids.job}?view=devices&sheet=wizard`)
     await check('schedule', '/my/schedule')
     await check('stock', '/my/inventory')

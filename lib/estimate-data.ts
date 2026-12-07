@@ -365,7 +365,7 @@ export function extraLabourEdits(
     description: a.label.trim() || 'Additional Labor', unit: 'ea', measure: 'count',
     quantity: 1, run_count: null, drop_per_run: null, waste_bp: null, unit_cost_cents: 0,
     labour_hours_per_unit: a.hours, labour_class_id: chosenClassId, labour_rate_cents: null,
-    material_markup_bp: null, labour_markup_bp: null, labour_difficulty: null, device_type: 'other', cable_kind: null,
+    material_markup_bp: null, labour_markup_bp: null, labour_difficulty: null, device_type: 'other', cable_kind: null, device_style: null,
   }
   edits.push({ type: 'line.add', line, components: [] })
   return edits

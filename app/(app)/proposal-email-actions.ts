@@ -1,5 +1,6 @@
 'use server'
 
+import { viewingAsRefusal } from '@/lib/view-as'
 import { ForbiddenError, requireOffice } from '@/lib/auth'
 import { emailConfigured, emailFromAddress, sendEmail } from '@/lib/email-server'
 import type { ProposalSnapshot } from '@/lib/proposal'
@@ -8,9 +9,11 @@ import { buildProposalEmail, parseAddresses } from '@/lib/proposal-email'
 
 export type EmailResult = { ok: true; to: string } | { ok: false; message: string }
 
-// Emails the proposal already published on the estimate's current version (Create link or the Email proposal button
+// Emails the proposal already published on the estimate's current version (Lock and download or the Email proposal button
 // publishes it first): the same PDF as Download PDF attached, and the link to review and sign. Logged either way.
 export async function emailProposal(estimateId: string, input: { to: string; cc: string; message: string }): Promise<EmailResult> {
+  const readOnly = await viewingAsRefusal()
+  if (readOnly) return readOnly
   let db, me
   try {
     ({ supabase: db, userId: me } = await requireOffice())

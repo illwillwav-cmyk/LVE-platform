@@ -76,7 +76,7 @@ export function SlideBlockers({
 
   return (
     <div className="flex flex-col gap-3 text-base">
-      <p className="text-muted-foreground">Anything stopping tomorrow&apos;s work?</p>
+      <p className="text-ink-muted">Anything stopping tomorrow&apos;s work?</p>
       <Button
         type="button"
         variant={blocker === 'none' ? 'default' : 'outline'}
@@ -104,7 +104,7 @@ export function SlideBlockers({
       >
         Need material
       </Button>
-      <p className="mt-2 text-muted-foreground">Took parts from your van or the warehouse today?</p>
+      <p className="mt-2 text-ink-muted">Took parts from your van or the warehouse today?</p>
       <Button type="button" variant="outline" className="h-12 w-full justify-start px-4 text-base" onClick={() => setForm('parts')}>
         Log parts used
       </Button>

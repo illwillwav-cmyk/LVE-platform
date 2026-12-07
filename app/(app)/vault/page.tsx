@@ -3,10 +3,14 @@
 // Office → Vault → Review notes: site and Jobber notes that look like they hold a password, code or login. Nothing
 // changes without a click: Move to vault (the ticked lines become a login and leave the note) or Not a password.
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { cn } from 'cn'
+import { KeyRound } from 'lucide-react'
 import Link from 'next/link'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ROW_EDGE } from '@/components/ui/status-chip'
+import { CARD_ROWS, EmptyState, PageHead, StudioCard, StudioPage } from '@/components/ui/studio-page'
 import { Input } from '@/components/ui/input'
 import { Locked, useUnlock, vaultPost } from '@/components/vault/site-logins'
 import { LOGIN_KINDS, VAULT_NOT_READY, type FlaggedNote, type LoginKind } from '@/lib/vault'
@@ -33,31 +37,30 @@ export default function VaultPage() {
     if (r.error instanceof Locked) throw new Locked()
   }).catch((e: Error) => void toast.error(e.message))
 
+  const empty = (text: React.ReactNode, action?: React.ReactNode) => <EmptyState icon={<KeyRound />} action={action}>{text}</EmptyState>
   return (
-    <div className="flex max-w-3xl min-w-0 flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Vault: review notes</h1>
-        <p className="text-muted-foreground">
+    <StudioPage>
+      <PageHead eyebrow="Vault" title="Review notes" meta={
+        <p className="max-w-3xl max-sm:text-base">
           Site and Jobber notes that look like they hold a password, code or login. Move each into the vault or mark it as not a password.
-          Logins themselves are on each site&apos;s Logins tab; activity is in <Link className="underline" href="/settings?tab=vault">Settings → Vault</Link>.
+          Logins themselves are on each site&apos;s Logins tab; activity is in <Link className="inline-flex items-center underline max-lg:min-h-11 pointer-coarse:min-h-11" href="/settings?tab=vault">Settings → Vault</Link>.
         </p>
-      </header>
-      {status.data && !status.data.ready ? <p className="text-muted-foreground">{VAULT_NOT_READY}.</p>
-        : notes.error instanceof Locked ? (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-muted-foreground">These notes may hold passwords, so check it’s you first. Every look is logged.</p>
-            <Button className="h-11 text-base" onClick={showNotes}>Show notes to review</Button>
-          </div>
-        ) : notes.isError ? <p className="text-muted-foreground">{notes.error.message}</p>
-          : !notes.data ? <p className="text-muted-foreground">Loading…</p>
-            : notes.data.length === 0 ? <p className="text-muted-foreground">No notes to review.</p>
-              : (
-                <ul className="flex flex-col gap-3">
-                  {notes.data.map((n) => <NoteCard key={`${n.kind}:${n.id}:${n.body.length}`} note={n} run={run} />)}
-                </ul>
-              )}
+      } />
+      <StudioCard title="Notes that look like passwords" count={notes.data?.length} className="max-w-3xl">
+        {status.data && !status.data.ready ? empty(`${VAULT_NOT_READY}.`)
+          : notes.error instanceof Locked ? empty('These notes may hold passwords, so check it’s you first. Every look is logged.',
+            <Button className="h-11 text-base" onClick={showNotes}>Show notes to review</Button>)
+            : notes.isError ? empty(notes.error.message)
+              : !notes.data ? empty('Loading…')
+                : notes.data.length === 0 ? empty('No notes to review.')
+                  : (
+                    <ul className={CARD_ROWS}>
+                      {notes.data.map((n) => <NoteCard key={`${n.kind}:${n.id}:${n.body.length}`} note={n} run={run} />)}
+                    </ul>
+                  )}
+      </StudioCard>
       {dialog}
-    </div>
+    </StudioPage>
   )
 }
 
@@ -99,8 +102,8 @@ function NoteCard({ note, run }: { note: FlaggedNote; run: (fn: () => Promise<vo
   }
 
   return (
-    <li aria-label={`Note at ${note.site}`} className="flex min-w-0 flex-col gap-3 rounded-md border p-3">
-      <p className="text-muted-foreground">
+    <li aria-label={`Note at ${note.site}`} className={cn(ROW_EDGE.prog, 'flex min-w-0 flex-col gap-3 py-3.5 pr-4 pl-[18px]')}>
+      <p className="text-ink-muted">
         {note.kind === 'jobber' ? `Jobber note${note.jobNumber ? ` · job #${note.jobNumber}` : ''}` : 'Site note'} · {note.site}
         {note.author && ` · ${note.author}`} · {new Date(note.createdAt).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
       </p>

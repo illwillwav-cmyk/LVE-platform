@@ -99,12 +99,12 @@ export function SlideTasks({
   const other = tasks.filter((t) => t.status === 'todo' || t.status === 'scheduled')
 
   if (inProgress.length + readOnly.length + other.length === 0) {
-    return <p className="text-base text-muted-foreground">No tasks on your list for this job.</p>
+    return <p className="text-base text-ink-muted">No tasks on your list for this job.</p>
   }
 
   return (
     <div className="flex flex-col gap-4 text-base">
-      <p className="text-muted-foreground">What did you work on today?</p>
+      <p className="text-ink-muted">What did you work on today?</p>
 
       {inProgress.length > 0 ? (
         <ul className="flex flex-col gap-3">
@@ -116,12 +116,12 @@ export function SlideTasks({
 
       {readOnly.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <h3 className="text-base font-semibold text-muted-foreground">Already blocked or in review</h3>
+          <h3 className="text-base font-semibold text-ink-muted">Already blocked or in review</h3>
           <ul className="flex flex-col gap-2">
             {readOnly.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3">
                 <span className="min-w-0 break-words font-medium">{t.title}</span>
-                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-ink-muted">
                   {statusLabel(t.status)}
                 </span>
               </li>
@@ -134,7 +134,7 @@ export function SlideTasks({
         <details open={other.some((t) => byId.has(t.id))} className="rounded-xl border bg-card">
           <summary className="flex h-12 cursor-pointer list-none items-center justify-between px-3.5 font-semibold">
             <span>Other tasks on this job ({other.length})</span>
-            <span aria-hidden className="text-muted-foreground">›</span>
+            <span aria-hidden className="text-ink-muted">›</span>
           </summary>
           <ul className="flex flex-col gap-3 px-3 pb-3">
             {other.map((t) => (

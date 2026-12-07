@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell } from 'lucide-react'
+import { Bell, Inbox } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -16,7 +16,9 @@ import { createClient } from '@/lib/supabase/client'
 type Notices = Awaited<ReturnType<typeof fetchNotices>>
 
 // Crew-safe: the bell in every header. The count re-reads every 30 s and on window focus; the list loads when opened.
-export function NotificationBell({ area }: { area: Area }) {
+// variant="tab" is the phone tab bar's Inbox: same queries and popover, only the trigger's shape changes. Its name starts
+// with unreadLabel(count) like the bell's and ends with the visible "Inbox" (WCAG 2.5.3 label in name).
+export function NotificationBell({ area, variant = 'icon' }: { area: Area; variant?: 'icon' | 'tab' }) {
   const [open, setOpen] = useState(false)
   const router = useRouter()
   const qc = useQueryClient()
@@ -44,22 +46,38 @@ export function NotificationBell({ area }: { area: Area }) {
   const badge = unreadBadge(count)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="ghost" className="relative size-11 shrink-0" aria-label={unreadLabel(count)} />}>
-        <Bell className="size-5" aria-hidden />
-        {badge && (
-          <span aria-hidden className="absolute top-1 right-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-medium text-primary-foreground">
-            {badge}
+      {variant === 'tab' ? (
+        <PopoverTrigger
+          render={<button type="button" aria-label={`${unreadLabel(count)}, Inbox`} className="flex h-[50px] w-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-ink-muted data-[popup-open]:text-navy" />}
+        >
+          <span className="relative">
+            <Inbox className="size-6" aria-hidden />
+            {badge && (
+              <span aria-hidden className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-red)] px-1 text-[10px] font-semibold text-white">
+                {badge}
+              </span>
+            )}
           </span>
-        )}
-      </PopoverTrigger>
+          <span>Inbox</span>
+        </PopoverTrigger>
+      ) : (
+        <PopoverTrigger render={<Button variant="ghost" className="relative size-11 shrink-0" aria-label={unreadLabel(count)} />}>
+          <Bell className="size-5" aria-hidden />
+          {badge && (
+            <span aria-hidden className="absolute top-1 right-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-medium text-primary-foreground">
+              {badge}
+            </span>
+          )}
+        </PopoverTrigger>
+      )}
       {/* On a phone the panel is the screen's width less 16px each side, and scrolls inside itself. */}
-      <PopoverContent align="end" collisionPadding={16} className="max-h-[70vh] w-[calc(100vw-32px)] overflow-y-auto text-base sm:w-96" aria-label="Notifications">
+      <PopoverContent align="end" side={variant === 'tab' ? 'top' : 'bottom'} collisionPadding={16} className="max-h-[70vh] w-[calc(100vw-32px)] overflow-y-auto text-base sm:w-96" aria-label="Notifications">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">Notifications</span>
           <Button variant="outline" className="h-11 text-base" onClick={() => mark.mutate(null)}>Mark all read</Button>
         </div>
         {list.data ? (
-          list.data.length === 0 ? <p className="text-muted-foreground">Nothing yet.</p> : (
+          list.data.length === 0 ? <p className="text-ink-muted">Nothing yet.</p> : (
             <ul className="flex flex-col">
               {list.data.map((n) => {
                 const line = noticeLine(n, area)
@@ -72,7 +90,7 @@ export function NotificationBell({ area }: { area: Area }) {
                         if (line.href) router.push(line.href)
                       }}>
                       <span>{line.text}</span>
-                      <span className="font-normal text-muted-foreground">{new Date(n.created_at).toLocaleString([], { timeZone: PHOENIX })}</span>
+                      <span className="font-normal text-ink-muted">{new Date(n.created_at).toLocaleString([], { timeZone: PHOENIX })}</span>
                     </button>
                   </li>
                 )
@@ -80,7 +98,7 @@ export function NotificationBell({ area }: { area: Area }) {
             </ul>
           )
         ) : list.isError ? <LoadError phone what="your notices" onRetry={() => list.refetch()} />
-          : <p className="text-muted-foreground">Loading…</p>}
+          : <p className="text-ink-muted">Loading…</p>}
       </PopoverContent>
     </Popover>
   )

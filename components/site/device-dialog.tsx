@@ -186,7 +186,7 @@ function Body({ device, replaces, propertyId, customerId, siteDevices, events, j
             <div className="flex flex-col gap-1">
               <label htmlFor={`${uid}port`} className="text-sm font-medium">Port</label>
               <Input id={`${uid}port`} value={f.switch_port} onChange={(e) => set('switch_port', e.target.value)} />
-              {defaults?.port ? <p className="text-xs text-muted-foreground">Next free port: {defaults.port}</p> : null}
+              {defaults?.port ? <p className="text-xs text-ink-muted">Next free port: {defaults.port}</p> : null}
             </div>
             {text('vlan', 'VLAN', { inputMode: 'numeric' })}
             {text('patch_panel', 'Patch panel')}
@@ -222,7 +222,7 @@ function Body({ device, replaces, propertyId, customerId, siteDevices, events, j
             <div className="flex flex-col gap-1">
               <label htmlFor={`${uid}warranty`} className="text-sm font-medium">Warranty ends</label>
               <Input id={`${uid}warranty`} type="date" value={office.warranty_ends} onChange={(e) => setOffice((o) => ({ ...o, warranty_ends: e.target.value }))} />
-              <p className="text-xs text-muted-foreground">Empty: install date plus the item&apos;s warranty months</p>
+              <p className="text-xs text-ink-muted">Empty: install date plus the item&apos;s warranty months</p>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={`${uid}replaces`} className="text-sm font-medium">Replaces</label>
@@ -284,15 +284,15 @@ function DeviceFiles({ device, customerId }: { device: Device; customerId: strin
         <Button size="sm" variant="outline" className="ml-auto" onClick={() => photo.current?.click()}>Add photo</Button>
         <Button size="sm" variant="outline" onClick={() => config.current?.click()}>Add config file</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Photos are crew files; config files are office only.</p>
-      {upload.isPending && <p className="text-sm text-muted-foreground">Uploading…</p>}
-      {files.length === 0 ? <p className="text-sm text-muted-foreground">No photos or files yet.</p> : (
+      <p className="text-xs text-ink-muted">Photos are crew files; config files are office only.</p>
+      {upload.isPending && <p className="text-sm text-ink-muted">Uploading…</p>}
+      {files.length === 0 ? <p className="text-sm text-ink-muted">No photos or files yet.</p> : (
         <ul className="flex flex-col text-sm">
           {files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-x-3 border-b py-1.5">
               {f.url ? <a className="min-w-0 flex-1 break-all underline" href={f.url} target="_blank" rel="noreferrer">{f.file_name}</a>
-                : <span className="min-w-0 flex-1 break-all text-muted-foreground">{f.file_name} (not available)</span>}
-              <span className="text-muted-foreground">{f.kind === 'crew' ? 'Crew' : 'Office'}</span>
+                : <span className="min-w-0 flex-1 break-all text-ink-muted">{f.file_name} (not available)</span>}
+              <span className="text-ink-muted">{f.kind === 'crew' ? 'Crew' : 'Office'}</span>
             </li>
           ))}
         </ul>
@@ -322,11 +322,11 @@ function DeviceHistory({ device, events, jobLabel, personName, onAdded }: {
       <ul className="flex flex-col gap-1 text-sm">
         {events.map((e) => (
           <li key={e.id} className="break-words">
-            <span className="text-muted-foreground tabular-nums">{e.happened_on}</span> {kindLabel(e.kind)}{e.body ? ` · ${e.body}` : ''}
-            {e.author_name ? <span className="text-muted-foreground"> ({e.author_name})</span> : null}
+            <span className="text-ink-muted tabular-nums">{e.happened_on}</span> {kindLabel(e.kind)}{e.body ? ` · ${e.body}` : ''}
+            {e.author_name ? <span className="text-ink-muted"> ({e.author_name})</span> : null}
           </li>
         ))}
-        <li className="break-words text-muted-foreground">{installed}</li>
+        <li className="break-words text-ink-muted">{installed}</li>
       </ul>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
         <div className="flex flex-col gap-1">

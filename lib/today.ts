@@ -1,15 +1,18 @@
 // Crew-safe pure logic for the tech Today screen (/my). Imports zero money modules.
 import { jobLabel } from '@/lib/job-common'
 import { addDaysKey, toLocalDateKey, type ScheduleVisit } from '@/lib/schedule'
-import type { MyJobCard } from '@/lib/tech'
+import { PHOENIX } from '@/lib/az-clock'
+import type { MyJobCard, MyTaskRow } from '@/lib/tech'
 import { localDay } from '@/lib/time'
 
 export interface TodayCard {
   jobId: string
+  scheduleId: string | null   // the visit's, for its crew; null for a job card with no visit
   jobLabel: string
   title: string
   address: string
   startsAt: string | null
+  endsAt: string | null
   allDay: boolean
   phone: string | null
   contact: string
@@ -41,10 +44,12 @@ function cardFromJob(job: MyJobCard, current: boolean): TodayCard {
   const contact = job.site_contact ?? ''
   return {
     jobId: job.id,
+    scheduleId: null,
     jobLabel: jobLabel(job.job_number, job.phase_no),
     title: job.title,
     address: job.site_address,
     startsAt: null,
+    endsAt: null,
     allDay: false,
     phone: phoneFrom(contact),
     contact,
@@ -57,10 +62,12 @@ function cardFromVisit(v: ScheduleVisit, fallbackJob: MyJobCard | undefined, cur
   const contact = j.site_contact ?? fallbackJob?.site_contact ?? ''
   return {
     jobId: j.id,
+    scheduleId: v.id,
     jobLabel: jobLabel(j.job_number, j.phase_no),
     title: j.title,
     address: j.site_address,
     startsAt: v.starts_at,
+    endsAt: v.ends_at,
     allDay: v.all_day,
     phone: phoneFrom(contact),
     contact,
@@ -138,4 +145,17 @@ export function todayCards(
   const route = [...todayEarliest.values()].map((v) => cardFromVisit(v, jobsById.get(v.job!.id), v.job!.id === openJobId))
 
   return { now: nowCard, later, tomorrow, otherJobs, route }
+}
+
+// "Good morning" before noon, "Good afternoon" before 5 pm, else "Good evening", on Arizona's clock.
+export function greeting(now: Date): string {
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: PHOENIX, hour: 'numeric', hourCycle: 'h23' }).format(now))
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+// Today's Due list: the tasks due today or overdue (fetchMyJobs leaves out only done), and how many are already
+// Finished (sent for review).
+export function dueToday<R extends Pick<MyTaskRow, 'when' | 'status'>>(rows: R[]): { rows: R[]; finished: number } {
+  const due = rows.filter((r) => r.when === 'overdue' || r.when === 'today')
+  return { rows: due, finished: due.filter((r) => r.status === 'review').length }
 }

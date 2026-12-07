@@ -45,6 +45,7 @@ export interface HomeProblemRow {
   status: Database['public']['Tables']['roadblocks']['Row']['status']
   reason: string
   created_at: string
+  task_id?: string | null // set: the problem holds up that task ("blocks work")
   job: HomeJobRef | null
 }
 
@@ -76,6 +77,7 @@ export interface HomeOpenEntryRow {
   user_id: string
   started_at: string
   ended_at: string | null
+  task?: { status: Database['public']['Enums']['task_status'] } | null
   job: HomeJobRef | null
 }
 
@@ -458,20 +460,53 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
   })
 }
 
-export function onSiteNow(
-  openEntries: HomeOpenEntryRow[],
-  profiles: HomeProfileRow[],
-  now: Date,
-): { name: string; job: string; since: string }[] {
+export interface OnSite { userId: string; name: string; initials: string; jobId: string; job: string; since: string; blocked: boolean }
+
+const initialsOf = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?'
+
+// Who is checked in now, earliest first; blocked when the task they checked in on is Blocked.
+export function onSiteNow(openEntries: HomeOpenEntryRow[], profiles: HomeProfileRow[], now: Date): OnSite[] {
   const names = new Map(profiles.map((p) => [p.id, p.full_name]))
   return openEntries
     .filter((e) => e.ended_at === null && !isStale(e, now))
     .sort((a, b) => a.started_at.localeCompare(b.started_at))
-    .map((e) => ({
-      name: names.get(e.user_id) ?? 'Crew member',
-      job: e.job ? (e.job.title || jobLabel(e.job.job_number, e.job.phase_no)) : 'Unknown job',
-      since: phoenixClock(e.started_at),
+    .map((e) => {
+      const name = names.get(e.user_id) || 'Crew member'
+      return {
+        userId: e.user_id,
+        name,
+        initials: initialsOf(name),
+        jobId: e.job_id,
+        job: e.job ? (e.job.title || jobLabel(e.job.job_number, e.job.phase_no)) : 'Unknown job',
+        since: phoenixClock(e.started_at),
+        blocked: e.task?.status === 'blocked',
+      }
+    })
+}
+
+export interface OpenProblem { id: string; jobId: string; label: string; reason: string; at: string; href: string; blocksWork: boolean }
+
+// Today's problems: open problems on active jobs (the same set as To do's Problem rows), newest first.
+export const openProblems = (problems: HomeProblemRow[]): OpenProblem[] =>
+  problems
+    .filter((p) => p.kind === 'problem' && p.status === 'open' && p.job?.status === 'active')
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((p) => ({
+      id: p.id, jobId: p.job_id, label: jobRowLabel(p.job!), reason: p.reason, at: p.created_at,
+      href: `/roadblocks?kind=problem&job=${p.job_id}`, blocksWork: !!p.task_id,
     }))
+
+// Proposals first sent in each of the last `weeks` Arizona weeks, oldest first (the Proposals out tile's trend line).
+export function sentByWeek(proposals: HomeProposalRow[], now: Date, weeks = 8): { week: string; count: number }[] {
+  const monday = mondayOfPhoenixWeek(now)
+  const out = Array.from({ length: weeks }, (_, i) => ({ week: addCalendarDays(monday, (i - weeks + 1) * 7), count: 0 }))
+  const first = Date.parse(`${out[0].week}T00:00:00Z`)
+  for (const p of proposals) {
+    if (!p.sent_at) continue
+    const i = Math.floor((Date.parse(`${phoenixDay(new Date(p.sent_at))}T00:00:00Z`) - first) / (7 * DAY_MS))
+    if (i >= 0 && i < weeks) out[i].count++
+  }
+  return out
 }
 
 // Sent, not yet accepted: what Open estimates adds up. A project row is only a heading.
@@ -503,7 +538,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     fetchAll((from, to) =>
       db
         .from('roadblocks')
-        .select('id, job_id, kind, status, reason, created_at, job:jobs(id, job_number, phase_no, title, status)')
+        .select('id, job_id, kind, status, reason, created_at, task_id, job:jobs(id, job_number, phase_no, title, status)')
         .eq('kind', 'problem')
         .eq('status', 'open')
         .order('created_at')
@@ -531,7 +566,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     fetchAll((from, to) =>
       db
         .from('time_entries')
-        .select('id, job_id, user_id, started_at, ended_at, job:jobs(id, job_number, phase_no, title, status)')
+        .select('id, job_id, user_id, started_at, ended_at, task:tasks(status), job:jobs(id, job_number, phase_no, title, status)')
         .is('ended_at', null)
         .order('started_at')
         .order('id')

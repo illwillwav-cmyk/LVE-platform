@@ -47,7 +47,7 @@ test('the office sends the proposal', async ({ page }) => {
   await signIn(page)
   await page.goto(`/estimates/${ids.estimate}`)
   await page.getByRole('tab', { name: 'Proposal' }).click()
-  await page.getByRole('button', { name: 'Create link' }).click()
+  await page.getByRole('button', { name: 'Lock and download' }).click()
   const anyway = page.getByRole('dialog').getByRole('button', { name: 'Send anyway' })
   if (await anyway.isVisible({ timeout: 3000 }).catch(() => false)) await anyway.click()
   await expect(page.getByLabel('Status')).toContainText(/sent/i)

@@ -60,9 +60,9 @@ function TaskCard({ task, profiles, today, showJob, jobHref, lineItems, onStatus
         <span className="min-w-0 flex-1 break-words">{task.title}</span>
         {task.punch && <Badge variant="outline">Punch</Badge>}
       </div>
-      {task.status === 'blocked' && <span className="text-xs break-words text-muted-foreground">{task.blockedBy?.reason ?? 'No reason recorded'}</span>}
+      {task.status === 'blocked' && <span className="text-xs break-words text-ink-muted">{task.blockedBy?.reason ?? 'No reason recorded'}</span>}
       {showJob && (
-        <Link href={jobHref(task.job.id)} className="self-start text-xs text-muted-foreground underline" onClick={stop} onMouseDown={stop} onTouchStart={stop} onKeyDown={stop}>
+        <Link href={jobHref(task.job.id)} className="self-start text-xs text-ink-muted underline" onClick={stop} onMouseDown={stop} onTouchStart={stop} onKeyDown={stop}>
           {jobLabel(task.job.job_number, task.job.phase_no)} · {task.job.title}
         </Link>
       )}
@@ -80,7 +80,7 @@ function TaskCard({ task, profiles, today, showJob, jobHref, lineItems, onStatus
           {lineItems.length} item{lineItems.length === 1 ? '' : 's'}
         </span>
       )}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
         {names.map((n, i) => (
           <span key={i} title={n} className="rounded-full bg-muted px-1.5 py-0.5 font-medium">{initials(n)}</span>
         ))}
@@ -129,7 +129,7 @@ function Column({ status, label, count, outlined, children }: {
       data-column={status}
       className={`flex min-w-64 flex-1 flex-col gap-2 rounded-md bg-muted/50 p-2 ${outlined ? 'outline-2 outline-ring' : ''}`}
     >
-      <h3 className="text-sm font-medium">{label} <span className="font-normal text-muted-foreground">{count}</span></h3>
+      <h3 className="text-sm font-medium">{label} <span className="font-normal text-ink-muted">{count}</span></h3>
       {children}
     </section>
   )

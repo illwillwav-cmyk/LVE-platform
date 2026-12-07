@@ -62,7 +62,7 @@ export async function GET(request: Request) {
 
 // {action:'dismiss', noteKind, id} → Not a password.  {action:'move', noteKind, id, lines, propertyId, login fields} → Move to vault.
 export async function POST(request: Request) {
-  const ctx = await vaultRequest(request, { office: true })
+  const ctx = await vaultRequest(request, { office: true, write: true })
   if (ctx instanceof Response) return ctx
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const kind = body?.noteKind

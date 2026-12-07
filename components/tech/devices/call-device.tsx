@@ -36,17 +36,17 @@ export function CallDevice({ deviceId }: { deviceId: string }) {
     <TechCard className="flex flex-col gap-2">
       <h2 className="font-semibold">This call is about</h2>
       <p className="font-medium break-words">{d.label || 'No label'} · {d.location}</p>
-      <p className="break-words text-muted-foreground">
+      <p className="break-words text-ink-muted">
         {[[d.manufacturer, d.model].filter(Boolean).join(' '), d.serial && `Serial ${d.serial}`, d.ip].filter(Boolean).join(' · ') || 'No details recorded'}
       </p>
       <h3 className="font-semibold">History</h3>
       <ul className="flex flex-col gap-1">
         {events.map((e) => (
           <li key={e.id} className="break-words">
-            <span className="text-muted-foreground">{formatDay(e.happened_on)}</span> {KIND_WORDS[e.kind]}{e.body ? `: ${e.body}` : ''}
+            <span className="text-ink-muted">{formatDay(e.happened_on)}</span> {KIND_WORDS[e.kind]}{e.body ? `: ${e.body}` : ''}
           </li>
         ))}
-        <li className="break-words"><span className="text-muted-foreground">{formatDay(d.installed_on)}</span> Installed</li>
+        <li className="break-words"><span className="text-ink-muted">{formatDay(d.installed_on)}</span> Installed</li>
       </ul>
     </TechCard>
   )

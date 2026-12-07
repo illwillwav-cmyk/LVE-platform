@@ -3,7 +3,7 @@ import { noticeLine, unreadBadge, unreadLabel, type Area, type NoticeRow } from 
 
 const base: NoticeRow = {
   id: 'n1', created_at: '2026-11-15T10:00:00Z', recipient_id: null, to_leads: true, kind: 'roadblock_raised', detail: '',
-  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null,
+  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null, rfi_id: null,
   job: { id: 'j1', job_number: 1001, phase_no: null },
   roadblock: { reason: 'No power at the head end', task: { title: 'Pull cable' } },
   request: null, revision: null, review: null,
@@ -115,4 +115,12 @@ it('tells the estimator a follow-up went out, office only', () => {
   expect(noticeLine(n, 'office')).toEqual({ text: 'Follow-up emailed to jane@example.com: Lobby cameras', href: '/estimates/e1?tab=proposal' })
   expect(noticeLine(n, 'tech').href).toBeNull()
   expect(noticeLine({ ...n, followUp: null }, 'office').href).toBeNull()
+})
+
+it('tells the office an RFI was answered, and by whom', () => {
+  const n: NoticeRow = { ...base, kind: 'rfi_answered', actor_id: null, actor_name: '', to_leads: false, recipient_id: 'u-o', job_id: null, job: null,
+    roadblock_id: null, roadblock: null, rfi_id: 'f1', rfi: { id: 'f1', number: 'RFI-1001-1', answered_name: 'Jane Doe' } }
+  expect(noticeLine(n, 'office')).toEqual({ text: 'RFI answered: RFI-1001-1 answered by Jane Doe', href: '/rfis/f1' })
+  expect(noticeLine(n, 'field').href).toBeNull()
+  expect(noticeLine({ ...n, rfi: null }, 'office').href).toBeNull()
 })

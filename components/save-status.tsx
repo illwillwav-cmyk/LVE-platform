@@ -26,7 +26,7 @@ export function SaveStatus() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [pending])
   return (
-    <span role="status" className={`text-sm whitespace-nowrap ${pending && held ? 'font-medium text-amber-700' : 'text-muted-foreground'}`}>
+    <span role="status" className={`text-sm whitespace-nowrap ${pending && held ? 'font-medium text-amber-700' : 'text-ink-muted'}`}>
       {/* One line always: the short form on phones and tablets, the full sentence on wider screens. */}
       <span className="lg:hidden">{!pending ? 'Saved' : held ? 'Offline' : 'Saving…'}</span>
       <span className="hidden lg:inline">

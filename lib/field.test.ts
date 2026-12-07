@@ -52,6 +52,15 @@ describe('fieldHome', () => {
     })
   })
 
+  it('shows a job nobody leads, with its open task and problem (office sees every active job)', () => {
+    const home = fieldHome({
+      jobs: [job(1001)],
+      tasks: [task('t', 1001, 'todo', '2026-11-01T10:00:00Z')],
+      roadblocks: [open('r', 1001, '2026-11-02T10:00:00Z', 't')],
+    })
+    expect(home.jobs.map((j) => [j.job_number, j.openTasks, j.openRoadblocks])).toEqual([[1001, 1, 1]])
+  })
+
   it('Needs a look: open roadblocks across active jobs only, oldest first', () => {
     const home = fieldHome({
       jobs: [job(1001), job(1002)],

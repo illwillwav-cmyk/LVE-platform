@@ -2,9 +2,10 @@
 // Office home widget: each active job's hours logged against its bid hours (job costing's jobCost, as on /costs).
 import Link from 'next/link'
 import { useState } from 'react'
-import { CARD, HEADING, PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
+import { PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
 import { useDashboard } from '@/components/home/widgets/use-dashboard'
 import { LoadError } from '@/components/load-error'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { CONTROL } from '@/components/home/widgets/placeholder-rows'
 import { Button } from '@/components/ui/button'
 import { laborFigure } from '@/lib/dashboard'
@@ -19,8 +20,8 @@ export function LaborWidget() {
   const labor = q.data?.labor
   const rows = labor ? (showAll ? labor.rows : labor.rows.slice(0, TOP)) : []
   return (
-    <section aria-labelledby="labor-heading" className={CARD}>
-      <h2 id="labor-heading" className={HEADING}>Labor: bid vs actual</h2>
+    <StudioCard title="Labor: bid vs actual" className="h-full">
+      <div className={`${CARD_BODY} flex flex-col gap-3`}>
       {q.isPending ? <PlaceholderRows count={3} /> : q.isError || !labor ? <LoadError what="labor" onRetry={() => q.refetch()} /> : (
         <>
           <p className="text-sm tabular-nums" data-testid="labor-week">
@@ -51,6 +52,7 @@ export function LaborWidget() {
           )}
         </>
       )}
-    </section>
+      </div>
+    </StudioCard>
   )
 }

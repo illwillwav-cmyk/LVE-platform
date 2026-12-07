@@ -14,7 +14,7 @@ import { roundToScale } from '@/lib/money'
 import type { EstimateTotals } from '@/lib/pricing'
 import { createClient } from '@/lib/supabase/client'
 import type { Pt, Rotation } from '@/lib/takeoff/geometry'
-import { paletteRows } from '@/lib/takeoff/palette'
+import { itemDevices, lineDevice, paletteRows } from '@/lib/takeoff/palette'
 import { polylineLength, replacesTypedQuantity } from '@/lib/takeoff/quantity'
 import { geomOf, type SheetImages } from '@/lib/takeoff/render-plan'
 import { imageSigner } from '@/lib/takeoff/sheet-images'
@@ -43,7 +43,8 @@ export function TakeoffView(props: {
   const active = data.lines.find((l) => l.id === props.activeLineId) ?? null
   const [filter, setFilter] = useState(''), [onlyActive, setOnlyActive] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const rows = paletteRows(data, sheetId ?? null, filter)
+  const items = useMemo(() => itemDevices(props.library.items), [props.library.items])
+  const rows = paletteRows(data, sheetId ?? null, filter, items)
   const choose = (id: string) => { setChosen(id); setPicking(null); setPicked(null); setScaleOpen(false); setSelectedId(null) }
 
   // A run being drawn for the active length line on this sheet. Changing sheet or active line discards it; nothing is saved
@@ -128,7 +129,7 @@ export function TakeoffView(props: {
     const l = data.lines.find((x) => x.id === m.line_id)
     if (!l) return []
     const label = m.points.length > 1 ? `${l.description} run, ${roundToScale(polylineLength(m.points) * (ftPerPt ?? 0), 2)} ft` : `${l.description} marker`
-    return [{ id: m.id, lineId: m.line_id, points: m.points, style: l.takeoff_style ?? 0, label }]
+    return [{ id: m.id, lineId: m.line_id, points: m.points, style: l.takeoff_style ?? 0, label, ...(l.measure === 'count' && lineDevice(l, items)) }]
   })
   // Only a mark on screen can be selected (and so deleted): Show only the active item may have hidden it.
   const selected = marks.some((m) => m.id === selectedId) ? selectedId : null
@@ -140,7 +141,7 @@ export function TakeoffView(props: {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3 min-h-[480px] lg:h-[calc(100dvh-13rem)] lg:grid-cols-[200px_minmax(0,1fr)_300px]">
+    <div className="grid grid-cols-1 gap-3 min-h-[480px] lg:h-[calc(100dvh-16rem)] lg:grid-cols-[200px_minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-2 lg:min-h-0">
         <ImportDialog data={data} readOnly={readOnly} />
         <SheetStrip data={data} signer={signer} currentId={sheet?.id ?? null} onSelect={choose} readOnly={readOnly}
@@ -171,7 +172,7 @@ export function TakeoffView(props: {
               : <Button variant="ghost" size="sm" className={label ? '' : showNeedScale ? 'text-amber-700 ring-2 ring-amber-500' : 'text-amber-600'}
                 onClick={() => setScaleOpen(true)}>{label ?? 'No scale'}</Button>}
           </>}>
-          <MarksLayer marks={marks} selectedId={selected} readOnly={readOnly}
+          <MarksLayer marks={marks} selectedId={selected} readOnly={readOnly} turn={(sheet.page_rotate + sheet.rotation) % 360}
             draft={draft && { points: hover ? [...draft.points, hover] : draft.points, style: active?.takeoff_style ?? 0 }}
             onSelect={(id) => { setSelectedId(id); props.onActiveLine(data.marks.find((m) => m.id === id)?.line_id ?? null) }}
             onMove={(id, points) => markEdit({ type: 'mark.update', id, points })} />
@@ -194,7 +195,8 @@ export function TakeoffView(props: {
       )}
       <Palette data={data} rows={rows} library={props.library} activeLineId={active?.id ?? null} onActive={props.onActiveLine}
         filter={filter} onFilter={setFilter} onlyActive={onlyActive} onOnlyActive={setOnlyActive} readOnly={readOnly}
-        onAdd={(line, components) => { edit({ type: 'line.add', line, components }); props.onActiveLine(line.id) }} />
+        onAdd={(line, components) => { edit({ type: 'line.add', line, components }); props.onActiveLine(line.id) }}
+        onLineStyle={(id, style) => edit({ type: 'line.update', id, patch: { device_style: style } })} />
       {/* Unmounted while picking, so no closing dialog's backdrop is left over the sheet to catch the first click. */}
       {sheet && !readOnly && !picking && (
         <ScaleDialog key={`scale-${sheet.id}`} open={scaleOpen} sheetName={sheet.name} ftPerPt={ftPerPt} userUnit={sheet.user_unit} picked={picked}

@@ -30,9 +30,9 @@ function AccessNotes({ propertyId, customerId, onAllNotes }: { propertyId: strin
     <div className="flex flex-col gap-1.5">
       <h3 className="flex items-center gap-1.5 font-semibold"><KeyRound className="size-4" aria-hidden />Getting in</h3>
       {!info.data ? (
-        <p className="text-muted-foreground">{info.isError ? 'Could not load the site notes.' : 'Loading…'}</p>
+        <p className="text-ink-muted">{info.isError ? 'Could not load the site notes.' : 'Loading…'}</p>
       ) : notes.length === 0 ? (
-        <p className="text-muted-foreground">No door codes or access notes for this site.</p>
+        <p className="text-ink-muted">No door codes or access notes for this site.</p>
       ) : (
         <ul className="flex flex-col gap-1.5" aria-label="Access notes">
           {notes.slice(0, 4).map((m) => (
@@ -72,7 +72,7 @@ export function BeforeYouGo({
 
       {job.site_contact ? (
         <div className="flex flex-col gap-2">
-          <p className="break-words"><span className="text-muted-foreground">Site contact: </span>{job.site_contact}</p>
+          <p className="break-words"><span className="text-ink-muted">Site contact: </span>{job.site_contact}</p>
           {phone ? (
             <div className="flex gap-2">
               <Button variant="outline" className="h-11 flex-1 gap-1.5 text-base" render={<a href={`tel:${phone}`} />}>

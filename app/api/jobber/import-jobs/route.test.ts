@@ -3,6 +3,7 @@ import { ForbiddenError, requireOffice } from '@/lib/auth'
 import { importJobsPage, syncCustomers } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { restripJobberNotes, stripIncoming } from '@/lib/vault-strip'
+import { viewingAsRefusal } from '@/lib/view-as'
 import { POST } from './route'
 
 const { admin, update, conn, connErr } = vi.hoisted(() => {
@@ -22,6 +23,7 @@ vi.mock('@/lib/auth', () => {
   class ForbiddenError extends Error {}
   return { ForbiddenError, requireOffice: vi.fn() }
 })
+vi.mock('@/lib/view-as', () => ({ viewingAsRefusal: vi.fn(async () => null) }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
 vi.mock('@/lib/jobber', () => ({ getJobberClient: () => ({}) }))
 vi.mock('@/lib/jobber/sync', () => ({ syncCustomers: vi.fn(), importJobsPage: vi.fn() }))
@@ -39,6 +41,15 @@ describe('POST /api/jobber/import-jobs', () => {
     admin.rpc.mockResolvedValue({ data: true, error: null })
     update.mockResolvedValue({ error: null })
     vi.mocked(importJobsPage).mockResolvedValue(page)
+  })
+
+  it('409 while viewing as someone (read only), touching nothing', async () => {
+    vi.mocked(viewingAsRefusal).mockResolvedValueOnce({ ok: false, message: 'Viewing as Sam: read only.' })
+    const res = await post({})
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'Viewing as Sam: read only.' })
+    expect(admin.rpc).not.toHaveBeenCalled()
+    expect(importJobsPage).not.toHaveBeenCalled()
   })
 
   it('403 for anyone but the office', async () => {

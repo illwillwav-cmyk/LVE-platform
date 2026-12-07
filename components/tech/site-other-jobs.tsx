@@ -23,8 +23,8 @@ export function SiteOtherJobs({ jobId, text = 'text-base' }: { jobId: string; te
     staleTime: 5 * 60_000,
   })
   if (!load.data) return load.isError ? <LoadError phone what="the other jobs at this site" onRetry={() => load.refetch()} />
-    : <p className="text-muted-foreground">Loading…</p>
-  if (load.data.length === 0) return <p className="text-muted-foreground">No other jobs at this site.</p>
+    : <p className="text-ink-muted">Loading…</p>
+  if (load.data.length === 0) return <p className="text-ink-muted">No other jobs at this site.</p>
   return (
     <ul className={`flex flex-col gap-2 ${text}`}>
       {load.data.map((j) => <OtherJobItem key={j.id} job={j} />)}
@@ -38,9 +38,9 @@ function OtherJobItem({ job }: { job: OtherJob }) {
       {/* Closed until opened, so a site with many old jobs stays short; the content loads only then. */}
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3">
-          <span className="font-mono text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
+          <span className="font-mono text-ink-muted">{jobLabel(job.job_number, job.phase_no)}</span>
           <span className="min-w-0 flex-1 break-words">{job.title}</span>
-          {job.status !== 'active' && <span className="text-muted-foreground capitalize">{job.status}</span>}
+          {job.status !== 'active' && <span className="text-ink-muted capitalize">{job.status}</span>}
         </summary>
         <OtherJobBody jobId={job.id} />
       </details>
@@ -53,7 +53,7 @@ function OtherJobBody({ jobId }: { jobId: string }) {
   const prints = useQuery({ queryKey: ['job-prints', jobId], queryFn: () => fetchJobFiles(createClient(), jobId, ['print']), staleTime: 5 * 60_000 })
   if (!log.data || !prints.data) {
     return log.isError || prints.isError ? <LoadError phone what="this job" onRetry={() => { log.refetch(); prints.refetch() }} />
-      : <p className="px-3 pb-3 text-muted-foreground">Loading…</p>
+      : <p className="px-3 pb-3 text-ink-muted">Loading…</p>
   }
   const { notes, reports } = log.data
   return (
@@ -65,7 +65,7 @@ function OtherJobBody({ jobId }: { jobId: string }) {
             {prints.data.map((f) => (
               <li key={f.id}>
                 {f.url ? <a href={f.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center break-all underline">{f.file_name}</a>
-                  : <span className="flex min-h-11 items-center break-all text-muted-foreground">{f.file_name} (not available)</span>}
+                  : <span className="flex min-h-11 items-center break-all text-ink-muted">{f.file_name} (not available)</span>}
               </li>
             ))}
           </ul>
@@ -88,7 +88,7 @@ function OtherJobBody({ jobId }: { jobId: string }) {
           </ul>
         </div>
       )}
-      {prints.data.length + notes.length + reports.length === 0 && <p className="text-muted-foreground">Nothing written on this job yet.</p>}
+      {prints.data.length + notes.length + reports.length === 0 && <p className="text-ink-muted">Nothing written on this job yet.</p>}
     </div>
   )
 }

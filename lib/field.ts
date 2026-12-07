@@ -1,4 +1,4 @@
-// Supervisor only: the field app's home. Crew-safe: zero money/pricing imports.
+// The field app's home: supervisors, and office in field mode (no read here is scoped to the viewer). Crew-safe: zero money/pricing imports.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import { jobLabel } from '@/lib/job-common'
@@ -105,7 +105,7 @@ const phoenixClockFmt = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
 })
 
-// Row-level security already limits a supervisor to active jobs; the filter keeps the home the same for anyone else.
+// Row-level security already limits a supervisor to active jobs; office gets all active jobs, whoever leads them.
 export async function fetchFieldHome(db: SupabaseClient<Database>): Promise<FieldHome> {
   const [jobs, tasks, roadblocks, assignees, openEntries, techs] = await Promise.all([
     fetchAll((from, to) =>

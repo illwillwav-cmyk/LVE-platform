@@ -9,11 +9,11 @@ import { formatCents, formatHoursShort } from '@/lib/money'
 import { createClient } from '@/lib/supabase/client'
 
 const money = (c: number | null) => (c === null ? '—' : formatCents(c))
-const dash = <span className="text-muted-foreground">–</span>
+const dash = <span className="text-ink-muted">–</span>
 
 function Notes({ cost }: { cost: JobCost }) {
   return (
-    <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-1 text-sm text-ink-muted">
       {cost.uncostedLines > 0 && (
         <p>{cost.uncostedLines} material {cost.uncostedLines === 1 ? 'line has' : 'lines have'} no cost. {cost.uncostedLines === 1 ? 'It counts' : 'They count'} as $0.</p>
       )}
@@ -31,7 +31,7 @@ function NoEstimate({ cost }: { cost: JobCost }) {
         Hours used {formatHoursShort(cost.actual.hours)} · Labor cost {money(cost.actual.labourCents)} · Material {formatCents(cost.actual.materialCents)}
         {' · '}Cost to date {money(cost.actual.costCents)}
       </p>
-      {cost.actual.labourCents === null && <p className="text-muted-foreground">No bid labor rate on this job: labor cost isn&rsquo;t shown.</p>}
+      {cost.actual.labourCents === null && <p className="text-ink-muted">No bid labor rate on this job: labor cost isn&rsquo;t shown.</p>}
       <BilledToDate jobId={cost.jobId} />
       <Notes cost={cost} />
     </div>
@@ -63,7 +63,7 @@ export function CostsTab({ jobId }: { jobId: string }) {
       <div className="relative overflow-x-auto">{/* relative: the sr-only header text scrolls with the table, not the page */}
         <table className="w-full text-sm tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
           <thead>
-            <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+            <tr className="border-b text-left whitespace-nowrap text-ink-muted">
               <th className="py-1">Section</th><th className="text-right">Hours bid</th><th className="text-right">Used</th>
               <th className="text-right">Left</th><th className="text-right">Labor bid</th><th className="text-right">Actual</th>
               <th><span className="sr-only">State</span></th>

@@ -155,7 +155,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
           {fromSlot ? (
             <div className="flex flex-col gap-1">
               <span className="font-medium">Model</span>
-              <p className="break-words text-muted-foreground">{[f.manufacturer, f.model].filter(Boolean).join(' ') || 'Not set'}</p>
+              <p className="break-words text-ink-muted">{[f.manufacturer, f.model].filter(Boolean).join(' ') || 'Not set'}</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
@@ -173,7 +173,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
             <Input id={`${uid}location`} value={f.location} className={field} required aria-describedby={`${uid}locationhint`}
               aria-invalid={missingLocation && !f.location.trim()}
               onChange={(e) => set('location', e.target.value)} />
-            <p id={`${uid}locationhint`} className={missingLocation && !f.location.trim() ? 'text-destructive' : 'text-muted-foreground'}>
+            <p id={`${uid}locationhint`} className={missingLocation && !f.location.trim() ? 'text-destructive' : 'text-ink-muted'}>
               Say where it is, like Lobby ceiling NE
             </p>
           </div>
@@ -198,7 +198,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
           <div className="flex flex-col gap-1">
             <label htmlFor={`${uid}ip`} className="font-medium">IP</label>
             <Input id={`${uid}ip`} value={f.ip} inputMode="decimal" onChange={(e) => set('ip', e.target.value)} className={field} aria-describedby={`${uid}iphint`} />
-            <p id={`${uid}iphint`} className="text-muted-foreground">Add /24 for the subnet</p>
+            <p id={`${uid}iphint`} className="text-ink-muted">Add /24 for the subnet</p>
           </div>
           <div className="flex flex-col gap-1">
             <span className="font-medium">Photo</span>
@@ -222,7 +222,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
                 <label htmlFor={`${uid}port`} className="font-medium">Port</label>
                 <Input id={`${uid}port`} value={f.switch_port} className={field} aria-describedby={`${uid}porthint`}
                   onChange={(e) => { setTyped((t) => ({ ...t, port: true })); set('switch_port', e.target.value) }} />
-                {defaults?.port ? <p id={`${uid}porthint`} className="text-muted-foreground">Next free port: {defaults.port}</p> : null}
+                {defaults?.port ? <p id={`${uid}porthint`} className="text-ink-muted">Next free port: {defaults.port}</p> : null}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {text('patch_panel', 'Patch panel')}
@@ -282,7 +282,7 @@ export function DeviceSheet({ open, onOpenChange, job, userId, slot, device, sit
                 <label htmlFor={`${uid}login`} className="font-medium">Where the login is kept</label>
                 <Input id={`${uid}login`} value={f.login_ref} onChange={(e) => set('login_ref', e.target.value)} className={field}
                   aria-describedby={`${uid}loginhint`} autoComplete="off" />
-                <p id={`${uid}loginhint`} className="text-muted-foreground">Never type a password here</p>
+                <p id={`${uid}loginhint`} className="text-ink-muted">Never type a password here</p>
               </div>
               {device && (
                 <Link href={`/my/jobs/${job.id}?view=site&device=${device.id}`} className="inline-flex h-11 items-center self-start underline">

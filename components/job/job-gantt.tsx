@@ -1,5 +1,5 @@
 'use client'
-// Crew-safe: the job's Smart Gantt on the Plan tab (office edits targets; supervisors read). Hours only, no money.
+// Crew-safe: the job's Smart Gantt on the Timeline tab (office edits targets; supervisors read). Hours only, no money.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { GanttChart, type ChartRow } from '@/components/gantt/gantt-chart'
@@ -21,7 +21,7 @@ export function JobGantt({ jobId, canEdit }: { jobId: string; canEdit: boolean }
     onError: (e: Error) => toast.error(`Couldn’t save the dates — ${e.message}`),
   })
 
-  if (!data.data) return data.isError ? <LoadError what="the Gantt" onRetry={() => data.refetch()} /> : <p className="text-muted-foreground">Loading the Gantt…</p>
+  if (!data.data) return data.isError ? <LoadError what="the Gantt" onRetry={() => data.refetch()} /> : <p className="text-ink-muted">Loading the Gantt…</p>
   const { bars, job } = buildGantt({ today: phoenixToday(), ...data.data })
   const open = (id: string) => {
     const el = document.getElementById(`milestone-${id}`)
@@ -49,10 +49,10 @@ export function JobGantt({ jobId, canEdit }: { jobId: string; canEdit: boolean }
           {job.projection.kind === 'projected' ? `Projected finish ${dayText(job.projection.end)} · ` : ''}{projectionText(job.projection)}
         </span>
         {job.dailyHours !== null && (
-          <span className="text-muted-foreground">Crew pace {Math.round(job.dailyHours * 10) / 10} h a day · {Math.round(job.remainingHours * 10) / 10} of {Math.round(job.bidHours * 10) / 10} bid hours left</span>
+          <span className="text-ink-muted">Crew pace {Math.round(job.dailyHours * 10) / 10} h a day · {Math.round(job.remainingHours * 10) / 10} of {Math.round(job.bidHours * 10) / 10} bid hours left</span>
         )}
       </div>
-      {canEdit && bars.length > 0 && <p className="text-sm text-muted-foreground">Drag the ends of a milestone’s planned bar to set its target dates.</p>}
+      {canEdit && bars.length > 0 && <p className="text-sm text-ink-muted">Drag the ends of a milestone’s planned bar to set its target dates.</p>}
       <GanttChart rows={rows} label="Job Gantt" empty="Add a milestone to see the Gantt." />
     </section>
   )

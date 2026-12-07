@@ -11,6 +11,7 @@ import { BlockDialog } from '@/components/roadblock/block-dialog'
 import { NewTaskDialog } from '@/components/task/new-task-dialog'
 import { ScopeToTasksDialog } from '@/components/task/scope-to-tasks-dialog'
 import { TaskBoard } from '@/components/task/task-board'
+import { TaskDialog } from '@/components/task/task-dialog'
 import { TaskFilters } from '@/components/task/task-filters'
 import { localToday, officeJobHref, TaskList } from '@/components/task/task-list'
 import { Button } from '@/components/ui/button'
@@ -35,16 +36,19 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const queryClient = useQueryClient()
-  const key = tasksKey(jobId)
-  const mutationKey = useMemo(() => ['task-edit', jobId ?? 'all'], [jobId])
   const [today] = useState(localToday)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
   const [scopeOpen, setScopeOpen] = useState(false)
-  // A move to Blocked waits here for "What's blocking it?"; the rest of its patch (a board drop's place) is saved after.
-  const [blocking, setBlocking] = useState<{ task: Task; rest: Extract<TaskEdit, { type: 'task.update' }>['patch'] } | null>(null)
-
-  const load = useQuery({ queryKey: key, queryFn: () => fetchTasks(createClient(), jobId), refetchInterval: 15_000 })
+  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly)
+  // The people on this job's visits, for the pickers' "On this job".
+  const { data: visitCrew } = useQuery({
+    queryKey: ['job', jobId, 'visit-crew'], enabled: !!jobId,
+    queryFn: async () => {
+      const { data, error } = await createClient().from('job_schedule_assignees').select('user_id').eq('job_id', jobId!)
+      if (error) throw error
+      return [...new Set(data.map((a) => a.user_id))]
+    },
+  })
   const { data: lineItemsByTask } = useQuery({
     queryKey: taskLineItemsKey(jobId),
     queryFn: () => fetchTaskLineItems(createClient(), jobId),
@@ -65,48 +69,9 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
     },
   })
 
-  const tasks = useOptimisticData<Task[], TaskEdit>(key, mutationKey, applyTaskEdit)
-  const options = optimisticMutationOptions<Task[], TaskEdit>({
-    queryClient, queryKey: key, mutationKey, apply: applyTaskEdit,
-    // Saves run one at a time, so the cache already holds every earlier edit (a task is there before it is assigned).
-    mutationFn: (e) => saveTaskEdit(createClient(), queryClient.getQueryData<Task[]>(key) ?? [], e),
-    errorMessage: () => 'Couldn’t save the task. Your change was undone.',
-  })
-  const { mutate } = useMutation({
-    ...options,
-    onSuccess: (...args) => {
-      options.onSuccess?.(...args)
-      // The jobs list counts open tasks, the job's material list names its tasks, and the closeout counts punch items.
-      queryClient.invalidateQueries({ queryKey: ['jobs'] })
-      if (jobId) queryClient.invalidateQueries({ queryKey: ['job', jobId, 'task-titles'] })
-      if (jobId) queryClient.invalidateQueries({ queryKey: ['job-flow-meta', jobId] })   // Assign crew on the flow bar
-      queryClient.invalidateQueries({ queryKey: jobId ? closeoutKey(jobId) : ['closeout'] })
-    },
-    onError: (...args) => {
-      options.onError?.(...args)
-      // Usually someone else changed or deleted the task: show what is there now.
-      queryClient.invalidateQueries({ queryKey: key })
-    },
-  })
-
-  // A new task is numbered from the list as it is now, not as this render saw it.
-  const dispatch = (e: TaskEdit) => {
-    if (readOnly) return void toast.error('This job is cancelled. Its tasks cannot be changed.')
-    const now = readOptimistic(queryClient, key, mutationKey, applyTaskEdit) ?? []
-    if (asksWhyBlocked(e) && e.type === 'task.update') {
-      const task = now.find((t) => t.id === e.id)
-      // Already Blocked (a card reordered inside its column): nothing to ask.
-      if (task && task.status !== 'blocked') {
-        const rest = { ...e.patch }
-        delete rest.status
-        return setBlocking({ task, rest })
-      }
-    }
-    mutate(e.type === 'task.add' ? { ...e, task: atEnd(now, e.task) } : e)
-  }
 
   if (!tasks || !profiles || me === undefined || (jobId && !job)) {
-    return load.isError ? <LoadError what="the tasks" onRetry={() => load.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+    return load.isError ? <LoadError what="the tasks" onRetry={() => load.refetch()} /> : <p className="text-sm text-ink-muted">Loading…</p>
   }
 
   const filter = parseTaskFilter(new URLSearchParams(searchParams.toString()), me)
@@ -151,10 +116,10 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
           </div>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">Task titles and descriptions are visible to the crew. Never put prices in them.</p>
+      <p className="text-xs text-ink-muted">Task titles and descriptions are visible to the crew. Never put prices in them.</p>
       {view === 'board'
         ? <TaskBoard tasks={filterTasks(placed, filter)} allTasks={tasks} job={job} profiles={profiles} me={me} today={today} dispatch={dispatch} jobHref={jobHref} canDelete={canDelete} lineItemsByTask={lineItemsByTask} />
-        : <TaskList tasks={filterTasks(placed, filter)} allTasks={tasks} job={job} profiles={profiles} me={me} dispatch={dispatch} jobHref={jobHref} canDelete={canDelete} lineItemsByTask={lineItemsByTask} />}
+        : <TaskList tasks={filterTasks(placed, filter)} allTasks={tasks} job={job} profiles={profiles} me={me} dispatch={dispatch} jobHref={jobHref} canDelete={canDelete} lineItemsByTask={lineItemsByTask} visitCrew={visitCrew} />}
       <NewTaskDialog
         open={newTaskOpen}
         onClose={() => setNewTaskOpen(false)}
@@ -169,12 +134,95 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
         profiles={profiles}
         currentTaskCount={tasks.length}
       />
-      {blocking && (
-        <BlockDialog task={blocking.task} onClose={(blocked) => {
-          if (blocked && Object.keys(blocking.rest).length) mutate({ type: 'task.update', id: blocking.task.id, patch: blocking.rest })
-          setBlocking(null)
-        }} />
-      )}
+      {blockDialog}
     </div>
+  )
+}
+
+// One job's tasks (or every active job's) with their optimistic saves: what the list, the board and a task opened from
+// elsewhere (a plan pin) edit through. `blockDialog` asks "What's blocking it?" for a move to Blocked; render it.
+export function useTaskEdits(jobId?: string, readOnly?: boolean) {
+  const queryClient = useQueryClient()
+  const key = tasksKey(jobId)
+  const mutationKey = useMemo(() => ['task-edit', jobId ?? 'all'], [jobId])
+  // A move to Blocked waits here for "What's blocking it?"; the rest of its patch (a board drop's place) is saved after.
+  const [blocking, setBlocking] = useState<{ task: Task; rest: Extract<TaskEdit, { type: 'task.update' }>['patch'] } | null>(null)
+
+  const load = useQuery({ queryKey: key, queryFn: () => fetchTasks(createClient(), jobId), refetchInterval: 15_000 })
+  const tasks = useOptimisticData<Task[], TaskEdit>(key, mutationKey, applyTaskEdit)
+  const options = optimisticMutationOptions<Task[], TaskEdit>({
+    queryClient, queryKey: key, mutationKey, apply: applyTaskEdit,
+    // Saves run one at a time, so the cache already holds every earlier edit (a task is there before it is assigned).
+    mutationFn: (e) => saveTaskEdit(createClient(), queryClient.getQueryData<Task[]>(key) ?? [], e),
+    errorMessage: () => 'Couldn’t save the task. Your change was undone.',
+  })
+  const { mutate } = useMutation({
+    ...options,
+    onSuccess: (...args) => {
+      options.onSuccess?.(...args)
+      // The jobs list counts open tasks, the job's material list names its tasks, and the closeout counts punch items.
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      if (jobId) queryClient.invalidateQueries({ queryKey: ['job', jobId, 'task-titles'] })
+      if (jobId) queryClient.invalidateQueries({ queryKey: ['job-flow-meta', jobId] })   // Assign crew on the flow bar
+      queryClient.invalidateQueries({ queryKey: jobId ? closeoutKey(jobId) : ['closeout'] })
+    },
+    onError: (...args) => {
+      options.onError?.(...args)
+      // Usually someone else changed or deleted the task: show what is there now.
+      queryClient.invalidateQueries({ queryKey: key })
+    },
+  })
+
+  // A new task is numbered from the list as it is now, not as this render saw it.
+  const dispatch = (e: TaskEdit) => {
+    if (readOnly) return void toast.error('This job is cancelled. Its tasks cannot be changed.')
+    const now = readOptimistic(queryClient, key, mutationKey, applyTaskEdit) ?? []
+    if (asksWhyBlocked(e) && e.type === 'task.update') {
+      const task = now.find((t) => t.id === e.id)
+      // Already Blocked (a card reordered inside its column): nothing to ask.
+      if (task && task.status !== 'blocked') {
+        const rest = { ...e.patch }
+        delete rest.status
+        return setBlocking({ task, rest })
+      }
+    }
+    mutate(e.type === 'task.add' ? { ...e, task: atEnd(now, e.task) } : e)
+  }
+
+
+  const blockDialog = blocking && (
+    <BlockDialog task={blocking.task} onClose={(blocked) => {
+      if (blocked && Object.keys(blocking.rest).length) mutate({ type: 'task.update', id: blocking.task.id, patch: blocking.rest })
+      setBlocking(null)
+    }} />
+  )
+  return { load, tasks, dispatch, blockDialog }
+}
+
+// A job's task opened on its own (from a plan pin): the same dialog and saves as the task list.
+// readOnly (a cancelled job, View as): the dialog's controls are disabled, and nothing is saved.
+export function OpenTaskDialog({ jobId, taskId, canDelete, jobHref = officeJobHref, readOnly = false, onClose }: {
+  jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean; onClose: () => void
+}) {
+  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly)
+  const { data: profiles } = useQuery(profilesQuery)
+  if (load.isError) return <LoadError what="the task" onRetry={() => load.refetch()} />
+  const task = tasks?.find((t) => t.id === taskId)
+  return (
+    <>
+      {profiles && task && <TaskDialog task={task} profiles={profiles} dispatch={dispatch} onClose={onClose} canDelete={canDelete} jobHref={jobHref} readOnly={readOnly} />}
+      {blockDialog}
+    </>
+  )
+}
+
+// A task pin's "Open task" (office and /field): the task dialog over the pin.
+export function OpenTaskButton(props: { jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button className="h-11 text-base" onClick={() => setOpen(true)}>Open task</Button>
+      {open && <OpenTaskDialog {...props} onClose={() => setOpen(false)} />}
+    </>
   )
 }

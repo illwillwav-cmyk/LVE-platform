@@ -37,14 +37,13 @@ function signoffRow(kind: 'test_aim' | 'walkthrough', label: string, action: str
   return { kind, done: true, label, detail, action: null }
 }
 
-// Always four rows, in the design's order. `mine`: a tech's screen, where RLS shows only the punch items they are on,
-// so the row speaks for those alone.
-export function closeoutRows(d: CloseoutData, { mine = false } = {}): CloseoutRow[] {
+// Always four rows, in the design's order. The punch row counts the whole job's punch list, crew screens included.
+export function closeoutRows(d: CloseoutData): CloseoutRow[] {
   const find = (k: SignoffRow['kind']) => d.signoffs.find((s) => s.kind === k)
   const open = d.punch.filter((t) => t.status !== 'done').length
   const punch: CloseoutRow = {
-    kind: 'punch', done: open === 0, label: mine ? 'Your punch items' : 'Punch list clear',
-    detail: d.punch.length === 0 ? (mine ? 'No punch items for you' : 'No punch items')
+    kind: 'punch', done: open === 0, label: 'Punch list clear',
+    detail: d.punch.length === 0 ? 'No punch items'
       : open > 0 ? `${open} open of ${d.punch.length}` : `All ${d.punch.length} done`,
     action: open === 0 ? null : 'Add punch item',
   }
@@ -64,6 +63,18 @@ export function closeoutRows(d: CloseoutData, { mine = false } = {}): CloseoutRo
 
 // Every row done; mirrors private.closeout_ready.
 export const closeoutReady = (d: CloseoutData) => closeoutRows(d).every((r) => r.done)
+
+// The Readiness card: rows done of four (the ring), recorded of expected devices (null when none are expected), and the
+// punch list's open of total.
+export function closeoutReadiness(d: CloseoutData, devices: { recorded: number; expected: number } | null) {
+  const rows = closeoutRows(d)
+  const done = rows.filter((r) => r.done).length
+  return {
+    done, total: rows.length, pct: Math.round((done / rows.length) * 100),
+    devices: devices && devices.expected > 0 ? devices : null,
+    punch: { open: d.punch.filter((t) => t.status !== 'done').length, total: d.punch.length },
+  }
+}
 
 // The day the customer signed the walkthrough, on Arizona's calendar, else today.
 export function defaultWarrantyStart(d: CloseoutData, today: string): string {
@@ -89,7 +100,6 @@ export const formatDay = (day: string) => plainDayFmt.format(new Date(`${day}T00
 
 export const closeoutKey = (jobId: string) => ['closeout', jobId] as const
 
-// A tech reads only the punch items they are on (tasks RLS), so their Punch row can look clear when another's is open.
 export async function fetchCloseout(db: Db, jobId: string): Promise<CloseoutData> {
   const [job, punch, asBuilts, signoffs] = await Promise.all([
     db.from('jobs').select('id, status, warranty_start, warranty_months, completed_at, completed_by').eq('id', jobId).single(),

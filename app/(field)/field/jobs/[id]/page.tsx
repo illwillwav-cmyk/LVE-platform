@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { Suspense, use } from 'react'
+import { lazy, Suspense, use } from 'react'
 import { CrewCloseout } from '@/components/closeout/crew-closeout'
 import { BudgetSection } from '@/components/field/budget-section'
 import { FieldLog } from '@/components/job/field-log'
@@ -11,8 +11,11 @@ import { PlanTab } from '@/components/job/plan-tab'
 import { ProgressStrip } from '@/components/job/progress-strip'
 import { TimeOnSite } from '@/components/job/time-on-site'
 import { LoadError } from '@/components/load-error'
+import { LargeTitle } from '@/components/tech/ui/large-title'
 import { Roadblocks } from '@/components/roadblock/roadblock-list'
-import { TaskViews } from '@/components/task/task-views'
+import { JobPlans } from '@/components/plans/job-plans'
+import { UploadPlans } from '@/components/plans/upload-plans-dialog'
+import { OpenTaskButton, TaskViews } from '@/components/task/task-views'
 import { CheckInCard, meQuery, useMyOpenEntry } from '@/components/tech/check-in-card'
 import { MaterialPickupCard } from '@/components/tech/material-pickup-card'
 import { MaterialRequestForm } from '@/components/tech/material-request-form'
@@ -22,16 +25,21 @@ import { fieldLogQuery } from '@/lib/field-log'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
 import { fetchJobFiles, jobFilesKey } from '@/lib/job-files'
 import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
+import { useFieldOffice, useReadOnly } from '@/components/view-as/context'
 import { fetchFieldJob, fieldJobKey, JOB_GONE } from '@/lib/jobs'
 import { createClient } from '@/lib/supabase/client'
 import { fetchTasks, tasksKey } from '@/lib/tasks'
+
+// Office only: its chunk is fetched only when rendered, so a supervisor's browser never loads it (a client component
+// imported statically would be bundled with the page for everyone). lib/field-wall.test.ts allows just this edge.
+const OfficeDetail = lazy(() => import('@/components/field/office-detail').then((m) => ({ default: m.OfficeDetail })))
 
 const fieldJobHref = (jobId: string) => `/field/jobs/${jobId}`
 
 // Each part of the page is a <section> directly under the layout's <main>, opening with its <h2>.
 function Section({ title, id, children }: { title: string; id?: string; children?: React.ReactNode }) {
   return (
-    <section id={id} className="mt-6 flex flex-col gap-2 text-base">
+    <section id={id} className="mt-6 flex scroll-mt-16 flex-col gap-2 text-base">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -39,7 +47,11 @@ function Section({ title, id, children }: { title: string; id?: string; children
 }
 
 // One active job for a supervisor: everything the crew has, plus everyone's work, the hours and material budget and the BOM.
-export default function FieldJobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ visit?: string }> }) {
+export default function FieldJobPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ visit?: string }>
+}) {
+  // The Office detail panel: office users only, never while viewing as (the field layout decides it from the session).
+  const office = useFieldOffice()
   const { id } = use(params)
   const newVisit = use(searchParams).visit === 'new'   // a call just taken opens its visit dialog
   const load = useQuery({
@@ -52,12 +64,16 @@ export default function FieldJobPage({ params, searchParams }: { params: Promise
   // A link to a print works for 10 minutes; re-reading every 5 keeps the ones on screen good.
   const prints = useQuery({ queryKey: [...jobFilesKey(id), 'print'], queryFn: () => fetchJobFiles(createClient(), id, ['print']),
     refetchInterval: 5 * 60_000, enabled: !!load.data })
-  const { data: me } = useQuery(meQuery)
+  // Viewing as a supervisor (office, read only): nothing acts as "me" (check-in, notes, requests, closeout), and the
+  // other write controls are disabled.
+  const { readOnly } = useReadOnly()
+  const { data: signedIn } = useQuery(meQuery)
+  const me = readOnly ? undefined : signedIn
   const { data: profiles } = useQuery(profilesQuery)
   const open = useMyOpenEntry(me || undefined)
 
   if (!load.data) {
-    // Row-level security returns no complete or cancelled job to a supervisor.
+    // Row-level security returns no complete or cancelled job to a supervisor (viewing as one: the same, below).
     if (load.error?.message === JOB_GONE) {
       return (
         <div className="flex flex-col gap-2 text-base">
@@ -66,9 +82,19 @@ export default function FieldJobPage({ params, searchParams }: { params: Promise
         </div>
       )
     }
-    return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+    return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-ink-muted">Loading…</p>
   }
   const { job } = load.data
+  // Office deep-linking (row-level security shows them closed jobs) and viewing as: the same as a supervisor gets.
+  if (job.status !== 'active') {
+    return (
+      <div className="flex flex-col gap-2 text-base">
+        <p>This job is closed.</p>
+        {office && <Link href={`/jobs/${id}`} className="flex h-11 items-center self-start underline">Open in the office app</Link>}
+        <Link href="/field" className="flex h-11 items-center self-start underline">Back to Home</Link>
+      </div>
+    )
+  }
   // A supervisor put on a task here works it like a tech: checks in and asks for material (the database allows both).
   const mine = me ? (tasks.data ?? []).filter((t) => t.assigneeIds.includes(me)) : []
   // Checked in here and since taken off every task: the card stays so they can still check out.
@@ -79,19 +105,20 @@ export default function FieldJobPage({ params, searchParams }: { params: Promise
 
   return (
     <>
-      <header className="flex flex-col gap-1 text-base">
-        <span className="font-mono text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
-        <h1 className="text-xl font-semibold break-words">{job.title}</h1>
-        {job.kind === 'service' && <p className="text-muted-foreground">Service call</p>}
+      <div className="flex flex-col gap-1 text-base">
+        <LargeTitle back={{ href: '/field/jobs', label: 'Jobs', className: 'lg:hidden' }} eyebrow={jobLabel(job.job_number, job.phase_no)} title={job.title} />
+        {job.kind === 'service' && <p className="text-ink-muted">Service call</p>}
         <p className="break-words">{job.customer_name}</p>
         {job.site_address && (
           <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.site_address)}`} target="_blank" rel="noreferrer"
             className="flex min-h-11 items-center break-words underline">{job.site_address}</a>
         )}
         {job.site_contact && <p className="break-words">Site contact: {job.site_contact}</p>}
-      </header>
+      </div>
 
       <div className="mt-4"><ProgressStrip jobId={id} unscheduledHref="#unscheduled" /></div>
+
+      {office && <Suspense fallback={<p className="mt-6 text-ink-muted">Loading…</p>}><OfficeDetail jobId={id} /></Suspense>}
 
       <Section title="Scope of work">
         <ScopeOfWork text={job.scope_of_work} />
@@ -101,25 +128,36 @@ export default function FieldJobPage({ params, searchParams }: { params: Promise
       {me && (mine.length > 0 || onSiteHere) && (
         <Section title="Check in">
           {open.data !== undefined ? <CheckInCard job={job} userId={me} tasks={mine} openEntry={open.data} />
-            : open.isError ? <LoadError phone what="your check-in" onRetry={() => open.refetch()} /> : <p className="text-muted-foreground">Loading…</p>}
+            : open.isError ? <LoadError phone what="your check-in" onRetry={() => open.refetch()} /> : <p className="text-ink-muted">Loading…</p>}
         </Section>
       )}
 
+      {/* Outside the read-only fieldset: viewing as still pans, zooms and opens pins; JobPlans hides every write. */}
+      <Section title="Plans" id="plans">
+        <div className="[--pin-fab-bottom:4.5rem]">
+          <JobPlans jobId={id} estimateId={job.estimate_id} role={office ? 'office' : 'supervisor'} me={me} readOnly={readOnly}
+            uploads={<UploadPlans jobId={id} readOnly={readOnly} />}
+            taskBody={(pin) => pin.task_id && <OpenTaskButton jobId={id} taskId={pin.task_id} canDelete={false} jobHref={fieldJobHref} readOnly={readOnly} />} />
+        </div>
+      </Section>
+
+      <fieldset disabled={readOnly} className="contents">
       <Section title="Roadblocks" id="roadblocks">
-        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
           <Roadblocks jobId={id} office={false} jobHref={fieldJobHref} phone />
         </Suspense>
       </Section>
 
       <Section title="Tasks">
-        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+        <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
           <TaskViews jobId={id} jobHref={fieldJobHref} canDelete={false} />
         </Suspense>
       </Section>
 
-      <Section title="Plan" id="plan">
-        <PlanTab jobId={id} readOnly={false} jobHrefPrefix="/field/jobs" newVisit={newVisit} />
+      <Section title="Timeline" id="plan">
+        <PlanTab jobId={id} readOnly={readOnly} jobHrefPrefix="/field/jobs" newVisit={newVisit} />
       </Section>
+      </fieldset>
 
       {job.kind === 'install' && (
         <Section title="Closeout" id="closeout">
@@ -152,14 +190,14 @@ export default function FieldJobPage({ params, searchParams }: { params: Promise
 
       <Section title="Prints">
         {!prints.data ? (
-          prints.isError ? <LoadError phone what="the prints" onRetry={() => prints.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
-        ) : prints.data.length === 0 ? <p className="text-muted-foreground">No prints on this job.</p> : (
+          prints.isError ? <LoadError phone what="the prints" onRetry={() => prints.refetch()} /> : <p className="text-ink-muted">Loading…</p>
+        ) : prints.data.length === 0 ? <p className="text-ink-muted">No prints on this job.</p> : (
           <ul className="flex flex-col">
             {prints.data.map((f) => (
               <li key={f.id}>
                 {f.url
                   ? <a href={f.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center break-all underline">{f.file_name}</a>
-                  : <span className="flex min-h-11 items-center break-all text-muted-foreground">{f.file_name} (not available)</span>}
+                  : <span className="flex min-h-11 items-center break-all text-ink-muted">{f.file_name} (not available)</span>}
               </li>
             ))}
           </ul>

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { useReadOnly } from '@/components/view-as/context'
 import { createClient } from '@/lib/supabase/client'
 import {
   ADD_DEVICE_REFUSED, generatePassword, kindLabel, LOGIN_KINDS, passwordStrength, REVEAL_SECONDS, VAULT_NOT_READY, type LoginKind, type VaultLogin, type VaultStatus,
@@ -70,6 +71,7 @@ function UnlockDialog({ open, passkeys, passwordOk, onClose, onUnlocked }: {
   open: boolean; passkeys: number; passwordOk: boolean; onClose: () => void; onUnlocked: () => Promise<void>
 }) {
   const uid = useId()
+  const { readOnly } = useReadOnly()   // viewing as someone: no new device (a vault write); unlock with the password only
   // 'none': no biometric on this device, and the LVE password isn't allowed (they have Face ID set up elsewhere)
   const [mode, setMode] = useState<'choose' | 'setup' | 'password' | 'none'>('choose')
   const [platform, setPlatform] = useState<boolean | null>(null)
@@ -85,10 +87,10 @@ function UnlockDialog({ open, passkeys, passwordOk, onClose, onUnlocked }: {
       setProblem('')
       setPassword('')
       setPlatform(yes)
-      setMode(!yes ? (passwordOk ? 'password' : 'none') : passkeys > 0 ? 'choose' : 'setup')
+      setMode(!yes || (readOnly && passkeys === 0) ? (passwordOk ? 'password' : 'none') : passkeys > 0 ? 'choose' : 'setup')
     })
     return () => { live = false }
-  }, [open, passkeys, passwordOk])
+  }, [open, passkeys, passwordOk, readOnly])
 
   async function step(fn: () => Promise<string | null>) {
     setBusy(true)
@@ -109,7 +111,7 @@ function UnlockDialog({ open, passkeys, passwordOk, onClose, onUnlocked }: {
 
   const biometric = () => step(async () => {
     const o = await vaultPost('/api/vault/unlock', { step: 'options' })
-    if (o.noPasskey) { setMode('setup'); return o.message ?? null }
+    if (o.noPasskey) { if (!readOnly) setMode('setup'); return o.message ?? null }
     if (!o.ok) return o.message ?? 'Could not start the check.'
     let response
     try {
@@ -171,7 +173,7 @@ function UnlockDialog({ open, passkeys, passwordOk, onClose, onUnlocked }: {
             <Button variant="outline" className="h-11 text-base" disabled={busy} onClick={() => setMode('choose')}>Use Face ID / fingerprint</Button>
           )}
           {/* A second device needs an unlock from the first (or the office's OK), so the dialog doesn't offer it then. */}
-          {mode !== 'setup' && platform && (passkeys === 0 || passwordOk) && (
+          {!readOnly && mode !== 'setup' && platform && (passkeys === 0 || passwordOk) && (
             <Button variant="outline" className="h-11 text-base" disabled={busy} onClick={() => setMode('setup')}>Set up this device</Button>
           )}
           {mode !== 'password' && passwordOk && (
@@ -189,6 +191,7 @@ const shown = (ms: number) => Math.max(0, Math.ceil(ms / 1000))
 export function SiteLogins({ propertyId, deviceId = null, canDelete = false }: { propertyId: string; deviceId?: string | null; canDelete?: boolean }) {
   const queryClient = useQueryClient()
   const { run, dialog, status } = useUnlock()
+  const { readOnly } = useReadOnly()   // viewing as someone: logins can be looked at, not added, changed or deleted
   const key = ['vault-logins', propertyId]
   // The list itself needs the check (it names portals and usernames) and each load is logged, so no refetch on focus.
   const logins = useQuery({
@@ -259,51 +262,51 @@ export function SiteLogins({ propertyId, deviceId = null, canDelete = false }: {
     await queryClient.invalidateQueries({ queryKey: key })
   }).catch((e: Error) => void toast.error(e.message))
 
-  if (status.isError) return <p className="text-muted-foreground">Could not load logins. Check your connection.</p>
-  if (!status.data) return <p className="text-muted-foreground">Loading…</p>
-  if (!status.data.ready) return <p className="text-muted-foreground">{VAULT_NOT_READY}.</p>
+  if (status.isError) return <p className="text-ink-muted">Could not load logins. Check your connection.</p>
+  if (!status.data) return <p className="text-ink-muted">Loading…</p>
+  if (!status.data.ready) return <p className="text-ink-muted">{VAULT_NOT_READY}.</p>
 
   const all = logins.data ?? []
   const list = onlyDevice && deviceId ? all.filter((l) => l.deviceId === deviceId) : all
   return (
     <section aria-label="Logins" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="h-11 text-base" onClick={() => setEditing({ secret: '', notes: '' })}>
+        {!readOnly && <Button className="h-11 text-base" onClick={() => setEditing({ secret: '', notes: '' })}>
           <KeyRound className="size-4" aria-hidden /> Add login
-        </Button>
+        </Button>}
         {onlyDevice && deviceId && (
           <Button variant="outline" className="h-11 text-base" onClick={() => setOnlyDevice(false)}>Show all logins</Button>
         )}
       </div>
       {logins.error instanceof Locked ? (
         <div className="flex flex-col items-start gap-2">
-          <p className="text-muted-foreground">Logins are hidden until you check it’s you. Every look is logged.</p>
+          <p className="text-ink-muted">Logins are hidden until you check it’s you. Every look is logged.</p>
           <Button variant="outline" className="h-11 text-base" onClick={showLogins}><Eye className="size-4" aria-hidden /> Show logins</Button>
         </div>
-      ) : logins.isError ? <p className="text-muted-foreground">Could not load logins. {logins.error.message}</p>
-        : !logins.data ? <p className="text-muted-foreground">Loading…</p>
-          : list.length === 0 ? <p className="text-muted-foreground">{onlyDevice && deviceId ? 'No login for this device yet.' : 'No logins at this site yet.'}</p>
+      ) : logins.isError ? <p className="text-ink-muted">Could not load logins. {logins.error.message}</p>
+        : !logins.data ? <p className="text-ink-muted">Loading…</p>
+          : list.length === 0 ? <p className="text-ink-muted">{onlyDevice && deviceId ? 'No login for this device yet.' : 'No logins at this site yet.'}</p>
             : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col divide-y divide-line2">
                 {list.map((l) => {
                   const r = revealed[l.id]
                   return (
-                    <li key={l.id} aria-label={l.name} className="flex min-w-0 flex-col gap-2 rounded-md border p-3">
+                    <li key={l.id} aria-label={l.name} className="flex min-w-0 flex-col gap-2 py-3">
                       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                         <span className="min-w-0 font-medium break-words">{l.name}</span>
-                        <span className="text-muted-foreground">{kindLabel(l.kind)}</span>
+                        <span className="text-ink-muted">{kindLabel(l.kind)}</span>
                       </div>
                       <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-                        {l.username && <><dt className="text-muted-foreground">Username</dt><dd className="break-all">{l.username}</dd></>}
-                        <dt className="text-muted-foreground">Password</dt>
+                        {l.username && <><dt className="text-ink-muted">Username</dt><dd className="break-all">{l.username}</dd></>}
+                        <dt className="text-ink-muted">Password</dt>
                         <dd className="break-all font-mono" aria-live="polite">
-                          {r ? <>{r.secret} <span className="font-sans text-muted-foreground">(hides in {shown(r.until - now)} s)</span></> : '••••••••'}
+                          {r ? <>{r.secret} <span className="font-sans text-ink-muted">(hides in {shown(r.until - now)} s)</span></> : '••••••••'}
                         </dd>
-                        {l.url && <><dt className="text-muted-foreground">URL / IP</dt><dd className="break-all">{l.url}</dd></>}
-                        {l.deviceLabel && <><dt className="text-muted-foreground">Device</dt><dd className="break-words">{l.deviceLabel}</dd></>}
-                        {r?.notes && <><dt className="text-muted-foreground">Notes</dt><dd className="break-words whitespace-pre-wrap">{r.notes}</dd></>}
+                        {l.url && <><dt className="text-ink-muted">URL / IP</dt><dd className="break-all">{l.url}</dd></>}
+                        {l.deviceLabel && <><dt className="text-ink-muted">Device</dt><dd className="break-words">{l.deviceLabel}</dd></>}
+                        {r?.notes && <><dt className="text-ink-muted">Notes</dt><dd className="break-words whitespace-pre-wrap">{r.notes}</dd></>}
                       </dl>
-                      <p className="text-muted-foreground">
+                      <p className="text-ink-muted">
                         Changed by {l.updatedBy || 'someone'} on {new Date(l.updatedAt).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
                         {l.hasNotes && !r && ' · has notes'}
                       </p>
@@ -320,8 +323,8 @@ export function SiteLogins({ propertyId, deviceId = null, canDelete = false }: {
                         <Button variant="outline" className="h-11 text-base" aria-label={`Copy password for ${l.name}`} onClick={() => copy(l)}>
                           <Copy className="size-4" aria-hidden /> Copy password
                         </Button>
-                        <Button variant="outline" className="h-11 text-base" aria-label={`Edit login ${l.name}`} onClick={() => edit(l)}>Edit login</Button>
-                        {canDelete && <Button variant="outline" className="h-11 text-base" onClick={() => remove(l)}>Delete login</Button>}
+                        {!readOnly && <Button variant="outline" className="h-11 text-base" aria-label={`Edit login ${l.name}`} onClick={() => edit(l)}>Edit login</Button>}
+                        {canDelete && !readOnly && <Button variant="outline" className="h-11 text-base" onClick={() => remove(l)}>Delete login</Button>}
                       </div>
                     </li>
                   )
@@ -414,7 +417,7 @@ function LoginDialog({ propertyId, deviceId, start, run, onClose, onSaved }: {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" className="h-11 text-base" onClick={() => { set('secret', generatePassword()); setShow(true) }}>Generate password</Button>
-              <span id={`${uid}strength`} className="text-muted-foreground">Strength: {strength}</span>
+              <span id={`${uid}strength`} className="text-ink-muted">Strength: {strength}</span>
             </div>
           </div>
           <div className="flex flex-col gap-1">
@@ -432,7 +435,7 @@ function LoginDialog({ propertyId, deviceId, start, run, onClose, onSaved }: {
           <div className="flex flex-col gap-1">
             <label htmlFor={`${uid}notes`} className="font-medium">Notes</label>
             <Textarea id={`${uid}notes`} className="text-base md:text-base" value={f.notes} onChange={(e) => set('notes', e.target.value)} />
-            <p className="text-muted-foreground">Encrypted like the password.</p>
+            <p className="text-ink-muted">Encrypted like the password.</p>
           </div>
           {problem && <p role="alert" className="text-destructive">{problem}</p>}
         </form>

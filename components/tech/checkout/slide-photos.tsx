@@ -52,7 +52,7 @@ export function SlidePhotos({
               >
                 <p className="font-semibold break-words">{t.title}</p>
                 {already > 0 ? (
-                  <p className="text-muted-foreground">{photoCount(already)} already on this task</p>
+                  <p className="text-ink-muted">{photoCount(already)} already on this task</p>
                 ) : null}
                 <PhotoInput files={picked} onChange={(files) => onSetTaskFiles(t.id, files)} />
                 {isMissing ? (
@@ -68,7 +68,7 @@ export function SlidePhotos({
 
       <section className="flex flex-col gap-2">
         <h3 className="text-base font-semibold">Other photos of today&apos;s work</h3>
-        <p className="text-muted-foreground">Optional. Attached to today&apos;s daily report.</p>
+        <p className="text-ink-muted">Optional. Attached to today&apos;s daily report.</p>
         <PhotoInput files={otherFiles} onChange={onSetOtherFiles} />
       </section>
     </div>

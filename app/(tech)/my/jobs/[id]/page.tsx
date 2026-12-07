@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, FileText, PackagePlus, Phone } from 'lucide-react'
+import { AlertTriangle, Boxes, Check, ChevronLeft, ClipboardCheck, FileText, MoreHorizontal, PackagePlus, Phone } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { usePathname, useRouter } from 'next/navigation'
@@ -22,11 +22,12 @@ import { JobDevices } from '@/components/tech/devices/job-devices'
 import { MaterialPickupCard } from '@/components/tech/material-pickup-card'
 import { MaterialRequestForm } from '@/components/tech/material-request-form'
 import { MyRequests } from '@/components/tech/my-requests'
-import { MyTaskCard } from '@/components/tech/my-task-card'
+import { JobPlans } from '@/components/plans/job-plans'
+import { MyTaskCard, type ProblemRef } from '@/components/tech/my-task-card'
 import { NoteForm } from '@/components/tech/note-form'
 import { PartsUsed } from '@/components/tech/parts-used'
 import { PrintsSheet } from '@/components/tech/prints-sheet'
-import { RoadblockForm } from '@/components/tech/roadblock-form'
+import { ProblemSend, RoadblockForm } from '@/components/tech/roadblock-form'
 import { RoadblockList } from '@/components/tech/roadblock-list'
 import { ScopeOfWork } from '@/components/tech/scope-of-work'
 import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
@@ -35,19 +36,25 @@ import { SiteLogins } from '@/components/vault/site-logins'
 import { ActionBar } from '@/components/tech/ui/action-bar'
 import { AppShell } from '@/components/tech/ui/app-shell'
 import { TechCard } from '@/components/tech/ui/card'
+import { LargeTitle, SECTION_LABEL } from '@/components/tech/ui/large-title'
 import { TechSheet, useSheetParam } from '@/components/tech/ui/sheet'
 import { Button } from '@/components/ui/button'
+import { MonoId } from '@/components/ui/status-chip'
 import { fieldLogQuery } from '@/lib/field-log'
 import { jobLabel } from '@/lib/job-common'
+import { fetchPinCodes, pinCodesKey } from '@/lib/plans'
 import { fetchJobRoadblocks, jobRoadblocksKey } from '@/lib/roadblocks'
 import { fetchMySchedules, mySchedulesKey } from '@/lib/schedule'
+import { useViewAs } from '@/components/view-as/context'
 import { createClient } from '@/lib/supabase/client'
 import { fetchMyJob, fetchMyJobs, localToday, myJobKey, myJobsKey } from '@/lib/tech'
+import type { TaskRow } from '@/lib/tasks'
 import { elapsedLabel, fetchMyTime, myTimeKey } from '@/lib/time'
 import { phoneFrom, todayCards } from '@/lib/today'
 
 const TABS = [
   { id: 'tasks', label: 'Tasks' },
+  { id: 'plans', label: 'Plans' },
   { id: 'devices', label: 'Devices' },
   { id: 'info', label: 'Info' },
   { id: 'files', label: 'Files' },
@@ -58,7 +65,7 @@ type Tab = (typeof TABS)[number]['id']
 function Section({ title, id, children }: { title: string; id?: string; children?: React.ReactNode }) {
   return (
     <section id={id} className="flex flex-col gap-2.5 text-base">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className={SECTION_LABEL}>{title}</h2>
       {children}
     </section>
   )
@@ -69,7 +76,7 @@ export default function MyJobPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ view?: string; sheet?: string; device?: string }>
+  searchParams: Promise<{ view?: string; sheet?: string; device?: string; pin?: string }>
 }) {
   const { id } = use(params)
   const sp = use(searchParams)
@@ -94,17 +101,24 @@ export default function MyJobPage({
 
   const [today] = useState(localToday)
   const now = useNow()
-  const load = useQuery({ queryKey: myJobKey(id), queryFn: () => fetchMyJob(createClient(), id), refetchInterval: 5 * 60_000 })
+  const viewAs = useViewAs()
+  const load = useQuery({ queryKey: myJobKey(id), queryFn: () => fetchMyJob(createClient(), id, viewAs?.id), refetchInterval: 5 * 60_000 })
   // One wave with the job: row-level security gives these nothing for a job the tech can't see, and `load` shows that.
   const log = useQuery(fieldLogQuery(id))
-  const { data: me } = useQuery(meQuery)
+  // Viewing as a tech (office, read only): `who` is the tech, for what is shown; `me` (who acts: check-in, notes,
+  // requests, parts, closeout) is nobody, so those forms are not shown, and the task cards' controls are disabled.
+  const { data: signedIn } = useQuery(meQuery)
+  const me = viewAs ? undefined : signedIn
+  const who = viewAs?.id ?? me
   const open = useMyOpenEntry(me || undefined)
-  const time = useQuery({ queryKey: myTimeKey(id), queryFn: () => fetchMyTime(createClient(), id, me!), enabled: !!me })
+  const time = useQuery({ queryKey: myTimeKey(id), queryFn: () => fetchMyTime(createClient(), id, who!), enabled: !!who })
   const roadblocks = useQuery({ queryKey: jobRoadblocksKey(id), queryFn: () => fetchJobRoadblocks(createClient(), id), refetchInterval: 15_000 })
+  // T-1 / P-1 on the cards, the same codes as on the plan; persisted (under `my`).
+  const pinRefs = useQuery({ queryKey: pinCodesKey(id), queryFn: () => fetchPinCodes(createClient(), id), staleTime: 60_000 })
 
   // Desktop left-column Today list data (already cached from /my).
-  const allJobs = useQuery({ queryKey: myJobsKey, queryFn: () => fetchMyJobs(createClient()), staleTime: 30_000 })
-  const mySchedule = useQuery({ queryKey: mySchedulesKey, queryFn: () => fetchMySchedules(createClient(), me!), enabled: !!me, staleTime: 60_000 })
+  const allJobs = useQuery({ queryKey: myJobsKey, queryFn: () => fetchMyJobs(createClient(), viewAs?.id), staleTime: 30_000 })
+  const mySchedule = useQuery({ queryKey: mySchedulesKey, queryFn: () => fetchMySchedules(createClient(), who!), enabled: !!who, staleTime: 60_000 })
   const otherJobsCount = useQuery({
     queryKey: ['site-other-jobs-count', id],
     queryFn: async () => {
@@ -117,7 +131,7 @@ export default function MyJobPage({
   })
 
   if (load.data === undefined) {
-    return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-base text-muted-foreground">Loading…</p>
+    return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-base text-ink-muted">Loading…</p>
   }
   if (load.data === null) {
     return (
@@ -137,6 +151,15 @@ export default function MyJobPage({
   const checkedInElsewhere = Boolean(open.data && open.data.job_id !== job.id)
   const contactPhone = job.site_contact ? phoneFrom(job.site_contact) : null
   const openProblems = (roadblocks.data ?? []).filter((r) => r.status === 'open').length
+  const myDone = finishedTasks.length
+  const taskCode = new Map((pinRefs.data ?? []).flatMap((p) => (p.kind === 'task' && p.task_id ? [[p.task_id, p.code] as const] : [])))
+  const problemCodes = new Map<string, ProblemRef>((pinRefs.data ?? []).flatMap((p) => (p.kind === 'problem' && p.roadblock_id ? [[p.roadblock_id, { code: p.code, pinId: p.id }] as const] : [])))
+  const card = (t: TaskRow) => (
+    <MyTaskCard key={t.id} task={t} today={today} userId={who!} photos={taskPhotos.filter((p) => p.task_id === t.id)} guides={taskGuides[t.id] ?? []}
+      lineItems={taskLineItems?.[t.id] ?? []} roadblocks={(roadblocks.data ?? []).filter((r) => r.task_id === t.id && r.status === 'open')}
+      code={taskCode.get(t.id)} problemCodes={problemCodes} />
+  )
+  const plans = tab === 'plans'   // Plans get the whole width on a desktop or Surface: no Today list beside the drawing.
 
   const leftGrouped = allJobs.data
     ? todayCards(mySchedule.data ?? [], allJobs.data, open.data?.job_id ?? null, now)
@@ -154,7 +177,6 @@ export default function MyJobPage({
         openEntry={open.data}
         now={now}
         activeJobId={id}
-        compact
       />
     </div>
   ) : null
@@ -163,7 +185,7 @@ export default function MyJobPage({
     <div className="flex flex-col gap-3 text-base">
       <TechCard className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">Prints</h2>
-        <p className="text-muted-foreground">
+        <p className="text-ink-muted">
           {files.length === 0 ? 'No prints on this job yet.' : `${files.length} job ${files.length === 1 ? 'print' : 'prints'}`}
         </p>
         <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('prints')}>
@@ -186,7 +208,7 @@ export default function MyJobPage({
       {job.site_contact ? (
         <TechCard className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">Site contact</h2>
-          <p className="break-words text-muted-foreground">{job.site_contact}</p>
+          <p className="break-words text-ink-muted">{job.site_contact}</p>
           {contactPhone ? (
             <Button variant="outline" className="h-11 w-full gap-2 text-base" render={<a href={`tel:${contactPhone}`} />}>
               <Phone className="size-4" aria-hidden />
@@ -198,11 +220,11 @@ export default function MyJobPage({
 
       <TechCard className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">Need help?</h2>
-        <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('problem')}>
+        <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" disabled={!!viewAs} onClick={() => openSheet('problem')}>
           <AlertTriangle className="size-4" aria-hidden />
           Report a problem{openProblems > 0 ? ` (${openProblems})` : ''}
         </Button>
-        <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('material')}>
+        <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" disabled={!!viewAs} onClick={() => openSheet('material')}>
           <PackagePlus className="size-4" aria-hidden />
           Need material
         </Button>
@@ -210,7 +232,7 @@ export default function MyJobPage({
     </div>
   )
 
-  const primaryAction =
+  const primaryAction = viewAs ? null :
     me && open.data === null ? (
       <CheckInButton jobId={job.id} userId={me} />
     ) : checkedInHere ? (
@@ -228,53 +250,65 @@ export default function MyJobPage({
     )
 
   return (
-    <AppShell left={leftColumn} right={rightColumn}>
+    // On Plans from 1024 px the right column goes, so the plan gets the wide three-pane layout.
+    <AppShell left={plans ? undefined : leftColumn} right={plans ? undefined : rightColumn} wide={plans}>
       <div className="flex flex-col gap-4 pb-64 text-base lg:pb-4 [&_button]:scroll-mb-60 [&_a]:scroll-mb-60">
         {load.isError ? <LoadError phone saved what="the job" onRetry={() => load.refetch()} /> : null}
-        <TechCard className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link
-              href="/my"
-              className="inline-flex h-11 items-center gap-1.5 rounded-md px-1 font-medium text-primary hover:bg-muted lg:hidden"
-            >
-              <ArrowLeft className="size-5" aria-hidden />
-              <span>Today</span>
-            </Link>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-muted-foreground">{jobLabel(job.job_number, job.phase_no)}</span>
-              {checkedInHere && open.data ? (
-                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary">
-                  On site {elapsedLabel(open.data.started_at, now)}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" className="h-11 gap-1.5 px-3 text-base" onClick={() => openSheet('prints')}>
-                <FileText className="size-4" aria-hidden />
-                Prints
-              </Button>
-              {job.site_address ? <DirectionsButton address={job.site_address} /> : null}
-            </div>
+        <div className="flex min-h-11 items-center justify-between gap-2 lg:justify-end">
+          <Link href="/my" className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-md px-2 text-[17px] text-navy hover:bg-sunken lg:hidden">
+            <ChevronLeft className="size-[22px] stroke-[2.4]" aria-hidden />
+            Today
+          </Link>
+          <div className="flex items-center gap-1">
+            <MonoId className="h-7 px-2.5 text-base">{jobLabel(job.job_number, job.phase_no)}</MonoId>
+            <Button variant="ghost" className="size-11 rounded-full" aria-label="Job menu: prints" onClick={() => openSheet('prints')}>
+              <MoreHorizontal className="size-6" aria-hidden />
+            </Button>
           </div>
-
-          <h1 className="text-xl font-semibold break-words">{job.title}</h1>
-          <p className="break-words text-muted-foreground">{job.customer_name}</p>
-          {job.site_address ? <p className="break-words text-muted-foreground">{job.site_address}</p> : null}
-        </TechCard>
+        </div>
+        <LargeTitle eyebrow={job.customer_name} title={job.title} className="-mt-3" />
+        {/* The plan gets the phone's screen: no progress card or pills on Plans below 768 px. */}
+        {tasks.length > 0 || checkedInHere ? (
+          <TechCard className={`flex flex-col gap-2 ${plans ? 'max-md:hidden' : ''}`}>
+            {tasks.length > 0 ? (
+              <>
+                <p className="flex items-baseline justify-between gap-3">
+                  <span><b className="text-lg">{myDone}</b> of {tasks.length} tasks done</span>
+                  {load.data.jobPercent !== null ? <span className="text-ink-muted tabular-nums">Job {load.data.jobPercent}%</span> : null}
+                </p>
+                <div className="h-2 overflow-hidden rounded bg-sunken" aria-hidden>
+                  <div className="h-full rounded bg-status-done" style={{ width: `${Math.round((100 * myDone) / tasks.length)}%` }} />
+                </div>
+              </>
+            ) : null}
+            {checkedInHere && open.data ? (
+              <span className="self-start rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary">
+                On site {elapsedLabel(open.data.started_at, now)}
+              </span>
+            ) : null}
+          </TechCard>
+        ) : null}
+        <div className={`flex flex-wrap items-center gap-2 ${plans ? 'max-md:hidden' : ''}`}>
+          <Button variant="secondary" className="h-11 gap-1.5 rounded-full px-4 text-base" onClick={() => openSheet('prints')}>
+            <FileText className="size-4" aria-hidden />
+            Prints
+          </Button>
+          {job.site_address ? <DirectionsButton address={job.site_address} className="rounded-full border-0 bg-secondary px-4" /> : null}
+        </div>
 
         <nav
           aria-label="This job"
-          className="sticky top-14 z-20 -mx-3 border-b bg-background/95 px-3 backdrop-blur sm:-mx-4 sm:px-4 lg:static lg:mx-0 lg:rounded-xl lg:border lg:bg-card lg:px-2"
+          className="sticky top-14 z-20 -mx-4 bg-page/95 px-4 py-1.5 backdrop-blur sm:-mx-4 sm:px-4 lg:static lg:mx-0 lg:bg-transparent lg:p-0"
         >
-          {/* five tabs: at 375 px the bar scrolls inside itself, never the page */}
-          <div className="flex overflow-x-auto">
+          {/* six segments: at 375 px the tray scrolls inside itself, never the page */}
+          <div className="flex gap-0.5 overflow-x-auto rounded-[11px] bg-sunken p-0.5">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => showTab(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
-                className="flex h-12 min-w-[4.5rem] flex-1 shrink-0 items-center justify-center border-b-2 border-transparent px-2 text-base font-medium text-muted-foreground aria-[current=page]:border-[var(--brand-red)] aria-[current=page]:text-primary"
+                className="flex min-h-11 min-w-[4.5rem] flex-1 shrink-0 items-center justify-center rounded-[9px] px-2 text-base font-semibold text-ink2 aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-card"
               >
                 {t.label}
               </button>
@@ -284,62 +318,40 @@ export default function MyJobPage({
 
         {tab === 'tasks' ? (
           <div className="flex flex-col gap-4">
-            <BeforeYouGo job={job} userId={me} onSite={checkedInHere} onAllNotes={() => showTab('site')} />
+            <BeforeYouGo job={job} userId={who} onSite={checkedInHere} onAllNotes={() => showTab('site')} />
             <MaterialPickupCard jobId={id} />
 
+            <fieldset disabled={!!viewAs} className="contents">
             <Section title="My tasks">
               {tasks.length === 0 ? (
                 <TechCard>
-                  <p className="text-muted-foreground">No tasks are assigned to you on this job.</p>
+                  <p className="text-ink-muted">No tasks are assigned to you on this job.</p>
                 </TechCard>
               ) : (
                 <>
-                  {activeTasks.length > 0 ? (
-                    <ul className="flex flex-col gap-3">
-                      {me &&
-                        activeTasks.map((t) => (
-                          <MyTaskCard
-                            key={t.id}
-                            task={t}
-                            today={today}
-                            userId={me}
-                            photos={taskPhotos.filter((p) => p.task_id === t.id)}
-                            guides={taskGuides[t.id] ?? []}
-                            lineItems={taskLineItems?.[t.id] ?? []}
-                            roadblocks={(roadblocks.data ?? []).filter((r) => r.task_id === t.id && r.status === 'open')}
-                          />
-                        ))}
-                    </ul>
-                  ) : null}
+                  {activeTasks.length > 0 && who ? <ul className="flex flex-col gap-3">{activeTasks.map(card)}</ul> : null}
 
                   {finishedTasks.length > 0 ? (
-                    <details open={activeTasks.length === 0} className="rounded-xl border bg-card">
-                      <summary className="flex h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold">
-                        <span>Ready for review &amp; done ({finishedTasks.length})</span>
-                        <span aria-hidden className="text-muted-foreground">›</span>
+                    <details open={activeTasks.length === 0} className="rounded-[14px] border border-line bg-surface shadow-card">
+                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 px-4 py-2">
+                        <span aria-hidden className="grid size-[30px] shrink-0 place-items-center rounded-lg bg-status-done-50 text-status-done-ink"><Check className="size-4" /></span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="font-semibold"><span className="sr-only">Ready for review &amp; done: </span>{finishedTasks.length} done</span>
+                          <span className="truncate text-ink-muted">
+                            {finishedTasks.slice(0, 2).map((t) => t.title).join(', ')}{finishedTasks.length > 2 ? `, ${finishedTasks.length - 2} more` : ''}
+                          </span>
+                        </span>
+                        <span aria-hidden className="text-ink-muted">›</span>
                       </summary>
-                      <ul className="flex flex-col gap-3 px-3 pb-3">
-                        {me &&
-                          finishedTasks.map((t) => (
-                            <MyTaskCard
-                              key={t.id}
-                              task={t}
-                              today={today}
-                              userId={me}
-                              photos={taskPhotos.filter((p) => p.task_id === t.id)}
-                              guides={taskGuides[t.id] ?? []}
-                              lineItems={taskLineItems?.[t.id] ?? []}
-                              roadblocks={(roadblocks.data ?? []).filter((r) => r.task_id === t.id && r.status === 'open')}
-                            />
-                          ))}
-                      </ul>
+                      <ul className="flex flex-col gap-3 px-3 pb-3">{who ? finishedTasks.map(card) : null}</ul>
                     </details>
                   ) : null}
                 </>
               )}
             </Section>
+            </fieldset>
 
-            <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('parts')}>
+            <Button variant="outline" className="h-11 w-full justify-start gap-2 text-base" disabled={!!viewAs} onClick={() => openSheet('parts')}>
               <Boxes className="size-4" aria-hidden />
               Log parts used
             </Button>
@@ -347,6 +359,25 @@ export default function MyJobPage({
             <div className="hidden lg:block">
               <ActionBar primary={primaryAction} />
             </div>
+          </div>
+        ) : null}
+
+        {tab === 'plans' ? (
+          // The FAB sits above the bottom tabs and the action bar (phones), or the action bar alone (md).
+          // --plan-h: the plan fills the phone below the header, title, tray, action bar and tab bar (360 px at least).
+          <div className="[--pin-fab-bottom:12rem] [--plan-h:max(360px,calc(100dvh-19rem))] md:[--pin-fab-bottom:8.5rem]">
+            <JobPlans jobId={id} estimateId={job.estimate_id} role="tech" me={me} readOnly={!!viewAs || job.status !== 'active'} initialPinId={sp.pin}
+              problemBody={(pin) => {
+                const r = (roadblocks.data ?? []).find((x) => x.id === pin.roadblock_id)
+                return r ? <RoadblockList rows={[r]} /> : null
+              }}
+              taskBody={(pin) => {
+                const t = tasks.find((x) => x.id === pin.task_id)
+                // Rendered in the pin dialog's portal, outside the Tasks tab's fieldset: read only here too.
+                return t && who ? (
+                  <fieldset disabled={!!viewAs || job.status !== 'active'} className="contents"><ul>{card(t)}</ul></fieldset>
+                ) : <p className="text-ink-muted">This task isn’t assigned to you.</p>
+              }} />
           </div>
         ) : null}
 
@@ -388,7 +419,7 @@ export default function MyJobPage({
 
             <Section title="Notes and photos">
               <TechCard className="flex flex-col gap-3">
-                <p className="text-muted-foreground">About this job only. The office and your crew see it.</p>
+                <p className="text-ink-muted">About this job only. The office and your crew see it.</p>
                 {me ? <NoteForm jobId={id} userId={me} /> : null}
                 {log.data ? (
                   <ul className="flex flex-col">
@@ -399,7 +430,7 @@ export default function MyJobPage({
                 ) : log.isError ? (
                   <LoadError phone what="the notes" onRetry={() => log.refetch()} />
                 ) : (
-                  <p className="text-muted-foreground">Loading…</p>
+                  <p className="text-ink-muted">Loading…</p>
                 )}
               </TechCard>
             </Section>
@@ -415,7 +446,7 @@ export default function MyJobPage({
               </TechCard>
             </Section>
 
-            <Button variant="ghost" className="h-11 w-full justify-start gap-2 text-base" onClick={() => openSheet('closeout')}>
+            <Button variant="ghost" className="h-11 w-full justify-start gap-2 text-base" disabled={!!viewAs} onClick={() => openSheet('closeout')}>
               <ClipboardCheck className="size-4" aria-hidden />
               Closeout
             </Button>
@@ -427,7 +458,7 @@ export default function MyJobPage({
             <Section title="Prints">
               <TechCard>
                 {files.length === 0 ? (
-                  <p className="text-muted-foreground">No prints on this job yet. The office adds them.</p>
+                  <p className="text-ink-muted">No prints on this job yet. The office adds them.</p>
                 ) : (
                   <ul className="flex flex-col">
                     {files.map((f) => (
@@ -437,7 +468,7 @@ export default function MyJobPage({
                             {f.file_name}
                           </a>
                         ) : (
-                          <span className="flex min-h-11 items-center break-all text-muted-foreground">
+                          <span className="flex min-h-11 items-center break-all text-ink-muted">
                             {f.file_name} (not available)
                           </span>
                         )}
@@ -451,7 +482,7 @@ export default function MyJobPage({
             <Section title="Task photos">
               <TechCard>
                 {taskPhotos.length === 0 ? (
-                  <p className="text-muted-foreground">No task photos yet.</p>
+                  <p className="text-ink-muted">No task photos yet.</p>
                 ) : (
                   <ul className="flex flex-col">
                     {taskPhotos.map((p) => (
@@ -461,7 +492,7 @@ export default function MyJobPage({
                             {p.file_name}
                           </a>
                         ) : (
-                          <span className="flex min-h-11 items-center break-all text-muted-foreground">{p.file_name}</span>
+                          <span className="flex min-h-11 items-center break-all text-ink-muted">{p.file_name}</span>
                         )}
                       </li>
                     ))}
@@ -491,7 +522,7 @@ export default function MyJobPage({
                 </Section>
                 <Section title="Site notes">
                   <TechCard className="flex flex-col gap-2">
-                    <p className="text-muted-foreground">
+                    <p className="text-ink-muted">
                       Stays with this address for every future job: gate codes, parking, where the panel is.
                     </p>
                     <SiteNotes propertyId={job.property_id} canEdit={false} customerId={job.customer_id} />
@@ -510,7 +541,7 @@ export default function MyJobPage({
               </>
             ) : (
               <TechCard>
-                <p className="text-muted-foreground">No site linked to this job yet.</p>
+                <p className="text-ink-muted">No site linked to this job yet.</p>
               </TechCard>
             )}
           </div>
@@ -521,11 +552,11 @@ export default function MyJobPage({
           <ActionBar
             secondary={
               <>
-                <Button variant="outline" className="h-11 flex-1 gap-1.5 text-base" onClick={() => openSheet('problem')}>
+                <Button variant="outline" className="h-11 flex-1 gap-1.5 text-base" disabled={!!viewAs} onClick={() => openSheet('problem')}>
                   <AlertTriangle className="size-4 shrink-0" aria-hidden />
                   Report a problem
                 </Button>
-                <Button variant="outline" className="h-11 flex-1 gap-1.5 text-base" onClick={() => openSheet('material')}>
+                <Button variant="outline" className="h-11 flex-1 gap-1.5 text-base" disabled={!!viewAs} onClick={() => openSheet('material')}>
                   <PackagePlus className="size-4 shrink-0" aria-hidden />
                   Need material
                 </Button>
@@ -552,9 +583,13 @@ export default function MyJobPage({
           if (!o) closeSheet()
         }}
         title="Report a problem"
+        footer={me ? <ProblemSend formId="report-problem" jobId={id} /> : undefined}
       >
         <div className="flex flex-col gap-4 text-base">
-          {me ? <RoadblockForm jobId={id} userId={me} tasks={tasks} open onClose={closeSheet} onSent={() => toast('Sent to the office.')} /> : null}
+          {me ? (
+            <RoadblockForm jobId={id} userId={me} tasks={tasks} open onClose={closeSheet} onSent={() => toast('Sent to the office.')}
+              formId="report-problem" jobTag={`${jobLabel(job.job_number, job.phase_no)} · ${job.title}`} />
+          ) : null}
           {roadblocks.data ? <RoadblockList rows={roadblocks.data} /> : null}
         </div>
       </TechSheet>
@@ -601,7 +636,7 @@ export default function MyJobPage({
         }}
         title="Closeout"
       >
-        {me ? <CrewCloseout jobId={id} userId={me} mine /> : null}
+        {me ? <CrewCloseout jobId={id} userId={me} /> : null}
       </TechSheet>
 
       <TechSheet

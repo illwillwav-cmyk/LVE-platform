@@ -33,7 +33,7 @@ export function Thumb({ photo, bucket = JOB_FILES_BUCKET }: { photo: Pick<JobFil
   const [src, setSrc] = useState(photo.url)
   const [thumbFailed, setThumbFailed] = useState(false)
   const thumb = useThumbUrl(bucket, photo.storage_path, 160, 160)
-  if (!photo.url) return <span className="text-muted-foreground">{photo.file_name} (not available)</span>
+  if (!photo.url) return <span className="text-ink-muted">{photo.file_name} (not available)</span>
   const shown = !thumbFailed && thumb ? thumb : (src ?? photo.url)
   if (thumb === undefined && !thumbFailed) return <span aria-label={`Photo ${photo.file_name}`} role="img" className="block size-20 animate-pulse rounded-md border bg-muted" />
   return (
@@ -55,7 +55,7 @@ export function LogEntry({ who, when, tag, text, teamNote, photos, actions }: {
 }) {
   return (
     <li className="flex flex-col gap-1 border-b py-2">
-      <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 text-ink-muted">
         {who && <span className="font-medium text-foreground">{who}</span>}
         {tag && <span>{tag}</span>}
         <span>{new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
@@ -98,7 +98,7 @@ export function FieldLog({ jobId, readOnly, time = true }: { jobId: string; read
   const problem = post.isError ? 'Couldn’t post. Check your connection and try again.' : post.data && !post.data.ok ? post.data.message : null
 
   if (!log.data) {
-    return log.isError ? <LoadError what="the field log" onRetry={() => log.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+    return log.isError ? <LoadError what="the field log" onRetry={() => log.refetch()} /> : <p className="text-sm text-ink-muted">Loading…</p>
   }
   const { notes, reports } = log.data
   const feed = [
@@ -115,13 +115,13 @@ export function FieldLog({ jobId, readOnly, time = true }: { jobId: string; read
         <form className="flex flex-col gap-1" onSubmit={(e) => { e.preventDefault(); post.mutate() }}>
           <label htmlFor={`${uid}note`} className="font-medium">Add a note</label>
           <Textarea id={`${uid}note`} value={body} onChange={(e) => setBody(e.target.value)} aria-describedby={`${uid}hint`} />
-          <p id={`${uid}hint`} className="text-xs text-muted-foreground">Visible to the crew. Never put prices here. Files go on the Files tab.</p>
+          <p id={`${uid}hint`} className="text-xs text-ink-muted">Visible to the crew. Never put prices here. Files go on the Files tab.</p>
           <CrewTextWarning text={body} />
           <Button type="submit" size="sm" className="self-start" disabled={post.isPending || !me}>{post.isPending ? 'Posting…' : 'Post'}</Button>
           {problem && <p role="alert" className="break-words text-destructive">{problem}</p>}
         </form>
       )}
-      {feed.length === 0 ? <p className="text-muted-foreground">No notes or daily reports yet.</p> : (
+      {feed.length === 0 ? <p className="text-ink-muted">No notes or daily reports yet.</p> : (
         <ul className="flex flex-col">
           {feed.map((entry) => <LogEntry key={entry.id} {...entry} />)}
         </ul>

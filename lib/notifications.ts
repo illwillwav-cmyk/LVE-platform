@@ -20,6 +20,8 @@ export type NoticeRow = Notification & {
   signature?: { signer_name: string; proposal_number: string; proposal: { version: { estimate_id: string } | null } | null } | null
   // office-only (RLS), like signature
   followUp?: { estimate_id: string; to_email: string; estimate: { title: string } | null } | null
+  // office-only (RLS), like signature
+  rfi?: { id: string; number: string | null; answered_name: string | null } | null
 }
 
 export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<number> {
@@ -33,7 +35,7 @@ export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<nu
 export async function fetchNotices(db: SupabaseClient<Database>, limit = 50): Promise<(NoticeRow & { read: boolean })[]> {
   const me = (await db.auth.getClaims()).data?.claims.sub ?? ''
   const { data, error } = await db.from('notifications')
-    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), reads:notification_reads(user_id)')
+    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), rfi:rfis(id, number, answered_name), reads:notification_reads(user_id)')
     .or(`actor_id.is.null,actor_id.neq.${me}`).order('created_at', { ascending: false }).order('id').limit(limit)
   if (error) throw error
   return data.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }))
@@ -77,6 +79,10 @@ export function noticeLine(n: NoticeRow, area: Area): { text: string; href: stri
   if (n.kind === 'proposal_reminder') {
     return n.followUp && area === 'office'
       ? { text: `Follow-up emailed to ${n.followUp.to_email}: ${n.followUp.estimate?.title ?? 'proposal'}`, href: `/estimates/${n.followUp.estimate_id}?tab=proposal` } : gone
+  }
+  if (n.kind === 'rfi_answered') {
+    return n.rfi && area === 'office'
+      ? { text: `RFI answered: ${n.rfi.number ?? 'an RFI'} answered by ${n.rfi.answered_name || 'The customer'}`, href: `/rfis/${n.rfi.id}` } : gone
   }
   if (n.kind === 'vault_device_added') {
     return area === 'office'

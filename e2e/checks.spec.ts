@@ -162,7 +162,7 @@ test('the send box lists open checks and still sends', async ({ page }) => {
   await addLine(page, 'Misc', /Misc/, '1')    // a free-text line at $0.00, so the send box opens
 
   await page.getByRole('tab', { name: 'Proposal' }).click()
-  await page.getByRole('button', { name: 'Create link' }).click()
+  await page.getByRole('button', { name: 'Lock and download' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Send with $0.00 lines?' })).toBeVisible()
   await expect(openChecksBox(page).getByRole('listitem').filter({ hasText: 'Camera: 4 of 4 without a cable run' })).toBeVisible()

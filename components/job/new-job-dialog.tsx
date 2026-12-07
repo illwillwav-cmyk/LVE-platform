@@ -86,7 +86,7 @@ function NewJobDialog({ initial, onClose }: { initial: Who; onClose: () => void 
           <DialogTitle>New job</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-sm">
-          <p className="text-muted-foreground">A job with no estimate: a service call or a small add-on. Add its tasks on the job.</p>
+          <p className="text-ink-muted">A job with no estimate: a service call or a small add-on. Add its tasks on the job.</p>
           <CustomerPicker value={who} onChange={(v) => setWho({ customerId: v.customerId, propertyId: v.propertyId })} />
           {jobNumber.picker}
           <div className="flex flex-col gap-1">
@@ -97,7 +97,7 @@ function NewJobDialog({ initial, onClose }: { initial: Who; onClose: () => void 
           <div className="flex flex-col gap-1">
             <label htmlFor={uid + 'scope'} className="font-medium">Scope of work</label>
             <Textarea id={uid + 'scope'} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="What the crew is there to do." />
-            <p className="text-xs text-muted-foreground">Visible to the crew. Never put prices here.</p>
+            <p className="text-xs text-ink-muted">Visible to the crew. Never put prices here.</p>
             <CrewTextWarning text={scope} />
           </div>
           {jobNumber.field}

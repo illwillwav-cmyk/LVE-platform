@@ -99,3 +99,42 @@ it('never writes the vault\'s reads to the phone, and never loads one back', asy
   vi.useRealTimers()
   delete (globalThis as { window?: unknown }).window
 })
+
+describe('offline cache while viewing as someone', () => {
+  afterEach(() => { delete (globalThis as { window?: unknown }).window; vi.useRealTimers() })
+
+  it('saves nothing, loads nothing back, and drops the office user\'s saved data so the two are never mixed', async () => {
+    vi.useFakeTimers()
+    const store = new Map([[KEY, saved('office')]])
+    fakeWindow(store)
+    const qc = new QueryClient()
+    const detach = attachOfflineCache(qc, 'office', { viewing: true })
+    expect(qc.getQueryData(['tasks', 'j1'])).toBeUndefined()
+    expect(store.has(KEY)).toBe(false)
+    await qc.fetchQuery({ queryKey: ['my', 'jobs'], queryFn: async () => [{ id: 'tech-job' }] })
+    vi.advanceTimersByTime(700)
+    expect(store.has(KEY)).toBe(false)
+    detach()
+  })
+
+  it('after Exit (a fresh attach as the office user) nothing of the viewed tech is loaded back', async () => {
+    vi.useFakeTimers()
+    const store = new Map<string, string>()
+    fakeWindow(store)
+    const viewing = new QueryClient()
+    attachOfflineCache(viewing, 'office', { viewing: true })()
+    await viewing.fetchQuery({ queryKey: ['my', 'jobs'], queryFn: async () => [{ id: 'tech-job' }] })
+    vi.advanceTimersByTime(700)
+    const after = new QueryClient()
+    const detach = attachOfflineCache(after, 'office')
+    expect(after.getQueryData(['my', 'jobs'])).toBeUndefined()
+    detach()
+  })
+})
+
+it('keeps one job\'s problems for a blocked card offline, but no list of every problem', () => {
+  expect(shouldPersistKey(['roadblocks', 'job', 'j1'])).toBe(true)
+  expect(shouldPersistKey(['roadblocks', 'all'])).toBe(false)
+  expect(shouldPersistKey(['roadblocks', 'open-count'])).toBe(false)
+  expect(shouldPersistKey(['my', 'pin-codes', 'j1'])).toBe(true)
+})

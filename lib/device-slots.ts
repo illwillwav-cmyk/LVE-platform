@@ -5,6 +5,7 @@ import type { Database, Json } from './database.types'
 import type { DeviceType } from './device-types'
 import { nextLabel, RECORDABLE } from './devices'
 import { fetchAll } from './paging'
+import { orderDeviceMarks } from './plan-devices'
 
 type Db = SupabaseClient<Database>
 type Tables = Database['public']['Tables']
@@ -12,7 +13,7 @@ type TakeoffMark = Tables['takeoff_marks']['Row']
 type EstimateLine = Tables['estimate_lines']['Row']
 type JobMaterial = Tables['job_materials']['Row']
 
-export interface SlotDraft { job_material_id: string | null; device_type: DeviceType; label: string; location: string; sort_order: number }
+export interface SlotDraft { job_material_id: string | null; device_type: DeviceType; label: string; location: string; sort_order: number; takeoff_mark_id: string }
 export const SLOTS_LOCKED = 'Devices are already recorded on this job'
 
 // A single [x, y] point, else null (a run or an area is not one device).
@@ -45,12 +46,12 @@ export function slotsFromTakeoff(input: {
     const point = onePoint(m.points)
     if (!line || !point || line.measure !== 'count' || !input.acceptedSectionIds.has(line.section_id) || !sheetRank.has(m.sheet_id)) return []
     const type = line.device_type ?? (line.item_id ? input.itemTypes.get(line.item_id) ?? null : null)
-    return type && RECORDABLE.has(type) ? [{ line, type, sheetId: m.sheet_id, y: Math.round(point[1]), x: Math.round(point[0]) }] : []
+    return type && RECORDABLE.has(type)
+      ? [{ markId: m.id, line, type, sheetId: m.sheet_id, sheetRank: sheetRank.get(m.sheet_id)!, y: Math.round(point[1]), x: Math.round(point[0]) }] : []
   })
-  counted.sort((a, b) => sheetRank.get(a.sheetId)! - sheetRank.get(b.sheetId)! || b.y - a.y || a.x - b.x)
 
   const labels = [...input.siteLabels]
-  return counted.map((c, i) => {
+  return orderDeviceMarks(counted).map((c, i) => {
     const label = nextLabel(c.type, labels)
     labels.push(label)
     const sheet = sheets.get(c.sheetId)!
@@ -58,7 +59,7 @@ export function slotsFromTakeoff(input: {
       (c.line.item_id ? rows.find((m) => m.item_id === c.line.item_id && m.device_type === c.type) : undefined)
         ?? rows.find((m) => m.description === c.line.description && m.device_type === c.type)
     const material = match(materials.filter((m) => m.section_id === c.line.section_id)) ?? match(materials)
-    return { job_material_id: material?.id ?? null, device_type: c.type, label, location: sheet.name.trim() || `Sheet ${sheet.page_no}`, sort_order: i }
+    return { job_material_id: material?.id ?? null, device_type: c.type, label, location: sheet.name.trim() || `Sheet ${sheet.page_no}`, sort_order: i, takeoff_mark_id: c.markId }
   })
 }
 
@@ -71,7 +72,7 @@ export async function loadSlotsFromPrints(db: Db, job: { id: string; estimate_id
     .or('slot_id.not.is.null,job_material_id.not.is.null')
   if (filled.error) throw filled.error
   if (filled.count) throw new Error(SLOTS_LOCKED)
-  const [marks, lines, sheets, baseline, materials, siteDevices] = await Promise.all([
+  const [marks, lines, sheets, baseline, materials, siteDevices, droppedPins] = await Promise.all([
     fetchAll((from, to) => db.from('takeoff_marks').select('id, line_id, sheet_id, points').eq('version_id', job.baseline_version_id).order('id').range(from, to)),
     fetchAll((from, to) => db.from('estimate_lines').select('id, section_id, item_id, device_type, measure, description')
       .eq('version_id', job.baseline_version_id).order('id').range(from, to)),
@@ -80,6 +81,8 @@ export async function loadSlotsFromPrints(db: Db, job: { id: string; estimate_id
     fetchAll((from, to) => db.from('job_baseline').select('section_id').eq('job_id', job.id).order('id').range(from, to)),
     fetchAll((from, to) => db.from('job_materials').select('id, item_id, device_type, description, sort_order, tasks(section_id)').eq('job_id', job.id).order('id').range(from, to)),
     fetchAll((from, to) => db.from('devices').select('label').eq('property_id', job.property_id).order('id').range(from, to)),
+    // devices dropped on the job's plans keep their labels, so a slot never takes one (two CAM-02s on Plans)
+    fetchAll((from, to) => db.from('plan_pins').select('label').eq('job_id', job.id).eq('kind', 'device').order('id').range(from, to)),
   ])
   const itemIds = [...new Set(lines.map((l) => l.item_id).filter((x): x is string => !!x))]
   const items = itemIds.length
@@ -91,7 +94,7 @@ export async function loadSlotsFromPrints(db: Db, job: { id: string; estimate_id
     itemTypes: new Map(items.map((i) => [i.id, i.device_type])),
     sheets: sheets.map((s) => ({ id: s.id, name: s.name, page_no: s.page_no, drawing_created_at: s.takeoff_drawings.created_at })),
     acceptedSectionIds: new Set(baseline.map((b) => b.section_id)),
-    siteLabels: siteDevices.map((d) => d.label),
+    siteLabels: [...siteDevices, ...droppedPins].map((d) => d.label),
   })
   const removed = await db.from('device_slots').delete().eq('job_id', job.id)
   if (removed.error) throw removed.error

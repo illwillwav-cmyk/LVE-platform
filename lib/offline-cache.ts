@@ -31,7 +31,6 @@ const PERSIST_PREFIXES = new Set([
   'field-jobs',
   'field-job',
   'job-pos',
-  'job-roadblocks',
   'field-log',
   'tasks',
   'site-notes',
@@ -39,6 +38,7 @@ const PERSIST_PREFIXES = new Set([
   'inventory',
   'job-walks',
   'job-walk',
+  'weather',
 ])
 
 interface StoredEntry {
@@ -59,6 +59,8 @@ export const NEVER_PERSIST = /^vault/
 
 export function shouldPersistKey(queryKey: readonly unknown[]): boolean {
   const head = queryKey[0]
+  // One job's problems (jobRoadblocksKey), so a blocked card keeps its reason offline; never the office's lists of all of them.
+  if (head === 'roadblocks') return queryKey[1] === 'job'
   return typeof head === 'string' && !NEVER_PERSIST.test(head) && PERSIST_PREFIXES.has(head)
 }
 
@@ -120,8 +122,14 @@ export function hydrateOfflineCache(queryClient: QueryClient, userId: string): v
   }
 }
 
-export function attachOfflineCache(queryClient: QueryClient, userId: string): () => void {
+// viewing: an office user viewing as someone (View as). Nothing is loaded or saved, and the office user's own saved data
+// is dropped, so the viewed person's screens never mix with it and nothing of theirs is left on the phone after Exit.
+export function attachOfflineCache(queryClient: QueryClient, userId: string, { viewing = false } = {}): () => void {
   if (typeof window === 'undefined') return () => {}
+  if (viewing) {
+    clearOfflineCache()
+    return () => {}
+  }
   hydrateOfflineCache(queryClient, userId)
   suspended = false   // after hydrating: dropping a bad or foreign payload clears (and suspends) on the way
 

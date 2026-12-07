@@ -191,7 +191,8 @@ select throws_ok(format($$insert into task_assignees (task_id, job_id, user_id) 
 -- as T (assigned to one of j3's three tasks)
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 select results_eq('select id from jobs', format($$values (%L::uuid)$$, :'j3'), 'a tech sees only jobs they have a task on');
-select results_eq('select id from tasks', format($$values (%L::uuid)$$, :'t3'), 'and only their own tasks');
+-- every task of that job (job plans show every task pin; 20261201260000), none of another job's
+select results_eq('select job_id, count(*)::int from tasks group by job_id', format($$values (%L::uuid, 3)$$, :'j3'), 'and only that job''s tasks');
 select is((select count(*)::int from job_materials), :m3, 'a tech sees the materials of their job and no other');
 select is_empty('select * from job_baseline');
 select is_empty('select * from estimates');

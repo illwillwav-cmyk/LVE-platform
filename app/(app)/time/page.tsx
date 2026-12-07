@@ -1,6 +1,8 @@
 'use client'
 
+import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
@@ -9,13 +11,15 @@ import { EntryLine } from '@/components/job/time-on-site'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button } from '@/components/ui/button'
+import { MonoId, ROW_EDGE } from '@/components/ui/status-chip'
+import { CARD_BODY, CARD_COUNT, CARD_FRAME, CARD_ROW, CARD_ROWS, EmptyState, PageHead, StudioCard, StudioPage, TOUCH } from '@/components/ui/studio-page'
 import { addCalendarDays, phoenixToday } from '@/lib/az-clock'
 import { jobLabel } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
 import { clock, dayName, dayTimeKey, entryHours, fetchDayTime, hoursText, type DayEntry } from '@/lib/time'
 
 const JobLink = ({ job }: { job: DayEntry['job'] }) => (
-  <Link className="font-mono underline max-sm:py-2" href={`/jobs/${job.id}?tab=field-log`} title={job.title}>{jobLabel(job.job_number, job.phase_no)}</Link>
+  <Link className={`inline-flex items-center rounded-md hover:opacity-80 ${TOUCH}`} href={`/jobs/${job.id}?tab=field-log`} title={job.title}><MonoId>{jobLabel(job.job_number, job.phase_no)}</MonoId></Link>
 )
 
 // Every tech's check-ins for one Arizona day. The day lives in ?day=YYYY-MM-DD; none = today.
@@ -36,41 +40,45 @@ function TimeDay() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-xl font-semibold">Time</h1>
-        <Button variant="outline" size="sm" onClick={() => step(-1)}>Previous day</Button>
-        <input type="date" aria-label="Day" className="h-8 rounded-md border bg-background px-2 text-sm" value={day} onChange={(e) => e.target.value && go(e.target.value)} />
-        <Button variant="outline" size="sm" onClick={() => step(1)}>Next day</Button>
-        <Button size="sm" onClick={() => setTarget({})}>Add time</Button>
-      </div>
-      {!load.data ? (load.isError ? <LoadError what="the time entries" onRetry={() => load.refetch()} /> : <p className="text-muted-foreground">Loading…</p>) : (
+      {/* Noon in Phoenix: a bare YYYY-MM-DD parses as UTC midnight, which is the day before in Arizona. */}
+      <PageHead eyebrow={dayName(`${day}T12:00:00-07:00`)} title="Time" actions={<>
+        {/* Day stepping stays one row on a phone; Add time wraps below it. */}
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" aria-label="Previous day" className="bg-surface max-lg:min-h-11!" onClick={() => step(-1)}>
+            <span className="sm:hidden">‹ Prev</span><span className="max-sm:hidden">Previous day</span></Button>
+          <input type="date" aria-label="Day" className="h-8 min-w-0 rounded-md border border-line bg-surface px-2 text-sm max-lg:h-11 pointer-coarse:h-11" value={day} onChange={(e) => e.target.value && go(e.target.value)} />
+          <Button variant="outline" size="sm" aria-label="Next day" className="bg-surface max-lg:min-h-11!" onClick={() => step(1)}>
+            <span className="sm:hidden">Next ›</span><span className="max-sm:hidden">Next day</span></Button>
+        </div>
+        <Button size="sm" className="max-lg:min-h-11!" onClick={() => setTarget({})}>Add time</Button>
+      </>} />
+      {!load.data ? (load.isError ? <LoadError what="the time entries" onRetry={() => load.refetch()} /> : <p className={cn(CARD_FRAME, CARD_BODY, 'text-ink-muted')}>Loading…</p>) : (
         <>
           {load.data.notCheckedOut.length > 0 && (
-            <section role="status" className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
-              <h2 className="font-medium">Not checked out</h2>
-              <ul className="flex flex-col">
-                {load.data.notCheckedOut.map((e) => (
-                  <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
-                    <span className="min-w-0 font-medium break-words">{e.user_name}</span>
-                    <JobLink job={e.job} />
-                    <span>since {dayName(e.started_at)} {clock(e.started_at)}</span>
-                    <Button variant="outline" size="sm" className="ml-auto" onClick={() => setTarget({ entry: e })}>Fix</Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <div role="status">
+              <StudioCard title={<span className="flex items-center gap-1.5"><AlertTriangle className="size-4 text-status-prog-ink" aria-hidden />Not checked out</span>}
+                count={load.data.notCheckedOut.length}>
+                <ul className={CARD_ROWS}>
+                  {load.data.notCheckedOut.map((e) => (
+                    <li key={e.id} className={cn(CARD_ROW, ROW_EDGE.prog, 'flex-wrap gap-y-1')}>
+                      <span className="min-w-0 font-semibold break-words text-ink">{e.user_name}</span>
+                      <JobLink job={e.job} />
+                      <span className="text-ink2">since {dayName(e.started_at)} {clock(e.started_at)}</span>
+                      <Button variant="outline" size="sm" className={cn('ml-auto', TOUCH)} onClick={() => setTarget({ entry: e })}>Fix</Button>
+                    </li>
+                  ))}
+                </ul>
+              </StudioCard>
+            </div>
           )}
-          {groups.length === 0 && <p className="text-muted-foreground">Nobody checked in on this day.</p>}
+          {groups.length === 0 && <StudioCard title="Check-ins" count={0}><EmptyState>Nobody checked in on this day.</EmptyState></StudioCard>}
           {groups.map((entries) => (
-            <section key={entries[0].user_id} className="flex flex-col rounded-md border px-3 py-2">
-              <h2 className="flex flex-wrap justify-between gap-x-3 font-medium">
-                <span className="min-w-0 break-words">{entries[0].user_name}</span>
-                <span className="tabular-nums">{hoursText(entries.reduce((sum, e) => sum + entryHours(e, now), 0))} on site</span>
-              </h2>
-              <ul className="flex flex-col">
-                {entries.map((e) => <EntryLine key={e.id} entry={e} now={now} lead={<JobLink job={e.job} />} onEdit={() => setTarget({ entry: e })} />)}
+            <StudioCard key={entries[0].user_id} title={entries[0].user_name}
+              actions={<span className={CARD_COUNT}>{hoursText(entries.reduce((sum, e) => sum + entryHours(e, now), 0))} on site</span>}>
+              <ul className={CARD_ROWS}>
+                {entries.map((e) => <EntryLine key={e.id} entry={e} now={now} lead={<JobLink job={e.job} />} onEdit={() => setTarget({ entry: e })} className="border-b-0 py-2.5 pr-4 pl-[18px]" />)}
               </ul>
-            </section>
+            </StudioCard>
           ))}
         </>
       )}
@@ -82,8 +90,10 @@ function TimeDay() {
 export default function TimePage() {
   // The day is read from the query string, which a prerendered page only has in the browser.
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <TimeDay />
-    </Suspense>
+    <StudioPage>
+      <Suspense fallback={<p className="text-sm text-ink-muted">Loading…</p>}>
+        <TimeDay />
+      </Suspense>
+    </StudioPage>
   )
 }

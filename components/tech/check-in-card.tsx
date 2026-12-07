@@ -111,7 +111,7 @@ export function LeftAtPicker({ entry, message, onSaved }: { entry: TimeEntry; me
       <Button type="submit" className="h-11 text-base" disabled={!value || save.isPending}>
         {save.isPending ? 'Saving…' : save.isError ? 'Retry' : 'Save'}
       </Button>
-      <p className="text-muted-foreground">Don’t know? Ask the office to fix it.</p>
+      <p className="text-ink-muted">Don’t know? Ask the office to fix it.</p>
     </form>
   )
 }
@@ -261,7 +261,7 @@ export function CheckInCard({ job, userId, tasks, openEntry, onCheckedOut }: {
       {todays.length > 0 && (
         <div>
           <p className="font-medium">Today here: {hoursLabel(hoursOn(todays, today, now))}</p>
-          <ul className="text-muted-foreground" aria-label="My check-ins here today">
+          <ul className="text-ink-muted" aria-label="My check-ins here today">
             {todays.map((e) => (
               <li key={e.id} className="break-words">
                 {[`${clock(e.started_at)} to ${e.ended_at ? clock(e.ended_at) : isStale(e, now) ? 'not checked out' : 'on site now'}`,

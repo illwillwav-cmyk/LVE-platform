@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react'
 import { Roadblocks } from '@/components/roadblock/roadblock-list'
+import { LargeTitle } from '@/components/tech/ui/large-title'
 
 const fieldJobHref = (jobId: string) => `/field/jobs/${jobId}`
 
@@ -9,8 +10,8 @@ const fieldJobHref = (jobId: string) => `/field/jobs/${jobId}`
 export default function FieldRoadblocksPage() {
   return (
     <div className="flex flex-col gap-3 text-base">
-      <h1 className="text-xl font-semibold">Roadblocks</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <LargeTitle title="Roadblocks" />
+      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
         <Roadblocks office={false} jobHref={fieldJobHref} phone />
       </Suspense>
     </div>

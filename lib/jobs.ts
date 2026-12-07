@@ -4,6 +4,7 @@ import type { Database } from '@/lib/database.types'
 import type { FieldJobData } from '@/lib/job-common'
 import { fetchHoursUsed } from '@/lib/job-hours'
 import { fetchAll } from '@/lib/paging'
+import type { PinTone } from '@/lib/plans'
 import { marginBp, type Money } from '@/lib/pricing'
 import { createClient } from '@/lib/supabase/client'
 
@@ -12,6 +13,8 @@ export type JobStatus = Database['public']['Enums']['job_status']
 export const JOB_STATUSES: { id: JobStatus; label: string }[] = [
   { id: 'active', label: 'Active' }, { id: 'complete', label: 'Complete' }, { id: 'cancelled', label: 'Cancelled' },
 ]
+const JOB_TONE: Record<JobStatus, PinTone> = { active: 'prog', complete: 'done', cancelled: 'todo' }
+export const jobStatusTone = (s: JobStatus): PinTone => JOB_TONE[s] ?? 'todo'
 
 export interface JobListRow extends JobRow { pm: { full_name: string } | null; openTasks: number } // tasks with status <> 'done'
 

@@ -12,6 +12,7 @@ import { LiveProvider } from '@/components/estimate/estimate-live'
 import { EstimateHeader } from '@/components/estimate/estimate-header'
 import { LinesView } from '@/components/estimate/lines-view'
 import { ProposalForm } from '@/components/estimate/proposal-form'
+import { RfiList } from '@/components/rfi/rfi-list'
 import { SummaryTable } from '@/components/estimate/summary-table'
 import { TotalsBar } from '@/components/estimate/totals-bar'
 import { useCheckActions, useChecks } from '@/components/estimate/use-checks'
@@ -31,6 +32,7 @@ import { estimateJobKey, fetchEstimateJob } from '@/lib/jobs'
 import { assembliesQuery, itemsQuery, labourClassesQuery } from '@/lib/library'
 import { formatHours } from '@/lib/money'
 import { activeSpecialCosts, fetchSpecialCosts, specialCostsKey } from '@/lib/special-costs'
+import { deleteProblem } from '@/lib/rfi'
 import { createClient } from '@/lib/supabase/client'
 
 const officeUsersQuery = {
@@ -50,7 +52,7 @@ export default function EstimatePage({ params, searchParams }: {
   const { version: versionId, tab, accept: acceptParam } = use(searchParams)
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [view, setView] = useState<EstimateView>(tab === 'proposal' ? 'proposal' : 'lines')
+  const [view, setView] = useState<EstimateView>(tab === 'proposal' || tab === 'rfis' ? tab : 'lines')
   const { mutationKey, load, data, edit, totals, readOnly, live } = useEstimateEditor(id, versionId, view)
 
   const { data: classes, ...classesLoad } = useQuery(labourClassesQuery)
@@ -198,7 +200,7 @@ export default function EstimatePage({ params, searchParams }: {
       queryClient.invalidateQueries({ queryKey: ['estimates'] })
       router.push('/estimates')
     },
-    onError: () => toast.error('Couldn’t delete the template'),
+    onError: (e) => toast.error(deleteProblem(e) ?? 'Couldn’t delete the template'),
   })
 
   if (!data || !totals) {
@@ -293,6 +295,7 @@ export default function EstimatePage({ params, searchParams }: {
           {!est.is_template && <TabsTrigger value="takeoff">Takeoff</TabsTrigger>}
           <TabsTrigger value="summary">Summary</TabsTrigger>
           {!est.is_template && <TabsTrigger value="proposal">Proposal</TabsTrigger>}
+          {!est.is_template && <TabsTrigger value="rfis">RFIs</TabsTrigger>}
         </TabsList>
       </Tabs>
 
@@ -303,6 +306,7 @@ export default function EstimatePage({ params, searchParams }: {
       )}
       {view === 'summary' && classes && <SummaryTable data={data} totals={totals} classes={classes} />}
       {view === 'proposal' && !est.is_template && <ProposalForm data={data} totals={totals} classes={classes} onAddExtraLabour={addExtraLabour} />}
+      {view === 'rfis' && !est.is_template && <RfiList estimateId={id} />}
       {/* The settings panel sits beside the lines on a wide screen and above them on a narrow one. */}
       {view === 'lines' && (
         <LinesView

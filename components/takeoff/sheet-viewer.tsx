@@ -1,10 +1,11 @@
 'use client'
 
-import { Maximize, Minus, Plus, RotateCw } from 'lucide-react'
+import { Expand, Maximize, Minus, Plus, RotateCw, Shrink } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import {
-  fitView, imageMatrix, insidePage, MAX_ZOOM, screenToPage, viewMatrix, zoomAt, type PageGeom, type Pt, type Rotation, type View,
+  fitView, imageMatrix, insidePage, MAX_ZOOM, pinchView, screenToPage, viewMatrix, zoomAt, type PageGeom, type Pt, type Rotation, type View,
 } from '@/lib/takeoff/geometry'
 import { pickLevel, visibleTiles, type SheetImages, type Tile } from '@/lib/takeoff/render-plan'
 
@@ -18,6 +19,8 @@ type Props = {
   onClickPage?: (p: Pt, e: { shiftKey: boolean; detail: number }) => void
   onMovePage?: (p: Pt | null) => void
   toolbar?: ReactNode   // shown first in the viewer's toolbar (the sheet's scale)
+  pinchZoom?: boolean   // two fingers zoom and pan (Plans); off, touch behaves as it always has (takeoff)
+  toolbarClassName?: string   // extra classes for the toolbar (Plans: 44 px buttons on phones)
   children?: ReactNode
 }
 type Settled = { view: View; level: number; tiles: (Tile & { key: string })[]; pct: number }
@@ -33,9 +36,19 @@ export function SheetViewer(props: Props) {
   const viewRef = useRef<View | null>(null), boxRef = useRef({ w: 0, h: 0 }), atFit = useRef(true)
   const timers = useRef({ raf: 0, settle: 0 }), failedTiles = useRef(new Set<string>()), epoch = useRef(0)
   const drag = useRef<{ id: number; x: number; y: number; view: View; moved: boolean } | null>(null), dragged = useRef(false)
+  // pinchZoom only: where each finger is now, and the two fingers and view a pinch started from.
+  const touches = useRef(new Map<number, Pt>()), pinch = useRef<{ a: Pt; b: Pt; view: View } | null>(null)
   const [settled, setSettled] = useState<Settled | null>(null)
   const [attempt, setAttempt] = useState(0)   // each attempt after the first signs the overview's URL again
   const [overview, setOverview] = useState<{ src?: string; state: 'loading' | 'ok' | 'failed' }>({ state: 'loading' })
+  // Plans only: the viewer can cover the whole screen (a CSS overlay, since iPhones have no element full screen).
+  const [full, setFull] = useState(false), fullRef = useRef(false)
+
+  // Plans only: at the fitted view one finger scrolls the page (there is nothing to pan yet) and two fingers zoom;
+  // once zoomed in, or full screen, one finger pans the sheet. Takeoff keeps touch-none.
+  function setTouch() {
+    if (latest.current.pinchZoom && rootRef.current) rootRef.current.style.touchAction = atFit.current && !fullRef.current ? 'pan-y' : 'none'
+  }
 
   const fitZoom = () => fitView(latest.current.geom, latest.current.rotation, boxRef.current.w, boxRef.current.h).zoom
 
@@ -64,7 +77,7 @@ export function SheetViewer(props: Props) {
 
   function move(v: View) {
     viewRef.current = v
-    atFit.current = false
+    if (atFit.current) { atFit.current = false; setTouch() }
     if (!timers.current.raf) timers.current.raf = requestAnimationFrame(() => { timers.current.raf = 0; apply(viewRef.current!) })
     clearTimeout(timers.current.settle)
     timers.current.settle = window.setTimeout(settle, SETTLE_MS)
@@ -74,6 +87,7 @@ export function SheetViewer(props: Props) {
     const { geom, rotation } = latest.current, { w, h } = boxRef.current
     viewRef.current = fitView(geom, rotation, w, h)
     atFit.current = true
+    setTouch()
     clearTimeout(timers.current.settle)
     apply(viewRef.current)
     settle()
@@ -133,6 +147,17 @@ export function SheetViewer(props: Props) {
     else setOverview({ state: 'failed' })
   }
 
+  useEffect(() => {
+    fullRef.current = full
+    setTouch()
+    if (!full) return
+    const root = document.documentElement, before = root.style.overflow
+    root.style.overflow = 'hidden'   // the page behind does not scroll under the sheet
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false) }
+    window.addEventListener('keydown', onKey)
+    return () => { root.style.overflow = before; window.removeEventListener('keydown', onKey) }
+  }, [full])
+
   const shown = overview.state === 'ok' && settled
   const level = settled?.level ?? 0, L = images.levels[level]
   const stop = { onPointerDown: (e: PointerEvent) => e.stopPropagation(), onClick: (e: MouseEvent) => e.stopPropagation() }
@@ -142,9 +167,21 @@ export function SheetViewer(props: Props) {
       data-testid={shown ? 'sheet-viewer' : undefined}
       data-zoom={shown ? settled.view.zoom : undefined} data-pan-x={shown ? settled.view.panX : undefined}
       data-pan-y={shown ? settled.view.panY : undefined} data-rotation={shown ? settled.view.rotation : undefined}
-      className="relative h-[70dvh] min-h-[360px] min-w-0 cursor-crosshair touch-none select-none overflow-hidden rounded-md bg-muted ring-1 ring-border lg:h-auto"
+      className={cn('min-w-0 cursor-crosshair select-none overflow-hidden bg-muted', !props.pinchZoom && 'touch-none',
+        full ? 'fixed inset-0 z-50 h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'relative h-[70dvh] min-h-[360px] rounded-md ring-1 ring-border lg:h-auto')}
       onPointerDown={(e) => {
-        if (drag.current || e.button !== 0) return
+        if (props.pinchZoom && e.pointerType === 'touch') {
+          touches.current.set(e.pointerId, local(e))
+          if (touches.current.size === 2 && viewRef.current) {
+            const [a, b] = [...touches.current.values()]
+            pinch.current = { a, b, view: viewRef.current }
+            drag.current = null
+            dragged.current = true   // a pinch is never a click
+            e.currentTarget.setPointerCapture(e.pointerId)
+            return
+          }
+        }
+        if (drag.current || pinch.current || e.button !== 0) return
         dragged.current = false
         const [x, y] = local(e)
         drag.current = { id: e.pointerId, x, y, view: viewRef.current!, moved: false }
@@ -154,13 +191,22 @@ export function SheetViewer(props: Props) {
         const p = local(e), d = drag.current
         // A finger has no hover: on touch a move is a pan, not the pointer moving over the sheet.
         if (viewRef.current && e.pointerType !== 'touch') latest.current.onMovePage?.(screenToPage(p, latest.current.geom, viewRef.current))
+        if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, p)
+        if (pinch.current && touches.current.size === 2) {
+          const [a, b] = [...touches.current.values()], s = pinch.current
+          return move(pinchView(s.view, s.a, s.b, a, b, fitZoom() / 2, MAX_ZOOM))
+        }
         if (!d || d.id !== e.pointerId) return
         const dx = p[0] - d.x, dy = p[1] - d.y
         if (!d.moved && Math.hypot(dx, dy) >= DRAG_PX) d.moved = true
         if (d.moved) move({ ...d.view, panX: d.view.panX + dx, panY: d.view.panY + dy })
       }}
-      onPointerUp={(e) => { if (drag.current?.id === e.pointerId) { dragged.current = drag.current.moved; drag.current = null } }}
-      onPointerCancel={() => { drag.current = null }}
+      onPointerUp={(e) => {
+        touches.current.delete(e.pointerId)
+        if (touches.current.size === 0) pinch.current = null   // the finger left after a pinch does not pan
+        if (drag.current?.id === e.pointerId) { dragged.current = drag.current.moved; drag.current = null }
+      }}
+      onPointerCancel={(e) => { touches.current.delete(e.pointerId); if (touches.current.size === 0) pinch.current = null; drag.current = null }}
       onPointerLeave={() => latest.current.onMovePage?.(null)}
       onClick={(e) => {
         // A press and release under 4 px apart is a click; a drag is not.
@@ -197,13 +243,18 @@ export function SheetViewer(props: Props) {
         </>
       )}
       {/* Wraps rather than running off a phone-width viewer's left edge. */}
-      <div className="absolute top-2 right-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1 rounded-md border bg-background/90 p-1 shadow-sm" {...stop}>
+      <div className={cn('absolute top-2 right-2 flex max-w-[calc(100%-1rem)] flex-wrap items-center justify-end gap-1 rounded-md border bg-background/90 p-1 shadow-sm', full && 'top-[calc(env(safe-area-inset-top)+0.5rem)]', props.toolbarClassName)} {...stop}>
         {props.toolbar}
         <Button variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.25, [boxRef.current.w / 2, boxRef.current.h / 2])}><Minus /></Button>
         <span className="w-12 text-center text-xs tabular-nums">{settled ? `${settled.pct}%` : ''}</span>
         <Button variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => zoomBy(1.25, [boxRef.current.w / 2, boxRef.current.h / 2])}><Plus /></Button>
         <Button variant="ghost" size="icon-sm" aria-label="Fit" onClick={fit}><Maximize /></Button>
         <Button variant="ghost" size="icon-sm" aria-label="Rotate" onClick={() => latest.current.onTurn()}><RotateCw /></Button>
+        {props.pinchZoom && (
+          <Button variant={full ? 'default' : 'ghost'} size="icon-sm" aria-label={full ? 'Exit full screen' : 'Full screen'} aria-pressed={full} onClick={() => setFull(!full)}>
+            {full ? <Shrink /> : <Expand />}
+          </Button>
+        )}
       </div>
     </div>
   )

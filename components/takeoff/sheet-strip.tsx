@@ -27,6 +27,11 @@ export function SheetImage({ signer, sheetId, level, alt = '', className }: {
   return src ? <img src={src} alt={alt} loading="lazy" className={className} onError={() => setSrc(null)} /> : null
 }
 
+// What the estimator reads when delete_drawing refuses.
+export const deleteDrawingError = (message: string) =>
+  message === 'drawing is used by a locked version' ? 'A sent or accepted version uses this drawing, so it cannot be deleted.'
+    : message === 'This drawing is on a job\'s plans.' ? message : 'Couldn’t delete the drawing'
+
 export function SheetStrip({ data, signer, currentId, onSelect, onDone, readOnly }: {
   data: EstimateData; signer: Signer; currentId: string | null; onSelect: (id: string) => void
   onDone: (sheetId: string, done: boolean) => void; readOnly: boolean
@@ -46,8 +51,7 @@ export function SheetStrip({ data, signer, currentId, onSelect, onDone, readOnly
       const paths = sheets.flatMap((s) => sheetPaths(estimateId, s.id, s.images as unknown as SheetImages))
       const { error } = await db.rpc('delete_drawing', { p_id: d.id })
       if (error) {
-        throw new Error(error.message === 'drawing is used by a locked version'
-          ? 'A sent or accepted version uses this drawing, so it cannot be deleted.' : 'Couldn’t delete the drawing')
+        throw new Error(deleteDrawingError(error.message))
       }
       await removeImages(db, paths)
     },

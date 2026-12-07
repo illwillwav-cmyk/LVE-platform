@@ -11,8 +11,9 @@ import { SiteFiles } from '@/components/site/site-files'
 import { SiteNotes } from '@/components/site/site-notes'
 import { SiteSearch } from '@/components/site/site-search'
 import { SiteLogins } from '@/components/vault/site-logins'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { StatusChip } from '@/components/ui/status-chip'
+import { CARD_BODY, CELL_SUB, EmptyState, PageHead, StudioCard, StudioPage, TBL, TBL_CELL, TBL_HEAD } from '@/components/ui/studio-page'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { EditSiteDialog } from '@/components/customer/local-forms'
 import { NewJobButton } from '@/components/job/new-job-dialog'
@@ -20,6 +21,7 @@ import { NewServiceCallButton } from '@/components/service/service-call-dialog'
 import { CUSTOMER_GONE, customerLabel, fetchSite, isLocal, SITE_GONE, siteAddress, siteKey, siteTimeline } from '@/lib/customers'
 import { fetchSiteJobberJobs, formatHours, jobHoursByJob, siteJobberHoursKey, siteJobberJobsKey } from '@/lib/jobber-jobs'
 import { formatCents } from '@/lib/money'
+import type { PinTone } from '@/lib/plans'
 import { createClient } from '@/lib/supabase/client'
 
 const TABS = ['History', 'Jobber', 'Notes', 'Files', 'Devices', 'Logins'] as const
@@ -46,34 +48,42 @@ export default function SitePage({ params, searchParams }: {
   })
 
   if (!load.data) {
-    if (load.error?.message === SITE_GONE || load.error?.message === CUSTOMER_GONE) return <p className="text-sm text-muted-foreground">{load.error.message}.</p>
-    return load.isError ? <LoadError what="the site" onRetry={() => load.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>
+    const gone = load.error?.message === SITE_GONE || load.error?.message === CUSTOMER_GONE
+    return (
+      <StudioPage>
+        <PageHead eyebrow="Site" title={gone ? 'Site not found' : 'Site'} />
+        {gone ? <p className="text-sm text-ink-muted max-sm:text-base">{load.error!.message}.</p>
+          : load.isError ? <LoadError what="the site" onRetry={() => load.refetch()} /> : <p className="text-sm text-ink-muted max-sm:text-base">Loading…</p>}
+      </StudioPage>
+    )
   }
   const { site, customer, estimates, jobs } = load.data
   const timeline = siteTimeline(estimates, jobs, jobberJobs.data ?? [], jobberHours.data)
+  const chip = 'normal-case tracking-normal'
 
   return (
-    <div className="flex flex-col gap-3">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 text-xl font-semibold break-words">{siteAddress(site) || 'No address'}</h1>
-          {site.name && <span className="text-muted-foreground">{site.name}</span>}
-          {isLocal(site) && <Badge variant="outline">Added here</Badge>}
-          {site.is_archived && <Badge variant="secondary">Archived</Badge>}
-          {isLocal(site) && <span className="ml-auto"><EditSiteDialog site={site} /></span>}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link className="text-sm break-words underline" href={`/customers/${customer.id}`}>{customerLabel(customer)}</Link>
-          <Button size="sm" className="ml-auto" nativeButton={false}
+    <StudioPage>
+      <PageHead
+        eyebrow={<>
+          Site
+          <Link className="inline-flex items-center normal-case tracking-normal break-words text-ink2 underline max-lg:min-h-11 pointer-coarse:min-h-11" href={`/customers/${customer.id}`}>{customerLabel(customer)}</Link>
+          {isLocal(site) && <StatusChip tone="navy" className={chip}>Added here</StatusChip>}
+          {site.is_archived && <StatusChip tone="todo" className={chip}>Archived</StatusChip>}
+          {site.name && <span className="normal-case tracking-normal">{site.name}</span>}
+        </>}
+        title={siteAddress(site) || 'No address'}
+        actions={<>
+          <Button size="sm" nativeButton={false}
             render={<Link href={`/estimates?${new URLSearchParams({ new: '1', customer: customer.id, site: site.id })}`} />}>
             New estimate at this site
           </Button>
           <NewJobButton customerId={customer.id} propertyId={site.id} />
           <NewServiceCallButton area="office" customerId={customer.id} propertyId={site.id} className="h-8 text-sm" />
-        </div>
-        <SiteJobberDetails site={site} />
-        <SiteSearch propertyId={site.id} customerId={customer.id} />
-      </header>
+          {isLocal(site) && <EditSiteDialog site={site} />}
+        </>}
+        meta={<SiteJobberDetails site={site} />}
+      />
+      <SiteSearch propertyId={site.id} customerId={customer.id} />
       {/* The bar scrolls sideways inside itself on a phone; the page never does. */}
       <div className="overflow-x-auto">
         <Tabs value={tab} onValueChange={(v) => router.replace(`/sites/${id}?tab=${v}`, { scroll: false })}>
@@ -83,36 +93,59 @@ export default function SitePage({ params, searchParams }: {
         </Tabs>
       </div>
 
-      {tab === 'history' && (timeline.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing has been estimated or done at this site yet.</p>
-      ) : (
-        <table className="w-full text-sm max-sm:block sm:[&_td]:px-1.5 sm:[&_th]:px-1.5">
-          <thead className="max-sm:hidden">
-            <tr className="border-b text-left text-muted-foreground">
-              <th className="py-1">Number</th><th>Title</th><th>Status</th><th className="text-right">Hours</th><th className="text-right">Value</th><th className="text-right">Date</th>
-            </tr>
-          </thead>
-          <tbody className="max-sm:flex max-sm:flex-col max-sm:gap-2">
-            {timeline.map((e) => (
-              <tr key={e.id} className="border-b max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:rounded-md max-sm:border max-sm:p-3">
-                <td className="py-1 font-mono">
-                  <Link className="underline max-sm:inline-block max-sm:py-2" href={e.href}>{e.label}</Link>
-                </td>
-                <td className="break-words max-sm:order-1 max-sm:col-span-2 max-sm:font-medium">{e.title}</td>
-                <td className="capitalize max-sm:order-2">{e.status}</td>
-                <td className="text-right tabular-nums max-sm:order-2 max-sm:text-left">{e.minutes === null ? '—' : formatHours(e.minutes)}{e.hoursPartial && <span title="Jobber has more time entries than were imported"> +</span>}</td>
-                <td className="text-right tabular-nums max-sm:font-semibold">{e.valueCents === null ? 'No estimate' : formatCents(e.valueCents)}</td>
-                <td className="text-right tabular-nums max-sm:order-2 max-sm:text-muted-foreground">{e.date ? new Date(e.date).toLocaleDateString('en-US') : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
-      {tab === 'jobber' && <JobberHistory by={{ propertyId: site.id }} />}
-      {tab === 'notes' && <SiteNotes propertyId={site.id} canEdit customerId={customer.id} />}
+      {tab === 'history' && (
+        <StudioCard title="History" count={timeline.length}>
+          {timeline.length === 0 ? <EmptyState>Nothing has been estimated or done at this site yet.</EmptyState> : (
+            <div className="overflow-x-auto">
+              <table className={TBL}>
+                <thead className="max-sm:hidden">
+                  <tr>
+                    <th className={TBL_HEAD}>Number · Title</th><th className={TBL_HEAD}>Status</th><th className={`${TBL_HEAD} text-right`}>Hours</th>
+                    <th className={`${TBL_HEAD} text-right`}>Value</th><th className={`${TBL_HEAD} text-right`}>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {timeline.map((e) => {
+                    const hours = <>{e.minutes === null ? '—' : formatHours(e.minutes)}{e.hoursPartial && <span title="Jobber has more time entries than were imported"> +</span>}</>
+                    const value = e.valueCents === null ? 'No estimate' : formatCents(e.valueCents)
+                    const date = e.date ? new Date(e.date).toLocaleDateString('en-US') : '—'
+                    return (
+                      <tr key={e.id}>
+                        <td className={`${TBL_CELL} break-words`}>
+                          <Link className="font-mono text-xs font-semibold underline max-sm:inline-block max-sm:py-2 max-sm:text-base" href={e.href}>{e.label}</Link>
+                          <span className="block font-medium text-ink">{e.title}</span>
+                          {/* On a phone the other columns fold into this line. */}
+                          <span className={`${CELL_SUB} capitalize sm:hidden`}>{e.status} · {hours} · {value} · {date}</span>
+                        </td>
+                        <td className={`${TBL_CELL} whitespace-nowrap max-sm:hidden`}><StatusChip tone={historyTone(e.status)} className="capitalize">{e.status}</StatusChip></td>
+                        <td className={`${TBL_CELL} text-right whitespace-nowrap tabular-nums max-sm:hidden`}>{hours}</td>
+                        <td className={`${TBL_CELL} text-right font-semibold whitespace-nowrap tabular-nums max-sm:hidden`}>{value}</td>
+                        <td className={`${TBL_CELL} text-right whitespace-nowrap text-ink-muted tabular-nums max-sm:hidden`}>{date}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </StudioCard>
+      )}
+      {tab === 'jobber' && <StudioCard title="Jobber"><JobberHistory by={{ propertyId: site.id }} /></StudioCard>}
+      {tab === 'notes' && <StudioCard as="div" title="Notes"><div className={CARD_BODY}><SiteNotes propertyId={site.id} canEdit customerId={customer.id} /></div></StudioCard>}
       {tab === 'files' && <SiteFiles propertyId={site.id} canEdit customerId={customer.id} />}
-      {tab === 'logins' && <SiteLogins key={query.device ?? ''} propertyId={site.id} deviceId={query.device ?? null} canDelete />}
+      {/* A div card: the logins component is itself the "Logins" region. */}
+      {tab === 'logins' && <StudioCard as="div" title="Logins"><div className={CARD_BODY}><SiteLogins key={query.device ?? ''} propertyId={site.id} deviceId={query.device ?? null} canDelete /></div></StudioCard>}
       {tab === 'devices' && <SiteDevices propertyId={site.id} customerId={customer.id} jobs={jobs} jobFilter={query.job ?? null} deviceId={query.device ?? null} />}
-    </div>
+    </StudioPage>
   )
+}
+
+// The history's status word, as a chip colour (no new data: the word it already shows).
+function historyTone(status: string): PinTone {
+  const s = status.toLowerCase()
+  if (/(won|accepted|complete|done|closed|paid|invoiced)/.test(s)) return 'done'
+  if (/(lost|declined|cancel|archived)/.test(s)) return 'todo'
+  if (/(progress|active|scheduled|upcoming)/.test(s)) return 'prog'
+  if (/(sent|review|draft|pending)/.test(s)) return 'review'
+  return 'navy'
 }

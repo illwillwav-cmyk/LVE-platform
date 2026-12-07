@@ -20,6 +20,8 @@ const { admin, profileUpsert, profileFound, assigneesDelete } = vi.hoisted(() =>
   return { admin, profileUpsert, profileFound, assigneesDelete }
 })
 
+// No View as cookie: the actions' read-only guard lets them through (lib/view-as-guard.test.ts covers it).
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }))
 vi.mock('@/lib/auth', () => {
   class ForbiddenError extends Error {}
   return { ForbiddenError, requireOffice: vi.fn() }

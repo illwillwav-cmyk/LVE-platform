@@ -9,6 +9,7 @@ import { meQuery } from '@/components/tech/check-in-card'
 import { PhotoInput } from '@/components/tech/photo-input'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { CARD_BAR, CARD_FRAME, CARD_HEAD, CARD_PILL, CARD_ROWS } from '@/components/ui/studio-page'
 import { PHOENIX } from '@/lib/az-clock'
 import { profilesQuery } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
@@ -28,7 +29,7 @@ export function SiteFiles({ propertyId, canEdit, customerId }: { propertyId: str
   const { data: profiles } = useQuery(profilesQuery)
   const who = (id: string) => profiles?.find((p) => p.id === id)?.full_name ?? ''
   if (!info.data) {
-    return info.isError ? <LoadError phone={!canEdit} what="the site files" onRetry={() => info.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+    return info.isError ? <LoadError phone={!canEdit} what="the site files" onRetry={() => info.refetch()} /> : <p className="text-ink-muted">Loading…</p>
   }
   return canEdit ? <OfficeFiles propertyId={propertyId} files={info.data.files} who={who} /> : <CrewFiles propertyId={propertyId} files={info.data.files} who={who} />
 }
@@ -55,7 +56,7 @@ function OfficeFiles({ propertyId, files, who }: { propertyId: string; files: Si
   })
   const uploading = useMutationState({ filters: { mutationKey: uploadKey, status: 'pending' }, select: (m) => m.state.variables as { kind: Kind; file: File } })
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {SECTIONS.map((s) => (
         <OfficeSection key={s.kind} {...s} files={files.filter((f) => f.kind === s.kind)} who={who}
           uploading={uploading.filter((u) => u.kind === s.kind).map((u) => u.file.name)}
@@ -72,27 +73,29 @@ function OfficeSection({ kind, title, hint, files, uploading, who, onUpload, onD
 }) {
   const input = useRef<HTMLInputElement>(null)
   return (
-    <section className="flex flex-col gap-2" aria-labelledby={`site-files-${kind}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id={`site-files-${kind}`} className="font-medium">{title}</h2>
+    // An office-only Studio card: the title bar holds Upload, the files are hairline rows.
+    <section className={CARD_FRAME} aria-labelledby={`site-files-${kind}`}>
+      <div className={CARD_BAR}>
+        <h2 id={`site-files-${kind}`} className={CARD_HEAD}>{title}</h2>
+        <span className={CARD_PILL}>{files.length}</span>
         <input ref={input} type="file" multiple hidden aria-label={`Upload to ${title}`}
           onChange={(e) => { onUpload([...(e.target.files ?? [])]); e.target.value = '' }} />
         <Button size="sm" variant="outline" className="ml-auto" onClick={() => input.current?.click()}>Upload</Button>
       </div>
-      <p className="text-sm text-muted-foreground">{hint}</p>
-      {files.length + uploading.length === 0 && <p className="text-sm text-muted-foreground">No files yet.</p>}
-      <ul className="flex flex-col text-sm">
+      <p className="px-4 pt-3 text-sm text-ink-muted max-sm:text-base">{hint}</p>
+      {files.length + uploading.length === 0 && <p className="px-4 pt-2 text-sm text-ink2 max-sm:text-base">No files yet.</p>}
+      <ul className={`${CARD_ROWS} pb-1 text-sm max-sm:text-base`}>
         {uploading.map((name, i) => (
-          <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 text-muted-foreground">
+          <li key={`uploading-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 pr-4 pl-[18px] text-ink-muted">
             <span className="min-w-0 flex-1 break-words">{name}</span><span>Uploading…</span>
           </li>
         ))}
         {files.map((f) => (
-          <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5">
+          <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pr-4 pl-[18px]">
             <FileLink file={f} />
-            <span className="whitespace-nowrap text-muted-foreground tabular-nums">{size(f.size_bytes)}</span>
-            <span className="text-muted-foreground">{who(f.uploaded_by)}</span>
-            <span className="whitespace-nowrap text-muted-foreground">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
+            <span className="whitespace-nowrap text-ink-muted tabular-nums">{size(f.size_bytes)}</span>
+            <span className="text-ink-muted">{who(f.uploaded_by)}</span>
+            <span className="whitespace-nowrap text-ink-muted">{new Date(f.created_at).toLocaleDateString([], { timeZone: PHOENIX })}</span>
             <Button size="sm" variant="ghost" aria-label={`Delete ${f.file_name}`} onClick={() => onDelete(f)}>Delete</Button>
           </li>
         ))}
@@ -105,7 +108,7 @@ function OfficeSection({ kind, title, hint, files, uploading, who, onUpload, onD
 function FileLink({ file }: { file: SiteFile }) {
   return file.url
     ? <a href={file.url} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-0 flex-1 basis-40 items-center break-all underline underline-offset-4">{file.file_name}</a>
-    : <span className="flex min-h-11 min-w-0 flex-1 basis-40 items-center break-all text-muted-foreground">{file.file_name} (not available)</span>
+    : <span className="flex min-h-11 min-w-0 flex-1 basis-40 items-center break-all text-ink-muted">{file.file_name} (not available)</span>
 }
 
 type Pending = { id: string; file: File; problem?: string }
@@ -142,17 +145,17 @@ function CrewFiles({ propertyId, files, who }: { propertyId: string; files: Site
                 <Button variant="ghost" className="h-11 px-3 text-base" aria-label={`Remove ${p.file.name}`}
                   onClick={() => setPending((old) => old.filter((o) => o.id !== p.id))}>Remove</Button>
               </>
-            ) : <span className="text-muted-foreground">Uploading…</span>}
+            ) : <span className="text-ink-muted">Uploading…</span>}
           </li>
         ))}
         {files.map((f) => (
           <li key={f.id} className="flex flex-wrap items-center gap-x-3">
             <FileLink file={f} />
-            {who(f.uploaded_by) && <span className="text-muted-foreground">Added by {who(f.uploaded_by)}</span>}
+            {who(f.uploaded_by) && <span className="text-ink-muted">Added by {who(f.uploaded_by)}</span>}
           </li>
         ))}
       </ul>
-      {files.length + pending.length === 0 && <p className="text-muted-foreground">No site files yet.</p>}
+      {files.length + pending.length === 0 && <p className="text-ink-muted">No site files yet.</p>}
     </div>
   )
 }

@@ -14,7 +14,7 @@ export function StockUsed({ jobId }: { jobId: string }) {
       <div className="overflow-x-auto">
         <table className="w-full text-xs [&_td]:px-1.5 [&_th]:px-1.5">
           <thead>
-            <tr className="border-b text-left text-muted-foreground">
+            <tr className="border-b text-left text-ink-muted">
               <th className="py-1">Item</th><th className="text-right">Qty</th><th>From</th><th>Who</th><th>When</th>
             </tr>
           </thead>

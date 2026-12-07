@@ -17,6 +17,10 @@ describe('validateItem', () => {
     expect(validateItem(draft({ measure: 'length', package_feet: null })).package_feet).toBeUndefined()
   })
   it('passes a valid draft', () => expect(validateItem(draft())).toEqual({}))
+  it('takes MSRP as whole cents 0 or more, or empty', () => {
+    for (const msrp_cents of [null, 0, 124000]) expect(validateItem(draft({ msrp_cents })).msrp_cents).toBeUndefined()
+    for (const msrp_cents of [-1, NaN, 1.5]) expect(validateItem(draft({ msrp_cents })).msrp_cents).toBe('MSRP must be 0 or more, to the cent, or empty')
+  })
   it('takes warranty months as a whole number 0 to 240, or empty', () => {
     for (const ok of [null, 0, 36, 240]) expect(validateItem(draft({ warranty_months: ok })).warranty_months).toBeUndefined()
     for (const bad of [-1, 241, 1.5, NaN]) expect(validateItem(draft({ warranty_months: bad })).warranty_months).toBe('Warranty must be a whole number of months, 0 to 240')
@@ -55,6 +59,10 @@ describe('toNewItem', () => {
 
 describe('toItemPatch', () => {
   const before = { ...newItem(), name: 'Dome camera' }
+  // Review Focus 3: only the item row changes. Without device_type_confirmed in the patch, the fill-on-confirm trigger never
+  // runs, so no estimate line (a locked version's included) is written: a line's own style stays null and reads the item's.
+  it('sends a style change as the style alone', () =>
+    expect(toItemPatch({ ...before, device_type: 'camera' }, { ...before, device_type: 'camera', device_style: 'dome' })).toEqual({ device_style: 'dome' }))
   it('is empty when nothing changed', () => expect(toItemPatch(before, { ...before })).toEqual({}))
   it('confirms a changed device type', () =>
     expect(toItemPatch(before, { ...before, device_type: 'camera' })).toEqual({ device_type: 'camera', device_type_confirmed: true }))

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
-import { applyJobEdit, baselineMoney, fetchFieldJob, fetchJob, saveJobEdit, type JobData, type JobEdit } from './jobs'
+import { applyJobEdit, baselineMoney, fetchFieldJob, fetchJob, JOB_STATUSES, jobStatusTone, saveJobEdit, type JobData, type JobEdit } from './jobs'
 import { sumMoney } from './pricing'
 
 const at = '2026-11-14T00:00:00Z'
@@ -82,4 +82,8 @@ it('loads a field job with no estimate: one empty job_budget row, no budget', as
   expect(got.budget).toEqual([])
   // hours only: a job with no estimate still shows the hours its crew used
   expect(got.hoursUsed).toEqual([{ section_id: null, hours: 1.5 }])
+})
+
+it('jobStatusTone maps every JOB_STATUSES id', () => {
+  expect(JOB_STATUSES.map((s) => jobStatusTone(s.id))).toEqual(['prog', 'done', 'todo'])
 })

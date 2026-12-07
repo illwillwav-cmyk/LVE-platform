@@ -110,7 +110,7 @@ function EntryForm({ target, onClose }: { target: EntryTarget; onClose: () => vo
         <div className="flex flex-col gap-1">
           <label htmlFor={`${uid}out`} className="text-sm font-medium">Out</label>
           <input id={`${uid}out`} type="datetime-local" className={fieldClass} max={max} value={outAt} onChange={(e) => set(setOutAt)(e.target.value)} aria-describedby={`${uid}out-hint`} />
-          <p id={`${uid}out-hint`} className="text-xs text-muted-foreground">Empty = still on site</p>
+          <p id={`${uid}out-hint`} className="text-xs text-ink-muted">Empty = still on site</p>
         </div>
       </div>
       <div className="flex flex-col gap-1">
@@ -123,7 +123,7 @@ function EntryForm({ target, onClose }: { target: EntryTarget; onClose: () => vo
       <div className="flex flex-col gap-1">
         <label htmlFor={`${uid}reason`} className="text-sm font-medium">Reason</label>
         <Textarea id={`${uid}reason`} value={reason} onChange={(e) => set(setReason)(e.target.value)} aria-describedby={`${uid}reason-hint`} />
-        <p id={`${uid}reason-hint`} className="text-xs text-muted-foreground">Visible to the crew. The tech sees this on the entry.</p>
+        <p id={`${uid}reason-hint`} className="text-xs text-ink-muted">Visible to the crew. The tech sees this on the entry.</p>
       </div>
       {problem && <p role="alert" className="text-destructive">{problem}</p>}
       {failed && <p role="alert" className="break-words text-destructive">Not saved. {failed}</p>}
@@ -142,13 +142,13 @@ function EntryForm({ target, onClose }: { target: EntryTarget; onClose: () => vo
       {before && (
         <section className="flex flex-col gap-1 border-t pt-2">
           <h3 className="font-medium">History</h3>
-          {history.isError ? <p className="text-muted-foreground">Could not load the history.</p>
-            : !history.data ? <p className="text-muted-foreground">Loading…</p>
-            : history.data.length === 0 ? <p className="text-muted-foreground">The office has not changed this entry.</p> : (
+          {history.isError ? <p className="text-ink-muted">Could not load the history.</p>
+            : !history.data ? <p className="text-ink-muted">Loading…</p>
+            : history.data.length === 0 ? <p className="text-ink-muted">The office has not changed this entry.</p> : (
               <ul className="flex flex-col gap-1">
                 {history.data.map((c) => (
                   <li key={c.id} className="break-words">
-                    {describeChange(c)} <span className="text-muted-foreground">· {dayName(c.created_at)} {clock(c.created_at)}</span>
+                    {describeChange(c)} <span className="text-ink-muted">· {dayName(c.created_at)} {clock(c.created_at)}</span>
                   </li>
                 ))}
               </ul>

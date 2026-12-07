@@ -28,8 +28,8 @@ export function MyRequests({ jobId, userId }: { jobId: string; userId: string })
             <span className={`rounded-full px-2 ${requestBadge[r.status]}`}>{requestStatusLabel[r.status]}</span>
           </p>
           {r.status_note && <p className="break-words">{requestStatusLabel[r.status]}: {r.status_note}</p>}
-          {r.needed_by && <p className="text-muted-foreground">needed by {shortDay(r.needed_by)}</p>}
-          {r.note && <p className="break-words whitespace-pre-wrap text-muted-foreground">{r.note}</p>}
+          {r.needed_by && <p className="text-ink-muted">needed by {shortDay(r.needed_by)}</p>}
+          {r.note && <p className="break-words whitespace-pre-wrap text-ink-muted">{r.note}</p>}
           {r.photos.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {r.photos.map((p) => <li key={p.id}><Thumb photo={p} /></li>)}

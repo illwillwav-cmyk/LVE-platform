@@ -7,7 +7,7 @@ import { asProgramming, toPricingInput, type EstimateRow } from '@/lib/estimate-
 import { addCalendarDays, isOpenBid, mondayOfPhoenixWeek, phoenixClock, phoenixDay, thisWeek, type HomeEstimateRow } from '@/lib/home'
 import { jobLabel } from '@/lib/job-common'
 import {
-  bidSections, costTiles, fetchJobBilled, fetchJobCosts, fetchLastCheckouts, fetchWipTasks, inLastDays, jobCost, wipRow, workDonePct,
+  bidSections, COST_AHEAD_POINTS, costTiles, fetchJobBilled, fetchJobCosts, fetchLastCheckouts, fetchWipTasks, inLastDays, jobCost, wipRow, workDonePct,
   type JobBaselineRow, type JobBilledRow, type JobCost, type WipTask,
 } from '@/lib/job-costing'
 import type { HoursUsedRow } from '@/lib/job-hours'
@@ -142,6 +142,51 @@ export function hoursByTech(entries: DashEntry[], profiles: DashProfile[], weekS
     .sort((a, b) => b.thisWeek - a.thisWeek || b.lastWeek - a.lastWeek || a.name.localeCompare(b.name))
 }
 
+// Crew hours per Arizona week, oldest first, the current week last (the Crew hours tile's trend line).
+export const TREND_WEEKS = 8
+export function weeklyHours(entries: DashEntry[], weekStart: string, now: Date, weeks = TREND_WEEKS): { week: string; hours: number }[] {
+  return Array.from({ length: weeks }, (_, i) => {
+    const week = addCalendarDays(weekStart, (i - weeks + 1) * 7)
+    const from = azMidnight(week), to = azMidnight(addCalendarDays(week, 7))
+    return { week, hours: entries.reduce((a, e) => a + hoursWithin(e, from, to, now), 0) }
+  })
+}
+
+// ── Jobs at risk ────────────────────────────────────────────────────────────────────────────────────────────────
+export type RiskState = 'risk' | 'watch' | 'ok'
+export interface JobRisk { jobId: string; label: string; donePct: number; hoursPct: number; usedHours: number; bidHours: number; state: RiskState }
+
+// Active jobs with bid hours: work done (as WIP weighs it) against bid hours used. Hours running 15 points ahead of the
+// work (WIP's cost-ahead line), or past the bid, is At risk; 5 points ahead is Watch. Worst first.
+export function jobsAtRisk(jobs: DashJob[], costs: Map<string, JobCost>, tasks: WipTask[]): JobRisk[] {
+  const out: JobRisk[] = []
+  for (const j of jobs) {
+    const c = costs.get(j.id)
+    if (j.status !== 'active' || !c || c.bid.hours <= 0) continue
+    const donePct = workDonePct(tasks.filter((t) => t.job_id === j.id), bidSections(c)) ?? 0
+    const hoursPct = c.actual.hours / c.bid.hours
+    const gap = Math.round((hoursPct - donePct) * 100) // whole points, so float noise never decides the state
+    const state: RiskState = gap >= COST_AHEAD_POINTS || hoursPct > 1 ? 'risk' : gap >= 5 ? 'watch' : 'ok'
+    out.push({ jobId: j.id, label: label(j), donePct, hoursPct, usedHours: c.actual.hours, bidHours: c.bid.hours, state })
+  }
+  return out.sort((a, b) => (b.hoursPct - b.donePct) - (a.hoursPct - a.donePct))
+}
+
+// ── Backlog by job ──────────────────────────────────────────────────────────────────────────────────────────────
+export interface BacklogRow { jobId: string; label: string; cents: number }
+
+// What each active job has left to earn: its value less what it has earned on cost (WIP's Earned). Largest first.
+export function backlogByJob(jobs: DashJob[], costs: Map<string, JobCost>): BacklogRow[] {
+  const out: BacklogRow[] = []
+  for (const j of jobs) {
+    const c = costs.get(j.id)
+    if (j.status !== 'active' || !c) continue
+    const cents = Math.max(0, c.valueCents - (wipRow(c, null, null).earnedCents ?? 0))
+    if (cents > 0) out.push({ jobId: j.id, label: label(j), cents })
+  }
+  return out.sort((a, b) => b.cents - a.cents)
+}
+
 // ── Money summary ───────────────────────────────────────────────────────────────────────────────────────────────
 export interface MoneySummary { openEstimatesCents: number; wonThisMonthCents: number; wipCents: number; billedCents: number; unbilledCents: number }
 
@@ -195,7 +240,10 @@ export function margins(
 export const dashboardKey = ['home', 'dashboard'] as const
 export const teamWeekKey = (weekStart: string) => ['home', 'team-week', weekStart] as const
 
-export interface DashboardData { labor: LaborSummary; hours: TechHours[]; money: MoneySummary; margins: Margins }
+export interface DashboardData {
+  labor: LaborSummary; hours: TechHours[]; money: MoneySummary; margins: Margins
+  weekly: { week: string; hours: number }[]; risk: JobRisk[]; backlog: BacklogRow[]
+}
 
 const chunks = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100))
 type DashEstimate = HomeEstimateRow & Pick<EstimateRow, 'accepted_alternate_ids'>
@@ -243,8 +291,9 @@ async function fetchEstimateMoney(db: SupabaseClient<Database>, estimates: DashE
 
 export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): Promise<DashboardData> {
   const weekStart = weekStartOf(now)
-  // an entry lasts at most 16 h, so one starting 16 h before last Monday is the earliest that reaches it
-  const since = new Date(azMidnight(addCalendarDays(weekStart, -7)).getTime() - 16 * HOUR).toISOString()
+  // the trend's first Monday (last week's for Hours by tech is inside it); an entry lasts at most 16 h, so one starting
+  // 16 h before that Monday is the earliest that reaches it
+  const since = new Date(azMidnight(addCalendarDays(weekStart, -7 * (TREND_WEEKS - 1))).getTime() - 16 * HOUR).toISOString()
   const [jobs, entries, profiles, estimates, tasks, billed, settings] = await Promise.all([
     fetchAll<DashJob>((from, to) => db.from('jobs').select('id, job_number, phase_no, title, status').order('id').range(from, to)),
     fetchAll<DashEntry>((from, to) => db.from('time_entries').select('job_id, user_id, started_at, ended_at, task:tasks(section_id)')
@@ -275,6 +324,9 @@ export async function fetchDashboard(db: SupabaseClient<Database>, now: Date): P
     hours: hoursByTech(entries, profiles, weekStart, now),
     money: moneySummary(estimates as HomeEstimateRow[], jobs, costs, tasks, billed, now),
     margins: margins(estimates as HomeEstimateRow[], priced, jobs, costs, finished, now, settings.data.margin_floor_bp),
+    weekly: weeklyHours(entries, weekStart, now),
+    risk: jobsAtRisk(jobs, costs, tasks),
+    backlog: backlogByJob(jobs, costs),
   }
 }
 
@@ -289,3 +341,7 @@ export async function fetchTeamWeek(db: SupabaseClient<Database>, weekStart: str
   ])
   return teamWeek(visits, profiles, weekStart)
 }
+
+// "$71.1K": the dashboard tiles' short money.
+const SHORT_MONEY = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 })
+export const formatCentsShort = (cents: number) => SHORT_MONEY.format(cents / 100)

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { cache } from 'react'
 import type { Database } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 
@@ -9,8 +10,8 @@ export class ForbiddenError extends Error {
   }
 }
 
-/** Current user's id and role, or null when there is no session. */
-export async function getSessionRole() {
+/** Current user's id and role, or null when there is no session. Once per request: layouts and pages share the answer. */
+export const getSessionRole = cache(async () => {
   const supabase = await createClient()
   // getUser, not getClaims: only the auth server knows a person's access was removed (banned) while their
   // token is still unexpired, and it then answers with an error, which is treated as signed out.
@@ -29,13 +30,18 @@ export async function getSessionRole() {
   // A failed lookup must surface, not demote an office user to "no access"; a missing row is just no role.
   if (error) throw new Error(`Profile lookup failed: ${error.message}`)
   return { supabase, userId, role: profile?.role ?? null }
-}
+})
 
 export type Role = 'office' | 'supervisor' | 'tech'
 
 /** Where a signed-in user belongs: the office app, the supervisor's field app, the tech's own screens, or nowhere yet. */
 export function homeFor(role: Role | null): '/' | '/field' | '/my' | '/no-access' {
   return role === 'office' ? '/' : role === 'supervisor' ? '/field' : role === 'tech' ? '/my' : '/no-access'
+}
+
+/** Where sign-in and the office home send someone: office users in field mode land in the field app. */
+export function landingFor(role: Role | null, mode: 'field' | 'office'): '/' | '/field' | '/my' | '/no-access' {
+  return role === 'office' && mode === 'field' ? '/field' : homeFor(role)
 }
 
 export async function requireOffice(): Promise<{ supabase: SupabaseClient<Database>; userId: string }> {

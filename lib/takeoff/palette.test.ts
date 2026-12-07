@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { EstimateData, MarkRow } from '@/lib/estimate-data'
 import { at, line, withTakeoff } from '@/lib/estimate-fixture'
 import type { Pt } from './geometry'
-import { paletteRows, takeoffSummary } from './palette'
+import { itemDevices, lineDevice, paletteRows, takeoffSummary } from './palette'
 
 const mark = (id: string, line_id: string, sheet_id: string, points: Pt[]): MarkRow =>
   ({ id, created_at: at, version_id: 'v1', line_id, sheet_id, points })
@@ -22,4 +22,14 @@ describe('palette', () => {
   })
   it('summarises marks per line', () =>
     expect(takeoffSummary([...withTakeoff.marks, mark('m9', 'l1', 'sh2', [[1, 1]])])).toEqual({ l1: { marks: 2, sheets: 2 }, l2: { marks: 1, sheets: 1 } }))
+  it('gives a line its own type and style, else its item\'s, keeping only a style that fits', () => {
+    const items = itemDevices([{ id: 'i1', device_type: 'camera', device_style: 'dome' }])
+    const l = { item_id: 'i1', device_type: null, device_style: null }
+    expect(lineDevice(l, items)).toEqual({ deviceType: 'camera', deviceStyle: 'dome' })
+    expect(lineDevice({ ...l, device_style: 'ptz' }, items)).toEqual({ deviceType: 'camera', deviceStyle: 'ptz' })
+    expect(lineDevice({ ...l, device_type: 'wap' }, items)).toEqual({ deviceType: 'wap', deviceStyle: null })   // retyped: the item's style no longer fits
+    expect(lineDevice({ item_id: null, device_type: null, device_style: null }, items)).toEqual({ deviceType: null, deviceStyle: null })
+    expect(lineDevice({ ...l, device_type: 'other' }, items)).toEqual({ deviceType: null, deviceStyle: null })   // 'other' is untyped: keeps its shape
+    expect(paletteRows(withTakeoff, 'sh1', '').every((r) => r.deviceType === null)).toBe(true)
+  })
 })

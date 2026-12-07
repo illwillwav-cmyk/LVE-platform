@@ -4,7 +4,7 @@ import { showFor, type ProposalSnapshot } from '@/lib/proposal'
 
 const baseSnapshot: ProposalSnapshot = {
   company: { name: 'Acme Solutions', address: '', phone: '', email: '' },
-  customer: { name: 'Shamrock', companyName: 'Shamrock Farms', siteAddress: '123 Dairy Rd' },
+  customer: { name: 'Clover', companyName: 'Clover Farms', siteAddress: '123 Dairy Rd' },
   number: 'E-1002 v6',
   title: 'Barn 1 Camera Upgrade',
   date: '2026-11-27',

@@ -5,6 +5,7 @@ import { importJobsPage } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { restripJobberNotes, stripIncoming } from '@/lib/vault-strip'
+import { viewingAsRefusal } from '@/lib/view-as'
 
 const KIND_WORDS: Record<string, string> = { customer: 'customer notes', visit: 'visit notes', job: 'job notes' }
 
@@ -18,6 +19,9 @@ export async function POST(request: Request) {
     if (e instanceof ForbiddenError) return new NextResponse('Forbidden', { status: 403 })
     throw e
   }
+  // View as is read only: no pushing to or pulling from Jobber while viewing as someone.
+  const viewing = await viewingAsRefusal()
+  if (viewing) return NextResponse.json({ error: viewing.message }, { status: 409 })
   const body = await request.json().catch(() => ({}))
   const restart = body?.restart === true
   const admin = createAdminClient()

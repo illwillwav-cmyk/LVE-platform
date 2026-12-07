@@ -21,7 +21,7 @@ const material = (p: Partial<MaterialForDevices>): MaterialForDevices => ({
   id: 'm1', item_id: 'i1', device_type: 'camera', description: 'Dome camera', manufacturer: 'Axis', part_number: 'P3265', quantity: 4, sort_order: 1, ...p,
 })
 const slot = (p: Partial<DeviceSlot>): DeviceSlot => ({
-  id: `s${++n}`, created_at: '2026-11-01T00:00:00Z', job_id: J, job_material_id: 'm1', device_type: 'camera', label: '', location: '', sort_order: 0, ...p,
+  id: `s${++n}`, created_at: '2026-11-01T00:00:00Z', job_id: J, job_material_id: 'm1', device_type: 'camera', label: '', location: '', sort_order: 0, takeoff_mark_id: null, ...p,
 })
 
 describe('nextLabel', () => {

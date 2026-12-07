@@ -105,7 +105,7 @@ test('a supervisor runs the jobs from a phone', async ({ page, browser }) => {
   await expect(section(sup, 'Check in')).toContainText('On site since')
 
   // 6. Home: Ready for review lists it, and Done closes it
-  await sup.getByRole('navigation', { name: 'Field quick navigation' }).getByRole('link', { name: 'Home' }).click()
+  await sup.getByRole('navigation', { name: 'Field quick navigation' }).getByRole('link', { name: 'Today' }).click()
   const onSite = sup.getByRole('link', { name: /On site at J-1001 since/ })
   await expect(onSite).toHaveAttribute('href', /^\/field\/jobs\//)
   await sup.getByRole('button', { name: 'Check out' }).click()
@@ -119,7 +119,8 @@ test('a supervisor runs the jobs from a phone', async ({ page, browser }) => {
   await fits(sup, 'field home after Done')
 
   // 7. Every active job's tasks, each linking to the field app's job page
-  await sup.getByRole('navigation').getByRole('link', { name: 'Tasks' }).click()
+  await sup.getByRole('button', { name: 'More' }).click()
+  await sup.getByRole('dialog', { name: 'Supervisor menu' }).getByRole('link', { name: 'Tasks' }).click()
   await expect(sup.getByRole('link', { name: /J-1001 · Field team job/ }).first()).toHaveAttribute('href', /^\/field\/jobs\//)
   // every active job's hours come from job_budget(null)
   await expect(sup.getByRole('listitem').filter({ hasText: 'General' }).filter({ hasText: 'J-1001' }).getByTitle('Budget hours')).toHaveText(/^[\d.,]+ h$/)
@@ -140,18 +141,18 @@ test('a tech reports a roadblock', async ({ browser }) => {
 
   // 1. Blocked asks why, and nothing is blocked without an answer
   const general = section(tech, 'My tasks').getByRole('listitem').filter({ has: tech.getByText('General', { exact: true }) })
-  await general.getByRole('button', { name: 'Blocked' }).click()
+  await general.getByRole('button', { name: 'Blocked', exact: true }).click()
   await general.getByRole('button', { name: 'Block task' }).click()
   await expect(general.getByRole('alert')).toHaveText('Say what is wrong.')
-  await expect(general.getByRole('button', { name: 'Blocked' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(general.getByRole('button', { name: 'Blocked', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await general.getByLabel(/What.s blocking it\?/).fill('No power at the head end')
   await general.locator('input[capture]').setInputFiles(png('breaker.png'))
   await general.getByRole('button', { name: 'Block task' }).click()
-  await expect(general.getByRole('button', { name: 'Blocked' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(general.getByRole('button', { name: 'Blocked', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(general.getByRole('list', { name: 'What is blocking it' })).toContainText('No power at the head end')
   // the office or a supervisor moves it on once the problem is resolved
   await expect(general.getByRole('button', { name: 'Start' })).toBeDisabled()
-  await expect(general.getByRole('button', { name: 'Finished' })).toBeDisabled()
+  await expect(general.getByRole('button', { name: 'Finished' })).toHaveCount(0)   // a blocked card offers its problem line, not Finished
 
   // 2. A problem on site that blocks no task: reported in the Problem sheet, with its photo
   await tech.getByRole('button', { name: 'Report a problem' }).click()
@@ -177,7 +178,7 @@ test('a tech reports a roadblock', async ({ browser }) => {
   await expect(tech.getByRole('main').getByRole('list', { name: 'My requests on this job' })).toContainText('Blue tape')
   await jobView(tech, 'Tasks')
   await expect(general.getByRole('list', { name: 'What is blocking it' })).toContainText('Waiting for material: 2 roll Blue tape')
-  await expect(general.getByRole('button', { name: 'Blocked' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(general.getByRole('button', { name: 'Blocked', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await fits(tech, 'my job with roadblocks')
 
   // 4. Home: My roadblocks lists the problems with the requests
@@ -201,8 +202,10 @@ test('a supervisor resolves a roadblock', async ({ page, browser }) => {
   const look = section(sup, 'Needs a look').getByRole('listitem')
   await expect(look.first()).toContainText('No power at the head end')
   await expect(look.first()).toContainText('J-1001 · General')
-  // On a phone the count sits on the bottom bar's Problems link (problems only, not material requests)
-  await expect(sup.getByRole('navigation', { name: 'Field quick navigation' }).getByRole('link', { name: /Problems/ })).toContainText('2')
+  // On a phone the count sits on More's Problems link (problems only, not material requests)
+  await sup.getByRole('button', { name: 'More' }).click()
+  await expect(sup.getByRole('dialog', { name: 'Supervisor menu' }).getByRole('link', { name: /Problems/ })).toContainText('2')
+  await sup.getByRole('button', { name: 'Close menu' }).click()
   await fits(sup, 'field home with roadblocks')
 
   // 2. Open it: the job's Roadblocks, where the supervisor resolves the problem with a note
@@ -230,7 +233,7 @@ test('a supervisor resolves a roadblock', async ({ page, browser }) => {
   await page.goto('/login')
   await signIn(page)
   await page.goto('/jobs')
-  await expect(page.getByRole('button', { name: /Roadblocks/ }).getByLabel(/^\d+ open$/)).toHaveText('2')
+  await expect(page.getByRole('button', { name: /From the field/ }).getByLabel(/^\d+ open$/)).toHaveText('2')
   await page.goto('/roadblocks?kind=material')
   const tape = page.getByRole('list', { name: 'Roadblocks' }).locator(':scope > li').filter({ hasText: 'Blue tape' })
   await expect(tape).toContainText('Blocks: General')
@@ -310,13 +313,13 @@ test('a photo task waits for its photo', async ({ page, browser }) => {
 // Continues on J-1001: General (Dev Tech) is Ready for review. Each person first clears the notices of the tests before.
 test('a blocked task rings the office\'s bell', async ({ page, browser }) => {
   test.setTimeout(120_000)
-  const bell = (p: Page) => p.getByRole('navigation').getByRole('button', { name: /^Notifications/ })
+  const bell = (p: Page) => p.locator('header, nav').getByRole('button', { name: /^Notifications/ })
   const panel = (p: Page) => p.getByRole('dialog', { name: 'Notifications' })
   const clearBell = async (p: Page) => {
     await bell(p).click()
     await expect(panel(p).getByText('Loading…')).toHaveCount(0)
     await panel(p).getByRole('button', { name: 'Mark all read' }).click()
-    await expect(bell(p)).toHaveAccessibleName('Notifications')
+    await expect(bell(p)).toHaveAccessibleName(/^Notifications(, Inbox)?$/) // the phone tab bar's bell is named Inbox too
     await p.keyboard.press('Escape')
   }
 
@@ -338,10 +341,10 @@ test('a blocked task rings the office\'s bell', async ({ page, browser }) => {
   await section(tech, 'Your other jobs').getByRole('link', { name: /J-1001/ }).click()
   await expect(tech).toHaveURL(/\/my\/jobs\//)
   const general = section(tech, 'My tasks').getByRole('listitem').filter({ has: tech.getByText('General', { exact: true }) })
-  await general.getByRole('button', { name: 'Blocked' }).click()
+  await general.getByRole('button', { name: 'Blocked', exact: true }).click()
   await general.getByLabel(/What.s blocking it\?/).fill('Wrong cable delivered')
   await general.getByRole('button', { name: 'Block task' }).click()
-  await expect(general.getByRole('button', { name: 'Blocked' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(general.getByRole('button', { name: 'Blocked', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   // 2. The office's bell rings; the notice names the tech, the job and the reason, and opens the job's Roadblocks tab
   await page.reload()
@@ -356,7 +359,7 @@ test('a blocked task rings the office\'s bell', async ({ page, browser }) => {
 
   // 3. The supervisor hears the same, and resolves it from the job
   await sup.reload()
-  await expect(bell(sup)).toHaveAccessibleName('Notifications, 1 unread')
+  await expect(bell(sup)).toHaveAccessibleName('Notifications, 1 unread, Inbox')
   await bell(sup).click()
   await panel(sup).getByRole('listitem').first().getByRole('button').filter({ hasText: 'Wrong cable delivered' }).click()
   await expect(sup).toHaveURL(/\/field\/jobs\/[0-9a-f-]+#roadblocks$/)
@@ -368,7 +371,7 @@ test('a blocked task rings the office\'s bell', async ({ page, browser }) => {
 
   // 4. The tech hears it was resolved
   await tech.reload()
-  await expect(bell(tech)).toHaveAccessibleName('Notifications, 1 unread')
+  await expect(bell(tech)).toHaveAccessibleName('Notifications, 1 unread, Inbox')
   await bell(tech).click()
   await expect(panel(tech).getByRole('listitem').first()).toContainText('Dev Supervisor resolved your roadblock on J-1001: Wrong cable delivered')
   await techPhone.close()
@@ -383,7 +386,8 @@ test('a tech writes a guide on a phone', async ({ page, browser }) => {
   await signInTech(tech)
 
   // 1. Guide → New guide: a title and a category start a draft
-  await tech.getByRole('link', { name: 'Guide', exact: true }).click()
+  await tech.getByRole('button', { name: 'More' }).click()
+  await tech.getByRole('dialog', { name: 'Tech menu' }).getByRole('link', { name: 'Guide', exact: true }).click()
   await tech.getByRole('link', { name: 'New guide' }).click()
   await tech.getByLabel('Title').fill('Terminating Cat6')
   await tech.getByLabel('Category').selectOption({ label: 'Cabling' })
@@ -429,7 +433,8 @@ test('a tech writes a guide on a phone', async ({ page, browser }) => {
   await expect(tech.getByLabel('Step 1', { exact: true })).toBeDisabled()
   await expect(tech.getByRole('button', { name: 'Withdraw' })).toBeVisible()
   await fits(tech, 'a submitted guide')
-  await tech.getByRole('link', { name: 'Guide', exact: true }).click()
+  await tech.getByRole('button', { name: 'More' }).click()
+  await tech.getByRole('dialog', { name: 'Tech menu' }).getByRole('link', { name: 'Guide', exact: true }).click()
   await expect(tech.getByText('No guides match. Try fewer words.')).toBeVisible()
   await tech.getByRole('link', { name: 'My drafts' }).click()
   await expect(tech.getByRole('link', { name: /Terminating Cat6/ })).toContainText('Waiting for approval')
@@ -445,7 +450,7 @@ test('a tech writes a guide on a phone', async ({ page, browser }) => {
 
 test('a supervisor approves the tech\'s guide', async ({ browser }) => {
   test.setTimeout(120_000)
-  const bell = (p: Page) => p.getByRole('navigation').getByRole('button', { name: /^Notifications/ })
+  const bell = (p: Page) => p.locator('header, nav').getByRole('button', { name: /^Notifications/ })
   const panel = (p: Page) => p.getByRole('dialog', { name: 'Notifications' })
   const supPhone = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true })
   const sup = await supPhone.newPage()

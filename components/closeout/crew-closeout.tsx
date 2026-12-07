@@ -12,10 +12,10 @@ import { closeoutKey, fetchCloseout, signOff, type CloseoutRowKind } from '@/lib
 import { createClient } from '@/lib/supabase/client'
 
 // The supervisor's and the tech's closeout: the checklist, Sign test and aim and Get customer signature.
-// `crew` (supervisor) adds the punch form; `mine` (tech) labels the punch row for their own items.
+// `crew` (supervisor) adds the punch form.
 // No Not needed and no Complete job here: those are the office's. Crew-safe: no money.
-export function CrewCloseout({ jobId, userId, crew, mine = false }: {
-  jobId: string; userId: string; crew?: { id: string; full_name: string }[]; mine?: boolean
+export function CrewCloseout({ jobId, userId, crew }: {
+  jobId: string; userId: string; crew?: { id: string; full_name: string }[]
 }) {
   const queryClient = useQueryClient()
   const key = closeoutKey(jobId)
@@ -29,7 +29,7 @@ export function CrewCloseout({ jobId, userId, crew, mine = false }: {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: key }),
   })
 
-  if (!load.data) return load.isError ? <LoadError phone what="the closeout" onRetry={() => load.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+  if (!load.data) return load.isError ? <LoadError phone what="the closeout" onRetry={() => load.refetch()} /> : <p className="text-ink-muted">Loading…</p>
   const active = load.data.job.status === 'active'
   const canAct = (k: CloseoutRowKind) => k === 'test_aim' || k === 'walkthrough' || (k === 'punch' && !!crew)
   const act = (k: CloseoutRowKind) => {
@@ -39,7 +39,7 @@ export function CrewCloseout({ jobId, userId, crew, mine = false }: {
 
   return (
     <div className="flex min-w-0 flex-col gap-3 text-base">
-      <CloseoutChecklist data={load.data} mine={mine} canAct={canAct} onAction={active ? act : undefined} />
+      <CloseoutChecklist data={load.data} canAct={canAct} onAction={active ? act : undefined} />
       {crew && active && <div ref={punchForm}><PunchItemForm jobId={jobId} crew={crew} /></div>}
 
       <TechSheet open={signing === 'test_aim'} onOpenChange={(o) => !o && setSigning(null)} title="Sign test and aim"

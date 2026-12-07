@@ -192,7 +192,7 @@ export function ScopeToTasksDialog({
           {/* Job picker when opened from All Tasks */}
           {!fixedJobId && (
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Job</label>
+              <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Job</label>
               <select
                 className="h-10 w-full rounded-md border bg-background px-2.5 text-sm"
                 value={pickedJobId}
@@ -255,7 +255,7 @@ export function ScopeToTasksDialog({
 
               {showScopeBox && (
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <label className="text-xs font-medium text-ink-muted">
                     Scope of Work text (edit or paste bullet points to re-decipher)
                   </label>
                   <Textarea
@@ -269,7 +269,7 @@ export function ScopeToTasksDialog({
 
               {/* Bulk assign bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
                   <Users className="size-3.5" aria-hidden />
                   Assign all tasks to:
                 </span>
@@ -283,9 +283,9 @@ export function ScopeToTasksDialog({
               </div>
 
               {loadingMaterials ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">Loading job scope &amp; line items…</p>
+                <p className="py-6 text-center text-sm text-ink-muted">Loading job scope &amp; line items…</p>
               ) : tasks.length === 0 ? (
-                <div className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
+                <div className="rounded-lg border border-dashed p-5 text-center text-sm text-ink-muted">
                   No scope bullets or line items found on this job yet. Click <strong>Edit / paste scope text</strong> above to paste scope notes and generate tasks.
                 </div>
               ) : (
@@ -302,7 +302,7 @@ export function ScopeToTasksDialog({
                           aria-label={t.included ? `Exclude ${t.title}` : `Include ${t.title}`}
                           className="mt-1.5 text-primary"
                         >
-                          {t.included ? <CheckSquare className="size-4" /> : <Square className="size-4 text-muted-foreground" />}
+                          {t.included ? <CheckSquare className="size-4" /> : <Square className="size-4 text-ink-muted" />}
                         </button>
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                           <Input
@@ -373,7 +373,7 @@ export function ScopeToTasksDialog({
                           {/* Linked line items pills */}
                           {positiveMaterials.length > 0 && (
                             <div className="flex flex-col gap-1 pt-1">
-                              <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                              <span className="flex items-center gap-1 text-[11px] font-medium text-ink-muted">
                                 <Package className="size-3" aria-hidden />
                                 Linked line items ({t.materialIds.length}):
                               </span>
@@ -395,7 +395,7 @@ export function ScopeToTasksDialog({
                                       className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
                                         linked
                                           ? 'border-primary bg-primary/10 font-medium text-primary'
-                                          : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
+                                          : 'border-border bg-muted/40 text-ink-muted hover:bg-muted'
                                       }`}
                                     >
                                       {formatMaterialLine(m)}

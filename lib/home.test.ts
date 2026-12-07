@@ -3,6 +3,8 @@ import {
   HOME_CAP,
   officeHomeRows,
   onSiteNow,
+  openProblems,
+  sentByWeek,
   thisWeek,
   type OfficeHomeInput,
 } from '@/lib/home'
@@ -460,7 +462,7 @@ describe('thisWeek & onSiteNow', () => {
     ]
     const list = onSiteNow(input.openEntries, input.profiles, NOW)
     expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({ name: 'Dev Tech', job: 'Sample Dental' })
+    expect(list[0]).toMatchObject({ userId: 'u1', name: 'Dev Tech', initials: 'DT', jobId: 'j1', job: 'Sample Dental', blocked: false })
     expect(list[0].since).toMatch(/7:42/)
   })
 
@@ -661,5 +663,38 @@ describe('New requests on Home', () => {
     const rows = officeHomeRows(input, NOW)
     expect(rows).toEqual([{ kind: 'request', id: 'r1', urgent: false, label: 'R-7 Acme HOA', detail: 'Gate cameras',
       at: '2026-11-26T15:00:00Z', href: '/requests?open=r1', action: 'Open' }])
+  })
+})
+
+describe('dashboard cards', () => {
+  const job = { id: 'j1', job_number: 1003, phase_no: null, title: 'Sample Dental', status: 'active' as const }
+
+  it('marks a crew member Blocked when the task they checked in on is blocked', () => {
+    const list = onSiteNow([{ id: 'e', job_id: 'j1', user_id: 'u2', started_at: '2026-11-27T14:00:00Z', ended_at: null, task: { status: 'blocked' }, job }],
+      emptyInput().profiles, NOW)
+    expect(list[0]).toMatchObject({ initials: 'MR', blocked: true })
+  })
+
+  it('lists open problems on active jobs newest first, blocking work when tied to a task', () => {
+    const p = (id: string, created_at: string, over: object = {}) =>
+      ({ id, job_id: 'j1', kind: 'problem' as const, status: 'open' as const, reason: id, created_at, task_id: null, job, ...over })
+    const list = openProblems([
+      p('old', '2026-11-26T14:00:00Z', { task_id: 't1' }),
+      p('new', '2026-11-27T14:00:00Z'),
+      p('fixed', '2026-11-27T15:00:00Z', { status: 'resolved' }),
+      p('done-job', '2026-11-27T15:00:00Z', { job: { ...job, status: 'complete' } }),
+    ])
+    expect(list.map((x) => [x.id, x.blocksWork])).toEqual([['new', false], ['old', true]])
+    expect(list[0]).toMatchObject({ label: 'J-1003 Sample Dental', href: '/roadblocks?kind=problem&job=j1' })
+  })
+
+  it('counts proposals sent per Arizona week, oldest first', () => {
+    const weeks = sentByWeek([
+      { version_id: 'a', sent_at: '2026-11-23T08:00:00Z' }, // Mon Nov 23, 1 AM Arizona: this week
+      { version_id: 'b', sent_at: '2026-11-23T06:00:00Z' }, // Sun Nov 22, 11 PM Arizona: last week
+      { version_id: 'c', sent_at: '2026-10-01T17:00:00Z' }, // before the trend
+      { version_id: 'd', sent_at: null },
+    ], NOW, 3)
+    expect(weeks).toEqual([{ week: '2026-11-09', count: 0 }, { week: '2026-11-16', count: 1 }, { week: '2026-11-23', count: 1 }])
   })
 })

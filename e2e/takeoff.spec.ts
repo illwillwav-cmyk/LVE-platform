@@ -187,7 +187,7 @@ test('the Lines tab shows takeoff quantities and will not let them be typed over
 test('a sent version keeps its takeoff, and the revision carries it on', async ({ page }) => {             // Review Focus 4
   const domeRow = domeRowOf(page)
   const s = await seedTakeoff({ domes: [[500, 500], [700, 500]] }); await openTakeoff(page, s.estimateId)
-  await page.getByRole('tab', { name: 'Proposal' }).click(); await page.getByRole('button', { name: 'Create link' }).click()
+  await page.getByRole('tab', { name: 'Proposal' }).click(); await page.getByRole('button', { name: 'Lock and download' }).click()
   await expect(page.getByLabel('Status')).toContainText(/sent/i)
   await page.getByRole('tab', { name: 'Takeoff' }).click(); await expect(page.locator('[data-mark-id]')).toHaveCount(2)
   await page.keyboard.press('1'); await clickPage(page, [900, 900]); await page.waitForTimeout(500)

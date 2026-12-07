@@ -67,13 +67,13 @@ export function SlideSummary({
     <div className="flex flex-col gap-4 text-base">
       <div className="flex flex-col gap-2 rounded-xl border bg-card p-4">
         <p className="font-semibold">Summary</p>
-        <p className="text-muted-foreground">
+        <p className="text-ink-muted">
           {finishedCount} finished · {startedCount} in progress · {photoCountTotal}{' '}
           {photoCountTotal === 1 ? 'photo' : 'photos'} · {hours} h
         </p>
         <p className="break-words whitespace-pre-wrap">{workDone}</p>
         {teamNote.trim() ? (
-          <p className="break-words whitespace-pre-wrap text-muted-foreground">Team note: {teamNote}</p>
+          <p className="break-words whitespace-pre-wrap text-ink-muted">Team note: {teamNote}</p>
         ) : null}
       </div>
 
@@ -90,7 +90,7 @@ export function SlideSummary({
                 ) : st === 'error' ? (
                   <XCircle className="size-5 shrink-0 text-destructive" aria-hidden />
                 ) : (
-                  <Circle className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  <Circle className="size-5 shrink-0 text-ink-muted" aria-hidden />
                 )}
                 <span className={st === 'error' ? 'font-semibold text-destructive' : 'font-medium'}>
                   {STEP_LABELS[s]} {st === 'done' ? '✓' : st === 'error' ? 'failed' : ''}

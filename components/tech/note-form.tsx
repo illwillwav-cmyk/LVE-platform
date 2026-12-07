@@ -30,7 +30,7 @@ export function NoteForm({ jobId, userId }: { jobId: string; userId: string }) {
       <fieldset disabled={post.isPending} className="flex min-w-0 flex-col gap-2">
       <label htmlFor={`${uid}note`} className="font-medium">Add a note</label>
       <Textarea id={`${uid}note`} value={body} onChange={(e) => setBody(e.target.value)} aria-describedby={`${uid}hint`} className="md:text-base" />
-      <p id={`${uid}hint`} className="text-muted-foreground">Visible to the crew and the office</p>
+      <p id={`${uid}hint`} className="text-ink-muted">Visible to the crew and the office</p>
       <PhotoInput files={files} onChange={setFiles} />
       <Button type="submit" className="h-11 text-base" disabled={post.isPending}>{post.isPending ? 'Posting…' : 'Post'}</Button>
       {problem && <p role="alert" className="break-words text-destructive">{problem}</p>}

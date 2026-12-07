@@ -176,7 +176,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
         <>
           {text('label', 'Label', { autoFocus: true })}
           {text('location', 'Location', { required: true, 'aria-describedby': `${uid}lochint` })}
-          <p id={`${uid}lochint`} className="text-muted-foreground">Say where it is, like Lobby ceiling NE</p>
+          <p id={`${uid}lochint`} className="text-ink-muted">Say where it is, like Lobby ceiling NE</p>
           {isHeadEnd(type) ? text('closet', 'Closet') : null}
         </>
       )
@@ -193,7 +193,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
           <div className="self-end"><ScanButton label="Scan MAC" pick="mac" onValue={(v) => set('mac', v)} /></div>
         </div>
       )
-      case 'ip': return <>{text('ip', 'IP', { inputMode: 'decimal' })}{text('gateway', 'Gateway', { inputMode: 'decimal' })}<p className="text-muted-foreground">Prefilled with the next free address at this site. Fix it if it&apos;s wrong.</p></>
+      case 'ip': return <>{text('ip', 'IP', { inputMode: 'decimal' })}{text('gateway', 'Gateway', { inputMode: 'decimal' })}<p className="text-ink-muted">Prefilled with the next free address at this site. Fix it if it&apos;s wrong.</p></>
       case 'nvr': return (
         <>
           {pickDevice('nvr_id', 'NVR', 'nvr', (v) => setF((o) => o && { ...o, nvr_id: v, nvr_channel: v ? nextFreeChannel(v, active) : '' }))}
@@ -246,7 +246,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
       case 'login': return (
         <>
           {text('login_ref', 'Where the login is kept', { autoComplete: 'off', 'aria-describedby': `${uid}loginhint` })}
-          <p id={`${uid}loginhint`} className="text-muted-foreground">Never type a password here. After saving, add the login itself with Login for this device.</p>
+          <p id={`${uid}loginhint`} className="text-ink-muted">Never type a password here. After saving, add the login itself with Login for this device.</p>
         </>
       )
       case 'photo': return <PhotoInput files={photos} onChange={setPhotos} />
@@ -276,7 +276,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
                   <button type="button" onClick={() => start(t.pick)}
                     className="flex min-h-14 w-full flex-col justify-center rounded-xl border bg-card px-4 py-2 text-left hover:bg-muted">
                     <span className="font-semibold break-words">{t.title}</span>
-                    {t.detail ? <span className="text-muted-foreground break-words">{t.detail}</span> : null}
+                    {t.detail ? <span className="text-ink-muted break-words">{t.detail}</span> : null}
                   </button>
                 </li>
               ))}
@@ -288,7 +288,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
           <form className="flex min-w-0 flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!(q === 'where' && whereMissing)) next() }}>
             <h2 className="text-xl font-semibold">{TITLES[q]}</h2>
             {slide(q)}
-            {q === 'where' && whereMissing ? <p className="text-muted-foreground">Label and location are needed. Everything else can be skipped.</p> : null}
+            {q === 'where' && whereMissing ? <p className="text-ink-muted">Label and location are needed. Everything else can be skipped.</p> : null}
             <button type="submit" hidden aria-hidden tabIndex={-1} />
           </form>
         ) : null}
@@ -300,7 +300,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
               {review.map((r) => (
                 <div key={r.question} className="flex min-w-0 items-center gap-2 py-2">
                   <div className="min-w-0 flex-1">
-                    <dt className="text-muted-foreground">{TITLES[r.question]}</dt>
+                    <dt className="text-ink-muted">{TITLES[r.question]}</dt>
                     <dd className="break-words">{r.value || 'Skipped'}</dd>
                   </div>
                   <Button type="button" variant="ghost" className="h-11 px-3 text-base" disabled={save.isPending}
@@ -314,7 +314,7 @@ export function DeviceWizard({ open, onClose, jobId, propertyId, userId, data }:
         {stage === 'saved' && saved ? (
           <div className="flex flex-col gap-3">
             <h2 className="text-xl font-semibold" role="status">{saved.label || deviceLabel(type)} saved</h2>
-            <p className="text-muted-foreground break-words">{[saved.location, saved.ip].filter(Boolean).join(' · ')}</p>
+            <p className="text-ink-muted break-words">{[saved.location, saved.ip].filter(Boolean).join(' · ')}</p>
             <Button type="button" className="h-12 w-full text-base"
               onClick={() => start(nextPickLike(saved, expectedDevices(data.materials, data.slots, data.devices, jobId).groups))}>
               Add another like this

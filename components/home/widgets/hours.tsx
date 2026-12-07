@@ -1,9 +1,10 @@
 'use client'
 // Office home widget: hours per person this week and last week, with a mark at 40.
 import { hrs } from '@/components/home/widgets/labor'
-import { CARD, HEADING, PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
+import { PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
 import { useDashboard } from '@/components/home/widgets/use-dashboard'
 import { LoadError } from '@/components/load-error'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { OVERTIME_HOURS } from '@/lib/dashboard'
 
 function Bar({ hours, scale, tone, label }: { hours: number; scale: number; tone: string; label: string }) {
@@ -24,8 +25,8 @@ export function HoursWidget() {
   const people = q.data?.hours
   const scale = Math.max(OVERTIME_HOURS * 1.25, ...(people ?? []).flatMap((p) => [p.thisWeek, p.lastWeek]))
   return (
-    <section aria-labelledby="hours-heading" className={CARD}>
-      <h2 id="hours-heading" className={HEADING}>Hours by tech</h2>
+    <StudioCard title="Hours by tech" className="h-full">
+      <div className={`${CARD_BODY} flex flex-col gap-3`}>
       {q.isPending ? <PlaceholderRows count={2} /> : q.isError || !people ? <LoadError what="hours" onRetry={() => q.refetch()} /> :
         people.length === 0 ? <p className="text-sm text-muted-foreground">No time logged this week or last.</p> : (
           <ul className="flex flex-col gap-3 text-sm">
@@ -42,6 +43,7 @@ export function HoursWidget() {
           </ul>
         )}
       <p className="text-xs text-muted-foreground">The line marks {OVERTIME_HOURS} hours.</p>
-    </section>
+      </div>
+    </StudioCard>
   )
 }

@@ -9,6 +9,7 @@ import { useId, useState } from 'react'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CARD_FRAME, CARD_ROWS } from '@/components/ui/studio-page'
 import { createClient } from '@/lib/supabase/client'
 import { escapeSnippet, hitHref, searchSite, siteSearchKey, type SiteHit } from '@/lib/site-search'
 
@@ -28,11 +29,11 @@ export function SiteSearch({ propertyId, customerId, jobId }: { propertyId: stri
     const body = (
       <>
         <span className="block font-medium break-words">{h.title}</span>
-        {h.snippet ? <span className="block break-words text-muted-foreground" dangerouslySetInnerHTML={{ __html: escapeSnippet(h.snippet) }} /> : null}
-        <span className="block text-sm text-muted-foreground">{KIND[h.kind] ?? h.kind}</span>
+        {h.snippet ? <span className="block break-words text-ink-muted" dangerouslySetInnerHTML={{ __html: escapeSnippet(h.snippet) }} /> : null}
+        <span className="block text-sm text-ink-muted">{KIND[h.kind] ?? h.kind}</span>
       </>
     )
-    const cls = `block rounded-lg px-2 py-2 hover:bg-muted ${phone ? 'min-h-11' : ''}`
+    const cls = phone ? 'block min-h-11 rounded-lg px-2 py-2 hover:bg-muted' : 'block py-2.5 pr-4 pl-[18px] hover:bg-sunken max-sm:text-base'
     if (!href) return <div className={cls}>{body}</div>
     return h.kind === 'file'
       ? <a href={href} target="_blank" rel="noreferrer" className={cls}>{body}</a>
@@ -43,18 +44,23 @@ export function SiteSearch({ propertyId, customerId, jobId }: { propertyId: stri
       <form role="search" className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()) }}>
         <label htmlFor={`${uid}q`} className="sr-only">Search this site</label>
         <Input id={`${uid}q`} type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search this site: notes, devices, files"
-          className={`min-w-0 flex-1 ${phone ? 'h-11 md:text-base' : ''}`} enterKeyHint="search" />
+          className={`min-w-0 flex-1 ${phone ? 'h-11 md:text-base' : 'bg-surface pointer-coarse:h-11 max-sm:h-11 max-sm:text-base'}`} enterKeyHint="search" />
         <Button type="submit" variant="outline" className={phone ? 'h-11 px-3 text-base' : ''} aria-label="Search this site">
           <Search className="size-4" aria-hidden />
           <span className="max-[400px]:sr-only">Search</span>
         </Button>
       </form>
-      {q.length === 1 ? <p className="text-muted-foreground">Type at least 2 letters.</p> : null}
-      {q.length >= 2 ? (
-        hits.isError ? <LoadError phone={phone} what="the search" onRetry={() => hits.refetch()} />
-          : !hits.data ? <p className="text-muted-foreground">Searching…</p>
-          : hits.data.length === 0 ? <p className="text-muted-foreground">Nothing at this site matches “{q}”.</p>
-          : <ul aria-label="Search results" className="flex flex-col divide-y">{hits.data.map((h) => <li key={`${h.kind}:${h.id}`}>{row(h)}</li>)}</ul>
+      {/* Office: the results sit in a card of hairline rows that shows only while there is a search. */}
+      {q.length >= 1 ? (
+        <div className={phone ? 'contents' : `${CARD_FRAME} text-sm [&>p]:px-4 [&>p]:py-3 max-sm:[&>p]:text-base`}>
+          {q.length === 1 ? <p className="text-ink-muted">Type at least 2 letters.</p> : null}
+          {q.length >= 2 ? (
+            hits.isError ? <LoadError phone={phone} what="the search" onRetry={() => hits.refetch()} />
+              : !hits.data ? <p className="text-ink-muted">Searching…</p>
+              : hits.data.length === 0 ? <p className="text-ink-muted">Nothing at this site matches “{q}”.</p>
+              : <ul aria-label="Search results" className={phone ? 'flex flex-col divide-y' : CARD_ROWS}>{hits.data.map((h) => <li key={`${h.kind}:${h.id}`}>{row(h)}</li>)}</ul>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

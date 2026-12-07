@@ -49,7 +49,7 @@ test.beforeAll(async ({ browser }) => {
     await page.getByRole('switch', { name }).check()
   }
   await expect(page.getByRole('article', { name: 'Proposal' })).toContainText('Acceptance')
-  await page.getByRole('button', { name: 'Create link' }).click()
+  await page.getByRole('button', { name: 'Lock and download' }).click()
   await expect(page.getByLabel('Status')).toContainText(/sent/i)
   proposalPath = new URL(await page.getByLabel('Link', { exact: true }).inputValue()).pathname
   estimatePath = new URL(page.url()).pathname
@@ -105,7 +105,8 @@ test.beforeAll(async ({ browser }) => {
 // The Field guide's library and one guide, as whoever is signed in on `page`.
 async function guidePages(page: Page, check: (page: Page, what: string) => Promise<void>, who: string) {
   await page.goto('/guides')
-  await expect(page.getByRole('link', { name: /Terminating Cat6/ })).toBeVisible()
+  // The library groups guides into folders, each closed until opened (guide folders): the folder list is the landmark.
+  await expect(page.getByRole('group', { name: 'Folders' })).toBeVisible()
   await check(page, `${who}: field guide`)
   await page.goto(guidePath)
   await expect(page.getByRole('heading', { name: 'Steps' })).toBeVisible()
@@ -142,9 +143,9 @@ async function leadGuidePages(page: Page, check: (page: Page, what: string) => P
   await check(page, `${who}: from the field`)
 }
 
-// The bell's panel, open and loaded.
+// The bell's panel, open and loaded. The bell is in a navigation bar, or the office header on wide screens.
 async function openBell(page: Page) {
-  await page.getByRole('navigation').getByRole('button', { name: /^Notifications/ }).click()
+  await page.locator('nav, header').getByRole('button', { name: /^Notifications/ }).first().click()
   const panel = page.getByRole('dialog', { name: 'Notifications' })
   await expect(panel.getByRole('button', { name: 'Mark all read' })).toBeVisible()
   await expect(panel.getByText('Loading…')).toHaveCount(0)
@@ -216,7 +217,9 @@ for (const { viewport, hasTouch } of sizes) {
     // Laptop and wider: the grouped sidebar with Sign out. Narrower: slim top bar with Menu opening the sheet.
     const main = page.getByRole('navigation', { name: 'Main navigation' })
     if (viewport.width >= 1024) {
+      await main.getByRole('button', { name: 'Other pages' }).click() // Purchasing lives there, closed on Estimates
       for (const name of ['Home', 'Estimates', 'Jobs', 'Purchasing']) {
+        await main.getByRole('link', { name, exact: true }).scrollIntoViewIfNeeded() // the open group can run past a short laptop's list
         await expect.soft(main.getByRole('link', { name, exact: true }), `sidebar link ${name}`).toBeInViewport({ ratio: 1 })
       }
       await expect.soft(main.getByRole('button', { name: 'Sign out' }), 'Sign out').toBeInViewport({ ratio: 1 })
@@ -225,6 +228,7 @@ for (const { viewport, hasTouch } of sizes) {
       // The sheet replaces the old bottom bar: every group's pages are reachable from it at this width.
       await main.getByRole('button', { name: 'Menu', exact: true }).click()
       const sheet = page.getByRole('dialog', { name: 'Navigation menu' })
+      await sheet.getByRole('button', { name: 'Other pages' }).click() // the rest of the pages, closed on Estimates
       for (const name of ['Home', 'Estimates', 'Job walks', 'Jobs', 'Schedule', 'Purchasing', 'Items', 'Settings']) {
         await sheet.getByRole('link', { name, exact: true }).scrollIntoViewIfNeeded()
         await expect.soft(sheet.getByRole('link', { name, exact: true }), `menu sheet ${name}`).toBeInViewport({ ratio: 1 })
@@ -262,17 +266,19 @@ for (const { viewport, hasTouch } of sizes) {
     await page.goto(estimatePath)
     await expect(page.getByRole('row', { name: /Dome camera/ }).first()).toBeVisible()
     await noSidewaysScroll(page, 'estimate editor')
+    // The Dome camera line (with its catalog button), not the Camera drop part of the same name drawn under its assembly.
+    const domeLine = page.getByRole('gridcell', { name: 'Dome camera' }).filter({ has: page.getByRole('button', { name: 'Catalog item' }) })
     // With finger-sized controls the lines start below the first screen of a phone: scroll down only, never sideways.
-    await page.getByRole('gridcell', { name: 'Dome camera' }).evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 200))
-    await expect.soft(page.getByRole('gridcell', { name: 'Dome camera' }), 'the description stays on screen').toBeInViewport()
+    await domeLine.evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - 200))
+    await expect.soft(domeLine, 'the description stays on screen').toBeInViewport()
     // The catalog button shares the description cell: the text itself must keep room to be read.
-    const textWidth = await page.getByRole('gridcell', { name: 'Dome camera' }).locator('span.truncate').evaluate((el) => el.getBoundingClientRect().width)
+    const textWidth = await domeLine.locator('span.truncate').evaluate((el) => el.getBoundingClientRect().width)
     expect.soft(textWidth, 'the description text has room beside the catalog button').toBeGreaterThanOrEqual(60)
     // AG Grid only draws the columns on screen, so scroll the grid itself to reach the row buttons at the far end.
     const scrollGridToEnd = () => page.locator('.ag-body-horizontal-scroll-viewport').first().evaluate((el) => el.scrollTo(el.scrollWidth, 0))
     await scrollGridToEnd()
     // On a phone the description is pinned, so it is still there with the grid scrolled to its far end.
-    if (viewport.width < 768) await expect.soft(page.getByRole('gridcell', { name: 'Dome camera' }), 'the description stays on screen when the grid is scrolled').toBeInViewport()
+    if (viewport.width < 768) await expect.soft(domeLine, 'the description stays on screen when the grid is scrolled').toBeInViewport()
     await noSidewaysScroll(page, 'estimate editor, grid scrolled')
     // The grid cell hides whatever does not fit, so the last row button must end inside its cell (item line and assembly line).
     await expect(page.getByRole('button', { name: 'Delete line' })).toHaveCount(2)
@@ -365,7 +371,7 @@ for (const { viewport, hasTouch } of sizes) {
 
     // Roadblocks across all jobs, and on the job (nobody has reported anything yet)
     await page.goto('/jobs')
-    await page.getByRole('button', { name: 'Roadblocks' }).click()   // a link drawn as a button
+    await page.getByRole('button', { name: 'From the field' }).click()   // a link drawn as a button
     await expect(page.getByText('No open roadblocks.')).toBeVisible()
     await noSidewaysScroll(page, 'roadblocks, empty')
     await page.goto(`${jobPath}?tab=roadblocks`)
@@ -489,9 +495,9 @@ async function fitsAPhone(page: Page, what: string, oneLineHeader = true) {
   for (const part of [nav.getByRole('img'), nav.getByRole('link', { name: 'Home' }), nav.getByRole('status')]) {
     await expect.soft(part, `${what}: header`).toBeInViewport({ ratio: 1 })
   }
-  const quickNav = page.getByRole('navigation', { name: 'Field quick navigation' })
+  const quickNav = page.getByRole('navigation', { name: /quick navigation$/ })
   if (await quickNav.count()) {
-    const moreBtn = quickNav.getByRole('button', { name: 'More' })
+    const moreBtn = nav.getByRole('button', { name: 'More' })
     await expect.soft(moreBtn, `${what}: More button`).toBeInViewport({ ratio: 1 })
     const box = await moreBtn.boundingBox()
     expect.soft(box?.height ?? 0, `${what}: More button height`).toBeGreaterThanOrEqual(44)
@@ -679,6 +685,8 @@ test('item panel is full screen at 390px', async ({ browser }) => {
 
 // The supervisor's screens on the narrowest phone: the links take their own row under the logo; the rest as for a tech.
 test('supervisor screens at 360px: 44px controls, 16px text', async ({ browser }) => {
+  // Walks ~14 supervisor and guide screens at 360 px, which can exceed the default 90 s timeout on a busy machine.
+  test.setTimeout(180_000)
   const field = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true })
   const page = await field.newPage()
   await page.goto('/login')
@@ -724,7 +732,7 @@ test('supervisor screens at 360px: 44px controls, 16px text', async ({ browser }
   await failsThenRecovers(`/field${jobPath}`, 'jobs', commission, 'field job')
   await failsThenRecovers('/field/tasks', 'tasks', commission, 'field tasks')
   await failsThenRecovers('/field/roadblocks', 'roadblocks', page.getByText('No open roadblocks.'), 'field roadblocks')
-  await failsThenRecovers('/guides', 'guide_revisions', page.getByRole('link', { name: /Terminating Cat6/ }), 'field guide')
+  await failsThenRecovers('/guides', 'guide_revisions', page.getByRole('group', { name: 'Folders' }), 'field guide')
   await failsThenRecovers(guidePath, 'guides', page.getByRole('heading', { name: 'Steps' }), 'a guide')
   await failsThenRecovers(editorPath, 'guide_revisions', page.getByLabel('Step 1', { exact: true }), 'the guide editor')
   await failsThenRecovers('/guides/mine', 'guide_revisions', page.getByRole('main').getByRole('link', { name: /Terminating Cat6/ }), 'my drafts')

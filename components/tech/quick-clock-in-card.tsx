@@ -52,12 +52,12 @@ export function QuickClockInCard({ userId, openEntry }: { userId: string; openEn
     <section className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3" aria-label="Clock in by job number">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Clock in by Job #</h2>
-        <span className="inline-flex items-center gap-1 text-base text-muted-foreground">
+        <span className="inline-flex items-center gap-1 text-base text-ink-muted">
           <MapPin className="h-3.5 w-3.5" />
           GPS logged
         </span>
       </div>
-      <p className="text-base text-muted-foreground">
+      <p className="text-base text-ink-muted">
         Type any active job number (e.g. <span className="font-mono">1001</span> or <span className="font-mono">J-1001-2</span>) to clock in.
       </p>
       <div className="flex items-center gap-2">

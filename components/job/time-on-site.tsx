@@ -3,6 +3,7 @@
 // The office's view of time on site for one job: a row per tech per day beside the hours their reports claim.
 // Drawn inside the Field log, a file the tech's screens share, so nothing here may import a money module.
 // Hours only: no rate, cost or money figure belongs here.
+import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { MapPin } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
@@ -18,12 +19,12 @@ import { clock, dayName, dayRows, entryHours, fetchJobTime, hoursText, isStale, 
 const amber = 'text-amber-700'
 
 // One visit: in, out, hours, GPS pin(s), what it was for, and the same tags the tech reads.
-export function EntryLine({ entry, now, lead, task, onEdit }: { entry: TimeEntry; now: Date; lead?: ReactNode; task?: string; onEdit?: () => void }) {
+export function EntryLine({ entry, now, lead, task, onEdit, className }: { entry: TimeEntry; now: Date; lead?: ReactNode; task?: string; onEdit?: () => void; className?: string }) {
   const stale = isStale(entry, now)
   const inUrl = mapsLink(entry.checkin_lat, entry.checkin_lng)
   const outUrl = mapsLink(entry.checkout_lat, entry.checkout_lng)
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1 last:border-b-0">
+    <li className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1 last:border-b-0', className)}>
       {lead}
       <span className="tabular-nums">
         {clock(entry.started_at)} to{' '}
@@ -49,7 +50,7 @@ export function EntryLine({ entry, now, lead, task, onEdit }: { entry: TimeEntry
           href={outUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground underline"
+          className="inline-flex items-center gap-1 text-xs text-ink-muted underline"
           title={`Clock-out GPS (${entry.checkout_lat}, ${entry.checkout_lng})`}
         >
           <MapPin className="h-3.5 w-3.5" />
@@ -58,7 +59,7 @@ export function EntryLine({ entry, now, lead, task, onEdit }: { entry: TimeEntry
       )}
       {task && <span className="min-w-0 break-words">{task}</span>}
       {[entry.end_was_entered && 'time entered later', officeTag(entry)].filter(Boolean)
-        .map((tag) => <span key={tag as string} className="min-w-0 break-words text-muted-foreground">{tag}</span>)}
+        .map((tag) => <span key={tag as string} className="min-w-0 break-words text-ink-muted">{tag}</span>)}
       {onEdit && <Button variant="outline" size="sm" className="ml-auto" onClick={onEdit}>Edit</Button>}
     </li>
   )
@@ -87,7 +88,7 @@ export function TimeOnSite({ jobId, reports, readOnly, correct = true }: { jobId
         // A table from tablet width up; on a phone each row is a card, by CSS alone, like the jobs list.
         <table className="w-full max-sm:block sm:[&_td]:px-1.5 sm:[&_th]:px-1.5">
           <thead className="max-sm:hidden">
-            <tr className="border-b text-left whitespace-nowrap text-muted-foreground">
+            <tr className="border-b text-left whitespace-nowrap text-ink-muted">
               <th className="py-1">Day</th><th>Tech</th><th className="text-right">On site</th><th className="text-right">Reported</th><th /><th />
             </tr>
           </thead>
@@ -103,7 +104,7 @@ export function TimeOnSite({ jobId, reports, readOnly, correct = true }: { jobId
                     <td className="text-right tabular-nums max-sm:text-left max-sm:after:content-['_on_site']">{hoursText(r.onSite)}</td>
                     <td className="text-right tabular-nums max-sm:after:content-['_reported'] max-sm:empty:hidden">{r.reported !== null && hoursText(r.reported)}</td>
                     <td className="max-sm:col-span-2 max-sm:empty:hidden">
-                      {marks.map((m) => <span key={m} className={`mr-2 ${m === 'on site now' ? 'text-muted-foreground' : amber}`}>{m}</span>)}
+                      {marks.map((m) => <span key={m} className={`mr-2 ${m === 'on site now' ? 'text-ink-muted' : amber}`}>{m}</span>)}
                     </td>
                     <td className="text-right max-sm:col-span-2 max-sm:text-left">
                       {r.entries.length > 0 && (

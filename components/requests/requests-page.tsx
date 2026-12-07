@@ -1,23 +1,25 @@
 'use client'
 
+import { cn } from 'cn'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Circle, CircleDot, Plus, XCircle } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { CustomerPicker } from '@/components/customer-picker'
 import { LoadError } from '@/components/load-error'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MonoId, ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
+import { CARD_ROW, CARD_ROWS, CHIP_BAR, CHIP_FILTER, EmptyState, PageHead, StudioCard } from '@/components/ui/studio-page'
 import { Textarea } from '@/components/ui/textarea'
 import { phoenixToday } from '@/lib/az-clock'
 import { profilesQuery } from '@/lib/job-common'
 import {
-  bookingProblem, fetchRequests, REQUEST_SOURCES, REQUEST_STATUSES, requestsKey, requestSite, requestStatusLabel,
+  bookingProblem, fetchRequests, REQUEST_SOURCES, REQUEST_STATUSES, requestsKey, requestSite, requestStatusLabel, requestTone,
   startEstimate, startWalk, whoCalled, type RequestListRow, type WalkBooking,
 } from '@/lib/requests'
 import { formatShortTime } from '@/lib/schedule'
@@ -70,7 +72,7 @@ function RequestDialog({ request, onClose }: { request: RequestListRow | null; o
         </DialogHeader>
         <div className="flex flex-col gap-1.5">
           <Label>Customer (if they are one already)</Label>
-          <CustomerPicker value={{ customerId: f.customerId, propertyId: f.propertyId }}
+          <CustomerPicker touch value={{ customerId: f.customerId, propertyId: f.propertyId }}
             onChange={(v) => set({ customerId: v.customerId, propertyId: v.propertyId })} />
           {f.customerId && <Button variant="outline" size="sm" className="self-start" onClick={() => set({ customerId: null, propertyId: null })}>Clear customer</Button>}
         </div>
@@ -106,7 +108,7 @@ function RequestDialog({ request, onClose }: { request: RequestListRow | null; o
             <Textarea id="rq-notes" rows={4} className="text-base sm:text-sm" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
         </div>
         <DialogFooter>
-          {!hasWho && <p className="text-sm text-muted-foreground">Pick a customer, or enter who called.</p>}
+          {!hasWho && <p className="text-sm text-ink-muted">Pick a customer, or enter who called.</p>}
           <Button className="h-11 sm:h-9" disabled={!hasWho || save.isPending} onClick={() => save.mutate()}>{request ? 'Save' : 'Add request'}</Button>
         </DialogFooter>
       </DialogContent>
@@ -164,6 +166,11 @@ function StartWalkDialog({ request, onClose }: { request: RequestListRow; onClos
   )
 }
 
+// The icon follows the status (the tone colour alone would put a calendar on a New request).
+const STATUS_ICON: Record<string, typeof Circle> = { walk_scheduled: CalendarClock, estimating: CircleDot, won: CheckCircle2, lost: XCircle }
+// Desktop keeps the compact 36 px buttons; below 1024 px every one is finger-sized.
+const ROW_BTN = 'h-9 max-lg:h-11 pointer-coarse:h-11'
+
 export function RequestsPage({ openId }: { openId?: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -193,58 +200,59 @@ export function RequestsPage({ openId }: { openId?: string }) {
     && matchesAll([`R-${r.request_number}`, whoCalled(r), requestSite(r), r.what_for, r.contact_phone, r.contact_email, r.notes], q))
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Requests</h1>
-        <Button className="h-11 sm:h-9" onClick={() => setEditing('new')}><Plus className="mr-1 size-4" aria-hidden />New request</Button>
-      </header>
-      <div className="flex flex-wrap items-center gap-3">
-        <Input aria-label="Search requests" placeholder="Search requests" className={`${field} max-w-sm`} value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
-          Show won and lost
-        </label>
+    <>
+      <PageHead eyebrow="Customer calls and leads" title="Requests"
+        actions={<Button className={ROW_BTN} onClick={() => setEditing('new')}><Plus className="mr-1 size-4" aria-hidden />New request</Button>} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input aria-label="Search requests" placeholder="Search requests" className={`${field} max-w-sm bg-surface max-lg:h-11! pointer-coarse:h-11!`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className={CHIP_BAR}>
+          <button type="button" aria-pressed={showClosed} className={CHIP_FILTER} onClick={() => setShowClosed(!showClosed)}>Show won and lost</button>
+        </div>
       </div>
-      {load.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No open requests. Add one when a customer calls.</p>
-      ) : (
-        <ul className="flex flex-col gap-2" aria-label="Requests">
-          {rows.map((r) => {
-            const estimateId = r.estimate?.id ?? r.walk?.converted_estimate_id ?? null
-            return (
-              <li key={r.id} className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center">
-                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(r)}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">R-{r.request_number}</span>
-                    <span className="font-medium break-words">{whoCalled(r)}</span>
-                    <Badge variant={r.status === 'new' ? 'default' : 'secondary'}>{requestStatusLabel(r.status)}</Badge>
+      <StudioCard title={showClosed ? 'Requests' : 'Open requests'} count={load.data ? rows.length : undefined}>
+        {load.isPending ? <EmptyState>Loading…</EmptyState> : rows.length === 0 ? (
+          <EmptyState>No open requests. Add one when a customer calls.</EmptyState>
+        ) : (
+          <ul className={CARD_ROWS} aria-label="Requests">
+            {rows.map((r) => {
+              const estimateId = r.estimate?.id ?? r.walk?.converted_estimate_id ?? null
+              const tone = requestTone(r.status)
+              const Icon = STATUS_ICON[r.status] ?? Circle
+              return (
+                <li key={r.id} className={cn(CARD_ROW, ROW_EDGE[tone], 'flex-col items-stretch gap-2 sm:flex-row sm:items-center')}>
+                  <button type="button" className="min-w-0 flex-1 rounded-md text-left" onClick={() => setEditing(r)}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MonoId className="max-sm:text-base">R-{r.request_number}</MonoId>
+                      <span className="text-[13.5px] font-semibold break-words text-ink max-sm:text-base">{whoCalled(r)}</span>
+                      <StatusChip tone={tone} className="max-sm:text-base" icon={<Icon aria-hidden />}>{requestStatusLabel(r.status)}</StatusChip>
+                    </div>
+                    <div className="mt-0.5 text-sm break-words text-ink2 max-sm:text-base">{r.what_for || 'No description'}</div>
+                    <div className="text-xs break-words text-ink-muted max-sm:text-base">
+                      {[requestSite(r), r.estimator?.full_name,
+                        r.walk?.visit_starts_at ? `walk ${new Date(r.walk.visit_starts_at).toLocaleDateString([], { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} ${formatShortTime(r.walk.visit_starts_at)}` : '']
+                        .filter(Boolean).join(' · ')}
+                    </div>
+                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {r.walk ? (
+                      <Button variant="outline" size="sm" className={ROW_BTN} nativeButton={false} render={<Link href={`/walks/${r.walk.id}`} />}>Open walk</Button>
+                    ) : !estimateId && (
+                      <Button variant="outline" size="sm" className={ROW_BTN} onClick={() => setWalking(r)}>Start walk</Button>
+                    )}
+                    {estimateId ? (
+                      <Button variant="outline" size="sm" className={ROW_BTN} nativeButton={false} render={<Link href={`/estimates/${estimateId}`} />}>Open estimate</Button>
+                    ) : (
+                      <Button size="sm" className={ROW_BTN} disabled={estimate.isPending} onClick={() => estimate.mutate(r)}>Start estimate</Button>
+                    )}
                   </div>
-                  <div className="text-sm break-words">{r.what_for || 'No description'}</div>
-                  <div className="text-sm text-muted-foreground break-words">
-                    {[requestSite(r), r.estimator?.full_name,
-                      r.walk?.visit_starts_at ? `walk ${new Date(r.walk.visit_starts_at).toLocaleDateString([], { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} ${formatShortTime(r.walk.visit_starts_at)}` : '']
-                      .filter(Boolean).join(' · ')}
-                  </div>
-                </button>
-                <div className="flex flex-wrap gap-2">
-                  {r.walk ? (
-                    <Button variant="outline" className="h-11 sm:h-9" nativeButton={false} render={<Link href={`/walks/${r.walk.id}`} />}>Open walk</Button>
-                  ) : !estimateId && (
-                    <Button variant="outline" className="h-11 sm:h-9" onClick={() => setWalking(r)}>Start walk</Button>
-                  )}
-                  {estimateId ? (
-                    <Button variant="outline" className="h-11 sm:h-9" nativeButton={false} render={<Link href={`/estimates/${estimateId}`} />}>Open estimate</Button>
-                  ) : (
-                    <Button className="h-11 sm:h-9" disabled={estimate.isPending} onClick={() => estimate.mutate(r)}>Start estimate</Button>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </StudioCard>
       {editing && <RequestDialog request={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {walking && <StartWalkDialog request={walking} onClose={() => setWalking(null)} />}
-    </div>
+    </>
   )
 }

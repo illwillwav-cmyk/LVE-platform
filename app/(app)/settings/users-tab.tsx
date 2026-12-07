@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CARD_BODY, CELL_SUB, StudioCard, TBL, TBL_CELL, TBL_HEAD } from '@/components/ui/studio-page'
 import type { Role } from '@/lib/auth'
 import { vaultPost } from '@/components/vault/site-logins'
 import { createClient } from '@/lib/supabase/client'
@@ -84,68 +85,69 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left">
-            <th className="py-1 pr-4">Name</th>
-            <th className="py-1 pr-4">Role</th>
-            <th className="py-1">Access</th>
-          </tr>
-        </thead>
-        <tbody>
-          {profiles.map((p) => {
-            const role = roles[p.id] ?? p.role
-            return (
-              <tr key={p.id}>
-                <td className="py-1 pr-4 break-words">{p.full_name}</td>
-                <td className="py-1 pr-4">
-                  <select
-                    aria-label={`Role for ${p.full_name}`}
-                    className="rounded-md border bg-background px-2 py-1"
-                    value={role}
-                    disabled={p.id === currentUserId}
-                    onChange={(e) => onRoleChange(p.id, e.target.value as Role, role)}
-                  >
-                    <option value="office">Office</option>
-                    <option value="supervisor">Supervisor</option>
-                    <option value="tech">Tech</option>
-                  </select>
-                </td>
-                <td className="py-1">
-                  {p.id === currentUserId ? null : (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {p.removed ? (
-                        <>
-                          <span className="text-muted-foreground">Access removed</span>
-                          <Button variant="outline" size="sm" disabled={accessPending === p.id} onClick={() => changeAccess(p, true)}>
-                            {accessPending === p.id ? 'Restoring…' : 'Restore access'}
+    <div className="flex min-w-0 flex-col gap-4">
+      <StudioCard title="People" count={profiles.length}>
+        <div className="overflow-x-auto">
+          <table className={TBL}>
+            <thead>
+              <tr><th className={TBL_HEAD}>Name</th><th className={TBL_HEAD}>Role</th><th className={TBL_HEAD}>Access</th></tr>
+            </thead>
+            <tbody>
+              {profiles.map((p) => {
+                const role = roles[p.id] ?? p.role
+                const sub = [p.removed && 'Access removed', p.devices > 0 && `${p.devices} Face ID ${p.devices === 1 ? 'device' : 'devices'}`].filter(Boolean).join(' · ')
+                return (
+                  <tr key={p.id}>
+                    <td className={`${TBL_CELL} min-w-36 break-words`}>
+                      <span className="block font-semibold text-ink">{p.full_name}</span>
+                      {sub && <span className={CELL_SUB}>{sub}</span>}
+                    </td>
+                    <td className={TBL_CELL}>
+                      <select
+                        aria-label={`Role for ${p.full_name}`}
+                        className="h-[34px] rounded-lg border border-line bg-surface px-2 max-sm:text-base pointer-coarse:h-11"
+                        value={role}
+                        disabled={p.id === currentUserId}
+                        onChange={(e) => onRoleChange(p.id, e.target.value as Role, role)}
+                      >
+                        <option value="office">Office</option>
+                        <option value="supervisor">Supervisor</option>
+                        <option value="tech">Tech</option>
+                      </select>
+                    </td>
+                    <td className={TBL_CELL}>
+                      {p.id === currentUserId ? null : (
+                        <span className="flex flex-wrap items-center gap-2">
+                          {p.removed ? (
+                            <Button variant="outline" size="sm" disabled={accessPending === p.id} onClick={() => changeAccess(p, true)}>
+                              {accessPending === p.id ? 'Restoring…' : 'Restore access'}
+                            </Button>
+                          ) : (
+                            <Button variant="outline" size="sm" disabled={accessPending === p.id} onClick={() => setRemoving(p)}>
+                              Remove access
+                            </Button>
+                          )}
+                          <Button variant="outline" size="sm" disabled={resetPending === p.id} onClick={() => onReset(p)}>
+                            {resetPending === p.id ? 'Resetting…' : 'Reset password'}
                           </Button>
-                        </>
-                      ) : (
-                        <Button variant="outline" size="sm" disabled={accessPending === p.id} onClick={() => setRemoving(p)}>
-                          Remove access
+                        </span>
+                      )}
+                      {p.devices > 0 && (
+                        <Button variant="outline" size="sm" className="mt-1" onClick={() => removeDevices(p)}>
+                          Remove Face ID devices ({p.devices})
                         </Button>
                       )}
-                      <Button variant="outline" size="sm" disabled={resetPending === p.id} onClick={() => onReset(p)}>
-                        {resetPending === p.id ? 'Resetting…' : 'Reset password'}
-                      </Button>
-                    </span>
-                  )}
-                  {p.devices > 0 && (
-                    <Button variant="outline" size="sm" className="mt-1" onClick={() => removeDevices(p)}>
-                      Remove Face ID devices ({p.devices})
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <p className="-mt-4 text-sm text-muted-foreground">
-        Supervisors see every active job’s hours and material costs in the field app, never labor rates, labor dollars or sell totals.
-      </p>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-line2 px-4 py-3 text-sm text-ink-muted max-sm:text-base">
+          Supervisors see every active job’s hours and material costs in the field app, never labor rates, labor dollars or sell totals.
+        </p>
+      </StudioCard>
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && !accessPending && setRemoving(null)}>
         <DialogContent>
@@ -179,7 +181,7 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
           <p aria-label="Starting password" className="rounded-md border bg-muted px-3 py-2 font-mono text-lg select-all break-all">
             {starting?.password}
           </p>
-          <p className="text-sm text-muted-foreground">You will not see it again after you close this.</p>
+          <p className="text-sm text-ink-muted">You will not see it again after you close this.</p>
           <DialogFooter>
             <Button variant="outline" onClick={copyStarting}>
               Copy
@@ -189,7 +191,8 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
         </DialogContent>
       </Dialog>
 
-      <form onSubmit={onAdd} className="flex flex-wrap items-end gap-3">
+      <StudioCard title="Add a person">
+      <form onSubmit={onAdd} className={`${CARD_BODY} flex flex-wrap items-end gap-3`}>
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
           <Label htmlFor="fullName">Name</Label>
           <Input id="fullName" name="fullName" autoComplete="off" required />
@@ -200,7 +203,7 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="role">Role</Label>
-          <select id="role" name="role" defaultValue="tech" className="h-8 rounded-md border bg-background px-2">
+          <select id="role" name="role" defaultValue="tech" className="h-[34px] rounded-lg border border-line bg-surface px-2 max-sm:text-base pointer-coarse:h-11">
             <option value="tech">Tech</option>
             <option value="supervisor">Supervisor</option>
             <option value="office">Office</option>
@@ -210,6 +213,7 @@ export function UsersTab({ profiles, currentUserId }: { profiles: Profile[]; cur
           {pending ? 'Adding…' : 'Add person'}
         </Button>
       </form>
+      </StudioCard>
     </div>
   )
 }

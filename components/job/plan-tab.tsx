@@ -1,5 +1,5 @@
 'use client'
-// Crew-safe: the office job page's Plan tab and the supervisor's field job page. No money anywhere.
+// Crew-safe: the office job page's Timeline tab and the supervisor's field job page. No money anywhere.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -58,7 +58,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
     onSuccess: done, onError,
   })
 
-  if (!hub.data) return hub.isError ? <LoadError what="the plan" onRetry={() => hub.refetch()} /> : <p className="text-muted-foreground">Loading…</p>
+  if (!hub.data) return hub.isError ? <LoadError what="the plan" onRetry={() => hub.refetch()} /> : <p className="text-ink-muted">Loading…</p>
   const now = new Date()
   const today = toLocalDateKey(now)
   const { milestones, none } = milestoneViews(hub.data.milestones, hub.data.tasks, today)
@@ -74,7 +74,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
     // Below 640 px: the name on its own full-width line, then status · visit muted, then the milestone select full width.
     <li key={t.id} className="flex flex-col gap-1 border-b py-2 last:border-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:py-1">
       <span className="min-w-0 break-words sm:flex-1 sm:basis-48" data-testid="plan-task-name">{t.title}</span>
-      <span className="flex flex-wrap gap-x-1.5 text-muted-foreground sm:contents">{/* 16 px: the supervisor reads this too */}
+      <span className="flex flex-wrap gap-x-1.5 text-ink-muted sm:contents">{/* 16 px: the supervisor reads this too */}
         <span>{TASK_STATUSES.find((s) => s.id === t.status)?.label}</span>
         {t.progress_total !== null && <><span aria-hidden className="sm:hidden">·</span><span>{t.progress_done} of {t.progress_total}{t.progress_unit && ` ${t.progress_unit}`}</span></>}
         <span aria-hidden className="sm:hidden">·</span>
@@ -90,7 +90,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
     </li>
   )
   const taskList = (tasks: HubTask[]) => tasks.length === 0
-    ? <p className="text-muted-foreground">No tasks.</p>
+    ? <p className="text-ink-muted">No tasks.</p>
     : <ul className="flex flex-col">{tasks.map(taskRow)}</ul>
 
   return (
@@ -113,7 +113,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
         </form>
       )}
 
-      {milestones.length === 0 && <p className="text-muted-foreground">No milestones yet.</p>}
+      {milestones.length === 0 && <p className="text-ink-muted">No milestones yet.</p>}
       {milestones.map((m, i) => (
         <section key={m.id} id={`milestone-${m.id}`} tabIndex={-1} aria-label={`Milestone ${m.title}`} className="flex scroll-mt-4 flex-col gap-2 rounded-md border p-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -156,7 +156,7 @@ export function PlanTab({ jobId, readOnly, jobHrefPrefix, newVisit = false }: {
             <Button type="button" className="ml-auto h-11" onClick={() => setVisitFor(loose.map((t) => t.id))}>Schedule visit</Button>
           )}
         </div>
-        {loose.length === 0 ? <p className="text-muted-foreground">Every open task has a visit.</p>
+        {loose.length === 0 ? <p className="text-ink-muted">Every open task has a visit.</p>
           : <ul className="flex flex-col">{loose.map((t) => <li key={t.id} className="break-words">{t.title}</li>)}</ul>}
       </section>
 

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { GanttChart, type ChartRow } from '@/components/gantt/gantt-chart'
 import { LoadError } from '@/components/load-error'
 import { buttonVariants } from '@/components/ui/button'
+import { PageHead } from '@/components/ui/studio-page'
 import { phoenixToday } from '@/lib/az-clock'
 import { allJobsGanttKey, fetchAllJobsGantt, projectionText } from '@/lib/gantt'
 import { jobLabel } from '@/lib/job-common'
@@ -29,15 +30,18 @@ export function AllJobsGantt({ jobHrefPrefix }: { jobHrefPrefix: '/jobs' | '/fie
   })
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-xl font-semibold"><SquareChartGantt className="h-5 w-5 text-primary" />All jobs Gantt</h1>
-        <Link href={jobHrefPrefix === '/jobs' ? '/schedule' : '/field/schedule'} className={buttonVariants({ variant: 'outline', className: 'h-11 sm:h-9' })}>
-          <Calendar className="mr-1 h-4 w-4" />Calendar
-        </Link>
-      </header>
-      <p className="text-muted-foreground">Active jobs, the latest projected finish first. Red runs past its target. Open a job to see its milestones.</p>
+      <PageHead
+        eyebrow={<><SquareChartGantt className="size-3.5" aria-hidden />Schedule</>}
+        title="All jobs Gantt"
+        meta="Active jobs, the latest projected finish first. Red runs past its target. Open a job to see its milestones."
+        actions={
+          <Link href={jobHrefPrefix === '/jobs' ? '/schedule' : '/field/schedule'} className={buttonVariants({ variant: 'outline', className: 'h-11 lg:h-9' })}>
+            <Calendar className="mr-1 h-4 w-4" />Calendar
+          </Link>
+        }
+      />
       {data.isError ? <LoadError what="the Gantt" onRetry={() => data.refetch()} />
-        : !data.data ? <p className="text-muted-foreground">Loading…</p>
+        : !data.data ? <p className="text-ink-muted">Loading…</p>
         : <GanttChart rows={rows} label="All jobs Gantt" empty="No active jobs." />}
     </div>
   )

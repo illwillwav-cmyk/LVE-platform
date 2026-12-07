@@ -7,12 +7,14 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD } from '@/components/ui/studio-page'
 import { phoenixDay, phoenixHhmm, phoenixTime, phoenixToday } from '@/lib/az-clock'
 import type { JobWalkRow } from '@/lib/job-walks'
 import { profilesQuery } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
 
-const field = 'h-11 text-base sm:h-9 sm:text-sm'
+// Finger-sized below 1024 px (tablets too); 16 px text on a phone.
+const field = 'h-9 text-sm max-lg:h-11 pointer-coarse:h-11 max-sm:text-base'
 const at = (day: string, hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return phoenixTime(day, h || 0, m || 0).toISOString() }
 
 export function WalkBooking({ walk, onSaved }: { walk: JobWalkRow; onSaved: () => void }) {
@@ -40,24 +42,26 @@ export function WalkBooking({ walk, onSaved }: { walk: JobWalkRow; onSaved: () =
   })
   const bad = !day || end <= start
   return (
-    <section aria-label="On the schedule" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <h2 className="font-semibold">On the schedule</h2>
+    <section aria-label="On the schedule" className={CARD_FRAME}>
+      <div className={CARD_BAR}><h2 className={CARD_HEAD}>On the schedule</h2></div>
+      <div className={`${CARD_BODY} flex flex-col gap-3`}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="col-span-2 flex flex-col gap-1 sm:col-span-1"><Label htmlFor="wb-day">Day</Label>
+        <div className="col-span-2 flex flex-col gap-1 sm:col-span-1"><Label className="max-sm:text-base" htmlFor="wb-day">Day</Label>
           <Input id="wb-day" type="date" className={field} value={day} onChange={(x) => setDay(x.target.value)} /></div>
-        <div className="flex flex-col gap-1"><Label htmlFor="wb-start">Start</Label>
+        <div className="flex flex-col gap-1"><Label className="max-sm:text-base" htmlFor="wb-start">Start</Label>
           <Input id="wb-start" type="time" className={field} value={start} onChange={(x) => setStart(x.target.value)} /></div>
-        <div className="flex flex-col gap-1"><Label htmlFor="wb-end">End</Label>
+        <div className="flex flex-col gap-1"><Label className="max-sm:text-base" htmlFor="wb-end">End</Label>
           <Input id="wb-end" type="time" className={field} value={end} onChange={(x) => setEnd(x.target.value)} /></div>
-        <div className="col-span-2 flex flex-col gap-1 sm:col-span-1"><Label htmlFor="wb-who">Who walks it</Label>
-          <select id="wb-who" className={`${field} rounded-md border bg-background px-2`} value={who} onChange={(x) => setWho(x.target.value)}>
+        <div className="col-span-2 flex flex-col gap-1 sm:col-span-1"><Label className="max-sm:text-base" htmlFor="wb-who">Who walks it</Label>
+          <select id="wb-who" className={`${field} rounded-md border border-line bg-surface px-2`} value={who} onChange={(x) => setWho(x.target.value)}>
             <option value="">Not assigned</option>
             {(profiles ?? []).filter((p) => p.role === 'office' || p.role === 'supervisor').map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
           </select></div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button className="h-11 sm:h-9" disabled={bad || save.isPending} onClick={() => save.mutate(false)}>{s ? 'Save booking' : 'Book on schedule'}</Button>
-        {s && <Button variant="outline" className="h-11 sm:h-9" disabled={save.isPending} onClick={() => save.mutate(true)}>Take off schedule</Button>}
+        <Button className={field} disabled={bad || save.isPending} onClick={() => save.mutate(false)}>{s ? 'Save booking' : 'Book on schedule'}</Button>
+        {s && <Button variant="outline" className={field} disabled={save.isPending} onClick={() => save.mutate(true)}>Take off schedule</Button>}
+      </div>
       </div>
     </section>
   )

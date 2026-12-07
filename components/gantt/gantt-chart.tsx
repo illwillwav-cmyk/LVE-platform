@@ -83,7 +83,7 @@ export function GanttChart({ rows, label, empty = 'Nothing to show yet.' }: { ro
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm text-ink-muted">
           <span className="mr-1 inline-block h-2.5 w-4 rounded-sm border border-sky-500 bg-sky-100 align-middle" /> Planned
           <span className="mr-1 ml-3 inline-block h-2.5 w-4 rounded-sm bg-emerald-600 align-middle" /> Worked
           <span className="mr-1 ml-3 inline-block h-2.5 w-4 rounded-sm border-2 border-dashed border-slate-500 align-middle" /> Projected
@@ -95,7 +95,7 @@ export function GanttChart({ rows, label, empty = 'Nothing to show yet.' }: { ro
           ))}
         </span>
       </div>
-      {rows.length === 0 ? <p className="text-muted-foreground">{empty}</p> : (
+      {rows.length === 0 ? <p className="text-ink-muted">{empty}</p> : (
         <div ref={scroller} className="relative max-w-full overflow-x-auto rounded-md border" data-testid="gantt-scroll" role="region" aria-label={label} tabIndex={0}>
           <div className="relative" style={{ width: LABEL_PX + days.length * px }}>
             {/* weekends and today, behind the bars */}
@@ -104,7 +104,7 @@ export function GanttChart({ rows, label, empty = 'Nothing to show yet.' }: { ro
             ))}
             <div aria-hidden data-testid="gantt-today" className="absolute top-0 bottom-0 z-[5] w-0.5 bg-red-500" style={{ left: LABEL_PX + x(today) + px / 2 }} />
 
-            <div className="sticky top-0 flex h-8 border-b text-xs text-muted-foreground">
+            <div className="sticky top-0 flex h-8 border-b text-xs text-ink-muted">
               <div className="sticky left-0 z-10 shrink-0 border-r bg-background" style={{ width: LABEL_PX }} />
               {days.map((d) => (
                 <div key={d} className="relative shrink-0 text-center leading-8" style={{ width: px }}>
@@ -125,7 +125,7 @@ export function GanttChart({ rows, label, empty = 'Nothing to show yet.' }: { ro
                     {r.onOpen
                       ? <button type="button" className="truncate text-left font-medium underline-offset-2 hover:underline" onClick={r.onOpen}>{r.label}</button>
                       : <span className="truncate">{r.label}</span>}
-                    {r.status && <span data-testid="gantt-status" className={`truncate text-xs ${r.late ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{r.status}</span>}
+                    {r.status && <span data-testid="gantt-status" className={`truncate text-xs ${r.late ? 'font-semibold text-destructive' : 'text-ink-muted'}`}>{r.status}</span>}
                   </div>
                   <div className="relative flex-1">
                     {ps && pe && (

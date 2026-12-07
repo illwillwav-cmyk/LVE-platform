@@ -75,8 +75,9 @@ select is((select count(*)::int from task_guides where task_id = :'ka'), 0, 'a c
 
 -- 2. as S: on complete job M, S is crew on their own task only
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}';
-select results_eq(format($$select id from tasks where job_id = %L$$, :'m'), format($$values (%L::uuid)$$, :'ma'),
-  'on a complete job a supervisor sees only their own task');
+-- crew on a job see all its tasks (job plans show every task pin; 20261201260000)
+select is((select count(*)::int from tasks where id in (:'ma', :'mb')), 2,
+  'on a complete job a supervisor sees its tasks as crew, the crew''s too');
 select is((select count(*)::int from task_assignees where job_id = :'m'), 1, 'and only their own assignment');
 select is((select count(*)::int from daily_reports where job_id = :'m'), 0, 'and not the crew''s reports');
 select throws_ok(format($$insert into tasks (job_id, title) values (%L, 'x')$$, :'m'), '42501', null,

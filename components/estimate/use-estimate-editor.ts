@@ -12,7 +12,7 @@ import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import { priceEstimate, type EstimateTotals } from '@/lib/pricing'
 import { createClient } from '@/lib/supabase/client'
 
-export type EstimateView = 'lines' | 'takeoff' | 'summary' | 'proposal'
+export type EstimateView = 'lines' | 'takeoff' | 'summary' | 'proposal' | 'rfis'
 
 export const readOnlyOf = (d: EstimateData) => !d.isCurrent || !!d.version.locked_at
 

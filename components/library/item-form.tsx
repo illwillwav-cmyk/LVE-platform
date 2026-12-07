@@ -6,11 +6,11 @@ import { SpecialCosts } from '@/components/customer/special-costs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { CABLE_KINDS, capacityFields, DEVICE_TYPES, type CableKind, type DeviceType } from '@/lib/device-types'
+import { CABLE_KINDS, capacityFields, DEVICE_TYPES, fittingStyle, STYLE_LABEL, STYLES_FOR, type CableKind, type DeviceStyle, type DeviceType } from '@/lib/device-types'
 import { folderTree } from '@/lib/folders'
 import { capacityLabels, foldedErrorMessage, type ItemDraft, type ItemFieldErrors } from '@/lib/item-form'
 import { companySettingsQuery, itemsQuery, labourClassesQuery } from '@/lib/library'
-import { formatLabourPerUnit, formatUnitCost, parseLabourHours, parseNumber, parseUnitCostToCents } from '@/lib/money'
+import { formatCents, formatLabourPerUnit, formatUnitCost, parseLabourHours, parseMoneyToCents, parseNumber, parseUnitCostToCents } from '@/lib/money'
 import { perFootFromPackage } from '@/lib/package-feet'
 import { ageLabel, askedLabel, priceAge } from '@/lib/price-age'
 import { useIsPhone } from '@/lib/use-is-phone'
@@ -19,7 +19,7 @@ import { VendorCombobox } from './vendor-combobox'
 import { VendorPricesEditor } from './vendor-prices-editor'
 
 type Field = keyof ItemDraft
-const examples: Partial<Record<Field, string>> = { labour_hours_per_unit: 'e.g. 1.5 or 15m' }
+const examples: Partial<Record<Field, string>> = { labour_hours_per_unit: 'e.g. 1.5 or 15m', msrp_cents: 'Reference only — never on proposals' }
 // 44 px and 16 px on a phone, as the Items page's other controls; desktop keeps 32 px and 14 px.
 const tall = 'h-11 md:h-8'
 // A checkbox with a 44 px tap target on a phone: the wrapping label passes a tap anywhere in it to the box.
@@ -48,7 +48,7 @@ function NumberInput({ value, onChange, show, parse, ...props }: Omit<React.Comp
   return <Input inputMode="decimal" className={tall} {...props} value={text} onChange={(e) => { setText(e.target.value); onChange(parse(e.target.value)) }} />
 }
 
-export function ItemForm({ value, onChange, errors, hints: givenHints, disabled, vendorPrices, onVendorPricesChange }: {
+export function ItemForm({ value, onChange, errors, hints: givenHints, disabled, vendorPrices, onVendorPricesChange, msrpReadOnly }: {
   value: ItemDraft
   onChange: (d: ItemDraft) => void
   errors: ItemFieldErrors
@@ -56,6 +56,7 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
   disabled?: boolean
   vendorPrices?: VendorPriceDraft[]
   onVendorPricesChange?: (next: VendorPriceDraft[]) => void
+  msrpReadOnly?: boolean // from an estimate line: the MSRP shows by the cost, not as a field
 }) {
   const uid = useId()
   const isPhone = useIsPhone()
@@ -77,7 +78,8 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
   ) : null
   const ageText = age && (age.ageDays < 1 ? 'Price set today' : `Price is ${ageLabel(age.ageDays)}${age.old ? `, past the ${value.price_check_days ?? settings!.price_check_days}-day check` : ''}`)
     + (age?.old && age.requestedRecently && age.requestedAt ? ` · ${askedLabel(age.requestedAt)}` : '')
-  const hints = { ...givenHints, unit_cost_cents: [givenHints?.unit_cost_cents, ageText].filter(Boolean).join(' · ') || undefined }
+  const msrpText = msrpReadOnly && value.msrp_cents != null ? `MSRP ${formatCents(value.msrp_cents)}` : undefined
+  const hints = { ...givenHints, unit_cost_cents: [givenHints?.unit_cost_cents, msrpText, ageText].filter(Boolean).join(' · ') || undefined }
   const set = (patch: Partial<ItemDraft>) => onChange({ ...value, ...patch })
   const pickSupplier = (supplierId: string | null) => {
     const match = supplierId ? vendorPrices?.find((p) => p.supplier_id === supplierId) : undefined
@@ -121,7 +123,8 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
     </section>
   )
   const feet = value.package_feet !== null && value.package_feet > 0 ? value.package_feet : null
-  const pickType = (t: DeviceType | null) => set({ device_type: t, cable_kind: t === 'cable' ? value.cable_kind : null })
+  const pickType = (t: DeviceType | null) => set({ device_type: t, cable_kind: t === 'cable' ? value.cable_kind : null, device_style: fittingStyle(t, value.device_style) })
+  const styles = value.device_type ? STYLES_FOR[value.device_type] : undefined
 
   const name = text('name', 'Name')
   const manufacturer = text('manufacturer', 'Manufacturer')
@@ -155,6 +158,11 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
   const cost = field('unit_cost_cents', 'Unit cost', (a) => (
     <NumberInput {...a} value={value.unit_cost_cents} show={formatUnitCost} parse={(t) => parseUnitCostToCents(t) ?? NaN}
       onChange={(n) => set({ unit_cost_cents: n ?? NaN })} />
+  ))
+  // Reference only: never priced from, never on proposals.
+  const msrp = !msrpReadOnly && field('msrp_cents', 'MSRP', (a) => (
+    <NumberInput {...a} value={value.msrp_cents ?? null} show={formatCents} parse={(t) => (t.trim() ? parseMoneyToCents(t) ?? NaN : null)}
+      onChange={(n) => set({ msrp_cents: n })} />
   ))
   // A vendor said "same price": date the item's own cost today (an item with vendor prices confirms each one there).
   const confirmCost = value.id && age?.source === 'item' && age.ageDays >= 1 && (
@@ -216,6 +224,13 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
         {DEVICE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
     ))}
+    {/* Picked by hand, never guessed: the icon on the drawings. */}
+    {styles && field('device_style', 'Style', (a) => (
+      <select {...a} className={selectClass} value={value.device_style ?? ''} onChange={(e) => set({ device_style: (e.target.value || null) as DeviceStyle | null })}>
+        <option value="">Not set</option>
+        {styles.map((s) => <option key={s} value={s}>{STYLE_LABEL[s]}</option>)}
+      </select>
+    ))}
     {field('warranty_months', 'Warranty (months)', (a) => (
       <NumberInput {...a} value={value.warranty_months} inputMode="numeric" show={String} parse={(t) => (t.trim() ? parseNumber(t) ?? NaN : null)}
         onChange={(n) => set({ warranty_months: n })} />
@@ -254,7 +269,7 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
         <summary className="flex min-h-11 cursor-pointer items-center px-3 text-base font-medium">More details</summary>
         <div className="flex flex-col gap-6 p-3">
           {group('Basics', <>{vendor}{active}{hardwareKit}</>)}
-          {group('Pricing', <>{measure}{box}{labourClass}{checkEvery}{prices}</>)}
+          {group('Pricing', <>{msrp}{measure}{box}{labourClass}{checkEvery}{prices}</>)}
           {specials}
           {group('Device', device)}
         </div>
@@ -265,7 +280,7 @@ export function ItemForm({ value, onChange, errors, hints: givenHints, disabled,
     // A disabled fieldset disables every control in it, the vendor button included.
     <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-6">
       {group('Basics', <>{name}{manufacturer}{partNumber}{vendor}{category}{active}{hardwareKit}</>)}
-      {group('Pricing', <>{unit}{measure}{cost}{confirmCost}{labour}{box}{labourClass}{checkEvery}{prices}</>)}
+      {group('Pricing', <>{unit}{measure}{cost}{msrp}{confirmCost}{labour}{box}{labourClass}{checkEvery}{prices}</>)}
       {specials}
       {group('Device', device)}
     </fieldset>

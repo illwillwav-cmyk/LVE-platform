@@ -3,13 +3,16 @@ import { createClient } from '@supabase/supabase-js'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { signIn, signInTech } from './helpers'
 
+// The app's origin: a lane (scripts/lane.sh) runs it on its own port.
+const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? '3000'}`
+
 // Credential vault (spec 2026-12-01-lve-credential-vault-design.md). Chrome's virtual authenticator stands in for
 // Face ID; the server's vault key is a throwaway one playwright.config.ts makes for this run. Every value is made up.
 test.describe.configure({ mode: 'serial' })
 test.afterAll(() => execSync('npm run db:dev', { stdio: 'inherit' }))
 
 const sql = (q: string) =>
-  execSync('docker exec -i supabase_db_lv-platform psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -t -A', { input: q }).toString()
+  execSync(`docker exec -i ${process.env.SUPABASE_DB_CONTAINER ?? 'supabase_db_lv-platform'} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -t -A`, { input: q }).toString()
 const admin = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } })
 
 const PHONE = { width: 375, height: 812 }
@@ -51,7 +54,7 @@ test.beforeAll(() => {
 
 test('a tech sets up Face ID, adds a login, reveals it for 30 s, and copies it, on a phone', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: PHONE })
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:3000' })
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
   const tech = await ctx.newPage()
   await faceId(ctx, tech)
   await tech.goto('/login')
@@ -155,7 +158,7 @@ test('a removed person is refused at once, and a browser without the check is re
   await signInTech(tech)
   const loginId = sql(`select id from public.site_credentials where name = 'VT NVR admin'`).trim()
   const reveal = () => tech.request.post('/api/vault/reveal', {
-    data: { id: loginId, action: 'reveal' }, headers: { origin: 'http://localhost:3000' },
+    data: { id: loginId, action: 'reveal' }, headers: { origin: ORIGIN },
   })
   // signed in, but not checked on this browser
   const locked = await reveal()
@@ -173,13 +176,13 @@ test('a removed person is refused at once, and a browser without the check is re
 
   // They have Face ID set up, so their password alone doesn't unlock (review 3)...
   const byPassword = (password: string | undefined) => tech.request.post('/api/vault/unlock', {
-    data: { step: 'password', password }, headers: { origin: 'http://localhost:3000' },
+    data: { step: 'password', password }, headers: { origin: ORIGIN },
   })
   const refusedPw = await byPassword(process.env.SEED_TECH_PASSWORD)
   expect(refusedPw.status()).toBe(403)
   // ...nor does adding this browser as a new device with the password alone (it would need an unlock from their phone)
   const addDevice = await tech.request.post('/api/vault/passkey', {
-    data: { step: 'options', password: process.env.SEED_TECH_PASSWORD }, headers: { origin: 'http://localhost:3000' },
+    data: { step: 'options', password: process.env.SEED_TECH_PASSWORD }, headers: { origin: ORIGIN },
   })
   expect(addDevice.status()).toBe(403)
   expect((await addDevice.json()).message).toBe('Set up this device from a phone you already use for LVE, or ask the office to remove your old devices.')
@@ -198,7 +201,7 @@ test('a removed person is refused at once, and a browser without the check is re
   await otherPage.goto('/login')
   await signInTech(otherPage)
   await other.addCookies([unlockCookie])
-  const replayed = await otherPage.request.post('/api/vault/reveal', { data: { id: loginId }, headers: { origin: 'http://localhost:3000' } })
+  const replayed = await otherPage.request.post('/api/vault/reveal', { data: { id: loginId }, headers: { origin: ORIGIN } })
   expect(replayed.status()).toBe(401)
   await other.close()
 

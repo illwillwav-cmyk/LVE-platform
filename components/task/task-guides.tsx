@@ -47,7 +47,7 @@ export function TaskGuides({ task, profiles }: { task: Task; profiles: TaskProfi
   return (
     <div className="flex flex-col gap-1">
       <span className="text-sm font-medium">Guides</span>
-      {rows.data ? (rows.data.links.length === 0 ? <p className="text-sm text-muted-foreground">No guide on this task.</p> : (
+      {rows.data ? (rows.data.links.length === 0 ? <p className="text-sm text-ink-muted">No guide on this task.</p> : (
         <ul className="flex flex-col gap-2">
           {rows.data.links.map((l) => {
             const live = rows.data.live.find((r) => r.guide_id === l.guide_id)
@@ -64,7 +64,7 @@ export function TaskGuides({ task, profiles }: { task: Task; profiles: TaskProfi
                   </label>
                   <Button variant="outline" size="sm" disabled={remove.isPending} onClick={() => remove.mutate(l.guide_id)}>Remove</Button>
                 </div>
-                <ul className="text-muted-foreground">
+                <ul className="text-ink-muted">
                   {people.map((p) => {
                     const read = readOf(rows.data.reads, l.guide_id, live?.id ?? null, p.id)
                     const name = p.full_name || 'Unnamed user'
@@ -78,10 +78,10 @@ export function TaskGuides({ task, profiles }: { task: Task; profiles: TaskProfi
             )
           })}
         </ul>
-      )) : rows.isError ? <LoadError what="the task's guides" onRetry={() => rows.refetch()} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
+      )) : rows.isError ? <LoadError what="the task's guides" onRetry={() => rows.refetch()} /> : <p className="text-sm text-ink-muted">Loading…</p>}
       <label htmlFor={`${uid}add`} className="mt-1 text-sm">Add a guide</label>
       <Input id={`${uid}add`} type="search" placeholder="Search guides by title" value={q} onChange={(e) => setQ(e.target.value)} />
-      {term && cards.data && (matches.length === 0 ? <p className="text-sm text-muted-foreground">No published guide matches.</p> : (
+      {term && cards.data && (matches.length === 0 ? <p className="text-sm text-ink-muted">No published guide matches.</p> : (
         <ul className="flex flex-col">
           {matches.map((c) => (
             <li key={c.guideId}>

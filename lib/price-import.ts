@@ -4,7 +4,7 @@ import Papa from 'papaparse'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import type { ItemRow } from '@/lib/library'
-import { parseUnitCostToCents } from '@/lib/money'
+import { parseMoneyToCents, parseUnitCostToCents } from '@/lib/money'
 import { PartlySavedError } from '@/lib/paging'
 import type { VendorPriceRow } from '@/lib/vendor-prices'
 
@@ -13,6 +13,7 @@ export interface PriceColumns {
   cost: string
   vendorPart?: string
   manufacturer?: string
+  msrp?: string // list/MSRP/retail: reference only, saved to items.msrp_cents and never used as cost
 }
 
 export function readPriceFile(text: string): { headers: string[]; rows: Record<string, string>[] } {
@@ -39,11 +40,10 @@ const VENDOR_PART_RE = /(adi|vendor|sku|item ?#)/i
 const MFG_RE = /^(mfg|manufacturer|brand)$/i
 
 export function guessColumns(headers: string[]): Partial<PriceColumns> {
-  const costCandidates = headers.filter((h) => COST_RE.test(h))
-  const cost =
-    costCandidates.find((h) => DEALER_NET_RE.test(h) && !LIST_RE.test(h)) ??
-    costCandidates.find((h) => !LIST_RE.test(h)) ??
-    costCandidates[0]
+  // A list price is the MSRP, never the cost: with only a list column the office picks the cost by hand.
+  const costCandidates = headers.filter((h) => COST_RE.test(h) && !LIST_RE.test(h))
+  const cost = costCandidates.find((h) => DEALER_NET_RE.test(h)) ?? costCandidates[0]
+  const msrp = headers.find((h) => LIST_RE.test(h))
 
   const part = headers.find((h) => PART_RE.test(h))
   const vendorPart = headers.find((h) => VENDOR_PART_RE.test(h) && h !== part)
@@ -54,6 +54,7 @@ export function guessColumns(headers: string[]): Partial<PriceColumns> {
     ...(cost ? { cost } : {}),
     ...(vendorPart ? { vendorPart } : {}),
     ...(manufacturer ? { manufacturer } : {}),
+    ...(msrp ? { msrp } : {}),
   }
 }
 
@@ -74,20 +75,23 @@ export interface PricePlan {
   unmatched: { row: number; part: string }[]
   ambiguous: { row: number; part: string; count: number }[]
   bad: { row: number; reason: string }[]
+  msrp: { itemId: string; msrpCents: number }[] // only items whose MSRP differs; a blank or unreadable MSRP leaves it as it is
 }
+
+type PlanItem = Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer' | 'msrp_cents'>
 
 export function planPriceImport(
   rows: Record<string, string>[],
   cols: PriceColumns,
   supplierId: string,
-  items: Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer'>[],
+  items: PlanItem[],
   prices: VendorPriceRow[],
 ): PricePlan {
   const supplierPrices = prices.filter((p) => p.supplier_id === supplierId)
   const priceByItem = new Map(supplierPrices.map((p) => [p.item_id, p]))
   const itemById = new Map(items.map((i) => [i.id, i]))
 
-  const itemByVendorPart = new Map<string, Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer'>>()
+  const itemByVendorPart = new Map<string, PlanItem>()
   for (const p of supplierPrices) {
     if (!p.vendor_part_number) continue
     const key = normPart(p.vendor_part_number)
@@ -97,7 +101,7 @@ export function planPriceImport(
     }
   }
 
-  const itemsByPart = new Map<string, Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer'>[]>()
+  const itemsByPart = new Map<string, PlanItem[]>()
   for (const item of items) {
     const key = normPart(item.part_number)
     if (!key) continue
@@ -115,9 +119,10 @@ export function planPriceImport(
     string,
     {
       row: number
-      item: Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer'>
+      item: PlanItem
       unitCostCents: number
       vendorPartNumber: string | null
+      msrpCents: number | null
     }
   >()
 
@@ -134,11 +139,14 @@ export function planPriceImport(
       return
     }
 
+    const parsedMsrp = cols.msrp ? parseMoneyToCents(rawRow[cols.msrp] ?? '') : null
+    const msrpCents = parsedMsrp !== null && parsedMsrp >= 0 ? parsedMsrp : null
+
     const rawVendorPart = cols.vendorPart ? (rawRow[cols.vendorPart] ?? '').trim() : ''
     const rawPart = (rawRow[cols.part] ?? '').trim()
     const rawMfg = cols.manufacturer ? (rawRow[cols.manufacturer] ?? '').trim().toLowerCase() : ''
 
-    let matched: Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer'> | undefined
+    let matched: PlanItem | undefined
     if (rawVendorPart) {
       matched = itemByVendorPart.get(normPart(rawVendorPart))
     }
@@ -177,14 +185,19 @@ export function planPriceImport(
       item: matched,
       unitCostCents: parsedCost,
       vendorPartNumber,
+      msrpCents,
     })
   })
 
   const changes: PriceChange[] = []
   let added = 0
   let unchanged = 0
+  const msrp: PricePlan['msrp'] = []
 
   for (const entry of keptByItem.values()) {
+    if (entry.msrpCents !== null && entry.msrpCents !== (entry.item.msrp_cents ?? null)) {
+      msrp.push({ itemId: entry.item.id, msrpCents: entry.msrpCents })
+    }
     const existing = priceByItem.get(entry.item.id)
     if (!existing) {
       added += 1
@@ -211,7 +224,7 @@ export function planPriceImport(
     }
   }
 
-  return { changes, added, unchanged, unmatched, ambiguous, bad }
+  return { changes, added, unchanged, unmatched, ambiguous, bad, msrp }
 }
 
 const IMPORT_CHUNK = 500
@@ -220,6 +233,7 @@ export async function applyPriceImport(
   db: SupabaseClient<Database>,
   supplierId: string,
   changes: PriceChange[],
+  msrp: PricePlan['msrp'] = [],
 ): Promise<void> {
   let saved = 0
   for (let i = 0; i < changes.length; i += IMPORT_CHUNK) {
@@ -237,5 +251,13 @@ export async function applyPriceImport(
       throw new PartlySavedError(saved, error)
     }
     saved += slice.length
+  }
+  // shortcut: one request per MSRP value (items has required columns, so no upsert); batch it if sheets get large
+  const byValue = new Map<number, string[]>()
+  for (const m of msrp) byValue.set(m.msrpCents, [...(byValue.get(m.msrpCents) ?? []), m.itemId])
+  for (const [msrpCents, ids] of byValue) {
+    const { error } = await db.from('items').update({ msrp_cents: msrpCents }).in('id', ids)
+    if (error) throw new PartlySavedError(saved, error)
+    saved += ids.length
   }
 }

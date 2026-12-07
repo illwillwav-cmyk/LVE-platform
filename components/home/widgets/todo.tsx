@@ -1,14 +1,17 @@
 'use client'
-// Office home widget: To do ("Needs you today"), moved from app/(app)/page.tsx.
+// Office home widget: Waiting on you (was To do, "Needs you today"). Problems have their own card when it is on the
+// dashboard; without it they stay here, so a saved layout never loses them.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { cn } from 'cn'
 import { PlaceholderRows } from '@/components/home/widgets/placeholder-rows'
 import { useOfficeHome } from '@/components/home/widgets/use-office-home'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, CARD_PILL } from '@/components/ui/studio-page'
 import { agoLabel, HOME_CAP, officeHomeKey, officeHomeRows, type HomeRow, type HomeRowKind } from '@/lib/home'
 import { requestsKey, setRequestStatus } from '@/lib/material-requests'
 import { markStaleAfterSave } from '@/lib/offline-cache'
@@ -33,7 +36,7 @@ const KIND_LABELS: Record<HomeRowKind, string> = {
   to_invoice: 'To invoice',
 }
 
-export function TodoWidget() {
+export function TodoWidget({ withoutProblems = false }: { withoutProblems?: boolean }) {
   const queryClient = useQueryClient()
   const [showAll, setShowAll] = useState(false)
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
@@ -112,54 +115,57 @@ export function TodoWidget() {
   })
 
   const allRows: HomeRow[] = needsQuery.data
-    ? officeHomeRows(needsQuery.data, now).filter((r) => !((r.kind === 'material' || r.kind === 'to_invoice') && hiddenIds.includes(r.id)))
+    ? officeHomeRows(needsQuery.data, now).filter((r) => !((r.kind === 'material' || r.kind === 'to_invoice') && hiddenIds.includes(r.id))
+      && !(withoutProblems && r.kind === 'problem'))
     : []
   const visibleRows = showAll ? allRows : allRows.slice(0, HOME_CAP)
 
   return (
-    <section aria-labelledby="needs-heading" className="flex flex-col gap-2">
-      <h2 id="needs-heading" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        Needs you today
-      </h2>
+    <section aria-labelledby="needs-heading" className={cn(CARD_FRAME, 'h-full @container')}>
+      <div className={CARD_BAR}>
+        {/* e2e and screen readers know this list as "Needs you today" */}
+        <h2 id="needs-heading" className={CARD_HEAD}>Waiting on you<span className="sr-only">, needs you today</span></h2>
+        {needsQuery.data && <span className={CARD_PILL}>{allRows.length}</span>}
+      </div>
 
       {needsQuery.isPending ? (
-        <PlaceholderRows count={4} />
+        <div className={CARD_BODY}><PlaceholderRows count={4} /></div>
       ) : needsQuery.isError ? (
-        <LoadError what="what needs you today" onRetry={() => needsQuery.refetch()} />
+        <div className={CARD_BODY}><LoadError what="what needs you today" onRetry={() => needsQuery.refetch()} /></div>
       ) : allRows.length === 0 ? (
-        <div className="rounded-lg border bg-muted/20 px-4 py-6 text-sm text-muted-foreground">
+        <p className={cn(CARD_BODY, 'text-sm text-ink-muted max-md:text-base')}>
           Nothing needs you right now. Crews are working, bids are out.
-        </div>
+        </p>
       ) : (
-        <div className="flex flex-col gap-2 sm:gap-0 sm:divide-y sm:rounded-lg sm:border">
+        <div className="flex flex-col divide-y divide-line2">
           {visibleRows.map((row) => (
             <div
               key={`${row.kind}-${row.id}`}
-              className="flex flex-col gap-2 rounded-lg border bg-background p-3 sm:flex-row sm:items-center sm:gap-3 sm:rounded-none sm:border-0 sm:px-3.5 sm:py-2.5"
+              className={`flex flex-col gap-2 border-l-[3px] py-[11px] pr-4 pl-[15px] @3xs:flex-row @3xs:items-center @3xs:gap-3 ${row.urgent ? 'border-l-status-block' : 'border-l-status-todo'}`}
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span
                   aria-hidden
-                  className={`w-3 shrink-0 text-center font-bold ${row.urgent ? 'text-destructive' : 'text-muted-foreground'}`}
+                  className={`w-3 shrink-0 text-center font-bold ${row.urgent ? 'text-status-block-ink' : 'text-ink-muted'}`}
                 >
                   {row.urgent ? '!' : '○'}
                 </span>
                 {row.urgent && <span className="sr-only">Urgent:</span>}
-                <span className={`shrink-0 text-xs font-semibold ${row.urgent ? 'text-destructive' : 'text-muted-foreground'}`}>
+                <span className={`shrink-0 text-xs font-semibold max-md:text-base ${row.urgent ? 'text-status-block-ink' : 'text-ink-muted'}`}>
                   {KIND_LABELS[row.kind]}
                 </span>
-                <span className="min-w-0 font-medium break-words">{row.label}</span>
-                <span className="min-w-0 flex-1 basis-32 text-sm text-muted-foreground break-words">{row.detail}</span>
+                <span className="min-w-0 text-[13.5px] font-semibold break-words text-ink max-md:text-base">{row.label}</span>
+                <span className="min-w-0 flex-1 basis-32 text-xs text-ink-muted break-words max-md:text-base">{row.detail}</span>
                 {row.at && row.kind !== 'bid_due' && (
-                  <span className="shrink-0 text-xs text-muted-foreground">{agoLabel(row.at, now)}</span>
+                  <span className="shrink-0 text-xs text-ink-muted max-md:text-base">{agoLabel(row.at, now)}</span>
                 )}
               </div>
-              <div className="flex shrink-0 sm:ml-auto">
+              <div className="flex shrink-0 @3xs:ml-auto">
                 {row.action === 'Mark ordered' ? (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                    className="min-h-11! w-full @3xs:w-auto lg:pointer-fine:min-h-8!"
                     disabled={markOrdered.isPending}
                     onClick={() => markOrdered.mutate(row.id)}
                   >
@@ -169,7 +175,7 @@ export function TodoWidget() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                    className="min-h-11! w-full @3xs:w-auto lg:pointer-fine:min-h-8!"
                     disabled={markInvoiced.isPending}
                     onClick={() => markInvoiced.mutate(row.id)}
                   >
@@ -181,7 +187,7 @@ export function TodoWidget() {
                     className={buttonVariants({
                       size: 'sm',
                       variant: row.urgent || row.kind === 'signed' ? 'default' : 'outline',
-                      className: 'min-h-11 w-full sm:min-h-8 sm:w-auto',
+                      className: 'min-h-11! w-full @3xs:w-auto lg:pointer-fine:min-h-8!',
                     })}
                   >
                     {row.action}
@@ -194,7 +200,7 @@ export function TodoWidget() {
       )}
 
       {allRows.length > HOME_CAP && !showAll && (
-        <Button variant="ghost" size="sm" className="self-end" onClick={() => setShowAll(true)}>
+        <Button variant="ghost" size="sm" className="m-2 self-end max-lg:min-h-11! pointer-coarse:min-h-11!" onClick={() => setShowAll(true)}>
           Show all ({allRows.length})
         </Button>
       )}

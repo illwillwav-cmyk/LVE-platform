@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { CLOCK_WRONG, elapsedLabel, isStale } from '@/lib/time'
 
 // Where the tech (or a supervisor, in the field app) is checked in, on their home screen. Nothing when they are not.
-export function OnSiteBanner({ jobHref = (id: string) => `/my/jobs/${id}` }: { jobHref?: (jobId: string) => string }) {
+// `nowJobId`: the job the home screen's visit card already shows as On site now; then only a stale check-in shows here.
+export function OnSiteBanner({ jobHref = (id: string) => `/my/jobs/${id}`, nowJobId }: { jobHref?: (jobId: string) => string; nowJobId?: string }) {
   const now = useNow()
   const { data: me } = useQuery(meQuery)
   const { data: entry } = useMyOpenEntry(me)
@@ -20,6 +21,7 @@ export function OnSiteBanner({ jobHref = (id: string) => `/my/jobs/${id}` }: { j
   const stale = isStale(entry, now)
   const problem = out.problemFor(entry.id)
   const clockWrong = problem === CLOCK_WRONG
+  if (!stale && !problem && entry.job_id === nowJobId) return null
   const text = stale
     ? `You did not check out of ${name} on ${dayName(entry.started_at)}.`
     : `On site at ${name} since ${clock(entry.started_at)} · ${elapsedLabel(entry.started_at, now)}`

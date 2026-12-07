@@ -15,6 +15,23 @@ const centre = async (el: Locator) => {
   const b = (await el.boundingBox())!
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
+const stableCentre = async (el: Locator) => {
+  let prev: { x: number; y: number; width: number; height: number } | null = null
+  let box = { x: 0, y: 0, width: 0, height: 0 }
+  await expect.poll(async () => {
+    const next = await el.boundingBox()
+    if (!next || next.width <= 0 || next.height <= 0) { prev = null; return false }
+    const settled = !!prev
+      && Math.abs(next.x - prev.x) < 1
+      && Math.abs(next.y - prev.y) < 1
+      && Math.abs(next.width - prev.width) < 1
+      && Math.abs(next.height - prev.height) < 1
+    prev = next
+    if (settled) box = next
+    return settled
+  }).toBe(true)
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
 let estimateId = '' // set by the first test, read by the second
 const inside = (p: { x: number; y: number }, b: { x: number; y: number; width: number; height: number }) =>
   p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height
@@ -45,14 +62,21 @@ const section = (p: Page, title: string) => p.locator('section').filter({ has: p
 // The tech's job page shows one tab at a time: Tasks, Info, Files, Site; sheets open from buttons or ?sheet=.
 const jobView = (p: Page, name: 'Tasks' | 'Info' | 'Files' | 'Site') =>
   p.getByRole('navigation', { name: 'This job' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+// The sidebar keeps most pages under "Other pages", closed unless you are on one of them.
+const openOtherPages = async (scope: Locator) => {
+  const more = scope.getByRole('button', { name: 'Other pages' })
+  if (await more.getAttribute('aria-expanded') === 'false') await more.click()
+}
 // Office navigation: sidebar at >=1024 px, Menu sheet on narrower screens.
 const officeMenu = async (p: Page, _group: string, item: string) => {
   const menuBtn = p.getByRole('button', { name: 'Menu', exact: true })
   if (await menuBtn.isVisible().catch(() => false)) {
     await menuBtn.click()
+    await openOtherPages(p.getByRole('dialog', { name: 'Navigation menu' }))
     await p.getByRole('dialog', { name: 'Navigation menu' }).getByRole('link', { name: new RegExp(`^${item}`) }).click()
     return
   }
+  await openOtherPages(p.getByRole('navigation', { name: 'Main navigation' }))
   await p.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${item}`) }).click()
 }
 
@@ -84,7 +108,9 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   const jobLink = page.getByRole('main').getByRole('link', { name: 'J-1001', exact: true })
   await expect(jobLink).toBeVisible()
   await officeMenu(page, 'Operations', 'Jobs')
-  await expect(page.getByRole('row', { name: /J-1001/ }).getByRole('cell').nth(5)).toHaveText('2')
+  // open tasks moved from a column to the preview
+  await page.getByRole('row', { name: /J-1001/ }).getByRole('cell').nth(1).click()
+  await expect(page.getByRole('complementary', { name: 'Job preview' })).toContainText('2 open tasks')
 
   // 3. It cannot leave Accepted while the job is live
   await page.goto(estimateUrl)
@@ -97,14 +123,15 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   await jobLink.click()
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/)
   const jobUrl = page.url()
-  // five groups of sections: Scope is under Plan, Materials under Money
+  // five groups of sections: Scope is under Work, Materials under Money
   const groups = page.getByRole('tablist', { name: 'Job' })
-  await groups.getByRole('tab', { name: 'Plan' }).click()
-  await page.getByRole('tablist', { name: 'Plan' }).getByRole('tab', { name: 'Scope' }).click()
+  await groups.getByRole('tab', { name: 'Work' }).click()
+  await page.getByRole('tablist', { name: 'Work' }).getByRole('tab', { name: 'Scope' }).click()
   await expect(page.locator('tfoot td').nth(4)).toHaveText(acceptedValue)
   await groups.getByRole('tab', { name: 'Money' }).click()
   await page.getByRole('tablist', { name: 'Money' }).getByRole('tab', { name: 'Materials' }).click()
-  await expect(page.getByRole('row', { name: /Dome camera/ }).getByRole('cell').nth(3)).toHaveText('14')
+  // the office list opens with the Ordered column, so Qty is the fifth cell
+  await expect(page.getByRole('row', { name: /Dome camera/ }).getByRole('cell').nth(4)).toHaveText('14')
 
   // 5. Tasks: quick-add from the keyboard, and the assignee filter in the URL
   await page.goto(`${jobUrl}?tab=tasks`)
@@ -130,7 +157,7 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   await expect(column(page, 'todo').locator('[data-task-card]')).toHaveCount(4)
   await expect(column(page, 'scheduled').locator('[data-task-card]')).toHaveCount(0)
   const mouseDrag = async (title: string, to: { x: number; y: number }) => {
-    const from = await centre(card(page, title))
+    const from = await stableCentre(card(page, title))
     // The copy drawn under the pointer takes a moment to settle after a drop and covers the card until it has.
     await expect.poll(() => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-task-card]'), from)).toBe(true)
     await page.mouse.move(from.x, from.y)
@@ -140,12 +167,12 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   }
   // Into the empty column beside the full one, level with the first To do card.
   await mouseDrag('Walkthrough', {
-    x: (await centre(column(page, 'scheduled'))).x,
-    y: (await centre(column(page, 'todo').locator('[data-task-card]').first())).y,
+    x: (await stableCentre(column(page, 'scheduled'))).x,
+    y: (await stableCentre(column(page, 'todo').locator('[data-task-card]').first())).y,
   })
   await expect(column(page, 'scheduled').locator('[data-task-card]')).toHaveText(/Walkthrough/)
   // A drop into Blocked asks why first; the card waits where it was until the reason is saved.
-  await mouseDrag('Walkthrough', await centre(column(page, 'blocked')))
+  await mouseDrag('Walkthrough', await stableCentre(column(page, 'blocked')))
   await expect(dialog.getByRole('heading')).toHaveText('What’s blocking “Walkthrough”?')
   await expect(column(page, 'scheduled').locator('[data-task-card]')).toHaveText(/Walkthrough/)
   await dialog.getByLabel(/What.s blocking it\?/).fill('Waiting on the client')
@@ -153,7 +180,7 @@ test('an accepted estimate becomes a job whose tasks move on the board', async (
   await expect(column(page, 'blocked').locator('[data-task-card]')).toHaveText(/Walkthrough.*Waiting on the client/)
   await expect(dialog).toHaveCount(0) // the click that ends a drag does not open the task
   // Cancelled: the card is back in its column, and nothing is saved
-  await mouseDrag('Label racks', await centre(column(page, 'blocked')))
+  await mouseDrag('Label racks', await stableCentre(column(page, 'blocked')))
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(column(page, 'todo').locator('[data-task-card]').filter({ hasText: 'Label racks' })).toBeVisible()
@@ -490,7 +517,8 @@ test("a tech's day on site: check in, material, photos, check out into the repor
   const header = tech.getByRole('navigation', { name: 'Tech navigation' })
   await expect(header.getByRole('link', { name: 'Home', exact: true })).toBeVisible()
   for (const name of ['Estimates', 'Jobs', 'Tasks', 'Customers', 'Settings']) {
-    await expect(tech.getByRole('link', { name, exact: true }), `a link to ${name}`).toHaveCount(0)
+    // The phone tab bar's own Jobs (the tech's schedule) stays inside /my.
+    await expect(tech.getByRole('link', { name, exact: true }).and(tech.locator(':not([href^="/my/"])')), `a link to ${name}`).toHaveCount(0)
   }
   await expect(homeCheckIn).toBeVisible() // not tapped: the check-in of step 4 is made on the job page
   expect((await homeCheckIn.boundingBox())!.height, 'Check in on the job card is finger-sized').toBeGreaterThanOrEqual(44)
@@ -504,7 +532,7 @@ test("a tech's day on site: check in, material, photos, check out into the repor
   await expect(checkIn).toBeVisible()
 
   // 3. The job opens on Tasks; Devices, Info, Files and Site are one tap away.
-  await expect(tech.getByRole('navigation', { name: 'This job' }).getByRole('button')).toHaveText(['Tasks', 'Devices', 'Info', 'Files', 'Site'])
+  await expect(tech.getByRole('navigation', { name: 'This job' }).getByRole('button')).toHaveText(['Tasks', 'Plans', 'Devices', 'Info', 'Files', 'Site'])
   await expect(section(tech, 'My tasks')).toBeVisible()
   await jobView(tech, 'Info')
   // the desktop side list of jobs is hidden on the phone
@@ -547,7 +575,7 @@ test("a tech's day on site: check in, material, photos, check out into the repor
 
   // 5. Home says where they are; the controls used below are finger-sized
   await tech.goto('/my')
-  await expect(tech.getByText(/On site at J-1001/)).toBeVisible()
+  await expect(section(tech, 'On site now')).toContainText(/On site .* · J-1001/)   // the Studio visit card, not the banner
   await expect(section(tech, 'On site now').getByRole('link', { name: /Open job/ })).toBeVisible()
   await expect(homeCheckIn).toHaveCount(0)
   await fits(tech, 'my jobs')
@@ -642,7 +670,7 @@ test("a tech's day on site: check in, material, photos, check out into the repor
   await expect(dayRow.getByRole('cell').nth(3)).toHaveText('6 h')
   await expect(dayRow).toContainText('differs from time on site')
   await page.goto('/jobs')
-  const roadblocksButton = page.getByRole('button', { name: /Roadblocks/ }) // a link drawn as a button
+  const roadblocksButton = page.getByRole('button', { name: /From the field/ }) // a link drawn as a button
   const open = page.getByLabel(/^\d+ open$/)
   await expect(open).toHaveText('4') // the two requests, the Blocked tap's problem report and the board's Walkthrough
   await roadblocksButton.click()
@@ -720,14 +748,18 @@ test("a tech's day on site: check in, material, photos, check out into the repor
   await phone.setOffline(false)
   // The second card's Check in names the second job, and both buttons go
   await secondCard.getByRole('button', { name: 'Retry' }).click()
-  await expect(tech.getByText(/On site at J-1002/)).toBeVisible()
+  await expect(section(tech, 'On site now')).toContainText(/On site .* · J-1002/)   // the checked-in job is the visit card now
   await expect(homeCheckIn).toHaveCount(0)
   // The office's answer reaches Home on its own: no reload, inside the 15 s re-read
   await page.goto('/roadblocks?kind=material')   // /requests is customer requests now (AGENTS.md 4u)
   await page.getByRole('list', { name: 'Roadblocks' }).locator(':scope > li').filter({ hasText: 'Dome camera' }).getByLabel('Status').selectOption('delivered')
   await expect(page.getByText('No open roadblocks.')).toBeVisible()
   await expect(myRequests.getByRole('listitem').filter({ hasText: 'Dome camera' })).toContainText('Delivered', { timeout: 20_000 })
-  await tech.getByRole('button', { name: 'Check out', exact: true }).click()
+  // Home's visit card offers End my day, not a bare Check out: check out from the job's report sheet instead
+  await tech.goto(`${await section(tech, 'On site now').getByRole('link', { name: /J-1002/ }).first().getAttribute('href')}?sheet=report`)
+  await techDialog.getByRole('button', { name: 'Check out', exact: true }).click()
+  await expect(techDialog).toHaveCount(0)
+  await tech.goto('/my')
   await expect(homeCheckIn).toHaveCount(2)
   // Taken off J-1001: the job goes, the tech's own requests on it stay and come back with no job (PostgREST answers job: null);
   // the problem report goes with the job, like its notes

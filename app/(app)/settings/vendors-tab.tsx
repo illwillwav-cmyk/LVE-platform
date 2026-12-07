@@ -9,6 +9,7 @@ import { PricingRequestDialog } from '@/components/library/pricing-request-dialo
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { CARD_BODY, CARD_ROWS, EmptyState, StudioCard } from '@/components/ui/studio-page'
 import { invalidateCatalogue } from '@/lib/library'
 import { createClient } from '@/lib/supabase/client'
 import { addSupplier, deleteSupplier, isValidVendorEmail, renameSupplier, setSupplierEmail, type SupplierRow } from '@/lib/suppliers'
@@ -68,24 +69,24 @@ export function VendorsTab() {
 
   if (load.isError && !load.data) return <LoadError what="vendors" onRetry={() => load.refetch()} />
   return (
-    <div className="flex max-w-3xl flex-col gap-3">
+    <StudioCard title="Vendors" count={load.data?.length}>
       <form
-        className="flex gap-2"
+        className={`${CARD_BODY} flex gap-2 border-b border-line2`}
         onSubmit={(e) => {
           e.preventDefault()
           add.mutate(name)
         }}
       >
-        <Input aria-label="New vendor name" placeholder="Vendor name" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input aria-label="New vendor name" placeholder="Vendor name" className="bg-surface sm:max-w-80 max-sm:h-11 max-sm:text-base pointer-coarse:h-11" value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" variant="outline" disabled={!name.trim() || add.isPending}>
           Add vendor
         </Button>
       </form>
-      {load.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {load.data?.length === 0 && <p className="text-sm text-muted-foreground">No vendors yet.</p>}
-      {!!load.data?.length && <ul className="flex flex-col divide-y rounded-md border">
+      {load.isPending && <EmptyState>Loading…</EmptyState>}
+      {load.data?.length === 0 && <EmptyState>No vendors yet.</EmptyState>}
+      {!!load.data?.length && <ul className={CARD_ROWS}>
         {load.data?.map((v) => (
-          <li key={v.id} className="flex flex-col gap-1 px-3 py-2">
+          <li key={v.id} className="flex flex-col gap-1 py-2.5 pr-4 pl-[18px]">
             <div className="flex flex-wrap items-center gap-2">
               {/* Keyed by name so a rename from elsewhere shows; a refused one puts the saved name back. */}
               <Input
@@ -122,7 +123,7 @@ export function VendorsTab() {
                   if (val !== v.email) saveEmail.mutate({ id: v.id, email: val })
                 }}
               />
-              <span className="shrink-0 text-sm text-muted-foreground">
+              <span className="shrink-0 font-mono text-xs text-ink-muted max-sm:text-base">
                 {v.items[0]?.count ?? 0} {v.items[0]?.count === 1 ? 'item' : 'items'}
               </span>
               <Button size="sm" variant="outline" onClick={() => setImporting(v)}>
@@ -157,6 +158,6 @@ export function VendorsTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </StudioCard>
   )
 }

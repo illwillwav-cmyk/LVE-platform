@@ -150,7 +150,7 @@ test('old ?tab= links land on their group and section', async ({ page }) => {
   await page.goto('/login')
   await signIn(page)
   const cases: [string, string, string | null][] = [
-    ['overview', 'Overview', null], ['tasks', 'Plan', 'Tasks'], ['plan', 'Plan', 'Plan'], ['scope', 'Plan', 'Scope'], ['files', 'Plan', 'Files'],
+    ['overview', 'Overview', null], ['devices', 'Work', 'Devices & cable'], ['tasks', 'Work', 'Tasks'], ['plan', 'Work', 'Timeline'], ['scope', 'Work', 'Scope'], ['files', 'Work', 'Files'],
     ['costs', 'Money', 'Costs'], ['change-orders', 'Money', 'Change orders'], ['materials', 'Money', 'Materials'],
     ['field-log', 'Field', 'Field log'], ['roadblocks', 'Field', 'Problems'], ['closeout', 'Closeout', null],
   ]
@@ -179,7 +179,7 @@ test('on a 375 px phone: the groups are a select, 44 px targets, no sideways scr
   expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect((await nextStep(page).getByRole('link', { name: 'Close out job' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await noSideScroll(page, 'job, overview')
-  for (const [group, first] of [['Plan', 'tasks'], ['Money', 'costs'], ['Field', 'field-log'], ['Closeout', 'closeout']] as const) {
+  for (const [group, first] of [['Work', 'plans'], ['Money', 'costs'], ['Field', 'field-log'], ['Closeout', 'closeout']] as const) {
     await select.selectOption({ label: group })
     await expect(page).toHaveURL(new RegExp(`\\?tab=${first}$`))
     await noSideScroll(page, `job, ${group}`)

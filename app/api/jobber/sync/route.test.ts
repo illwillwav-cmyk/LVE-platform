@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { requireOffice } from '@/lib/auth'
 import { syncCustomers } from '@/lib/jobber/sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
+import { viewingAsRefusal } from '@/lib/view-as'
 import { POST } from './route'
 
 const { admin, update } = vi.hoisted(() => {
@@ -13,6 +14,7 @@ vi.mock('@/lib/auth', () => {
   class ForbiddenError extends Error {}
   return { ForbiddenError, requireOffice: vi.fn() }
 })
+vi.mock('@/lib/view-as', () => ({ viewingAsRefusal: vi.fn(async () => null) }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
 vi.mock('@/lib/jobber', () => ({ getJobberClient: () => ({}) }))
 vi.mock('@/lib/jobber/sync', () => ({ syncCustomers: vi.fn() }))
@@ -25,6 +27,15 @@ describe('POST /api/jobber/sync', () => {
     vi.mocked(requireOffice).mockResolvedValue({ supabase: {} as never, userId: 'u1' })
     admin.rpc.mockResolvedValue({ data: true, error: null })
     update.mockResolvedValue({ error: null })
+  })
+
+  it('409 while viewing as someone (read only), touching nothing', async () => {
+    vi.mocked(viewingAsRefusal).mockResolvedValueOnce({ ok: false, message: 'Viewing as Sam: read only.' })
+    const res = await post({})
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'Viewing as Sam: read only.' })
+    expect(admin.rpc).not.toHaveBeenCalled()
+    expect(syncCustomers).not.toHaveBeenCalled()
   })
 
   it('skips when the lease or freshness check says so, without pulling', async () => {

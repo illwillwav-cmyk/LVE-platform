@@ -1,28 +1,37 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutationState, useQueryClient } from '@tanstack/react-query'
+import { Send } from 'lucide-react'
 import { useId, useState } from 'react'
 import { MaterialRequestForm } from '@/components/tech/material-request-form'
 import { photoCount, PhotoInput, tooBig, usePhotoPost } from '@/components/tech/photo-input'
+import { applyPreset, ProblemPresets } from '@/components/tech/problem-presets'
 import { Button } from '@/components/ui/button'
+import { MonoId } from '@/components/ui/status-chip'
 import { Textarea } from '@/components/ui/textarea'
 import { reportRoadblock, roadblocksKey, type RoadblockInput } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
 import type { TaskRow } from '@/lib/tasks'
 import { myJobKey, myJobsKey, type MyJob } from '@/lib/tech'
 
+// A problem's save, by job: the sheet's footer Send reads it (sending, or waiting for signal).
+const problemKey = (jobId: string) => ['report-problem', jobId] as const
+
 // A problem on site. With `taskId` it is the card's "What's blocking it?" for that task; without, the job's
 // "Problem on site", where the tech picks which of their tasks it blocks, if any. While closed only a failed photo's
-// Retry shows, so a photo that did not go is never lost with the form.
-export function RoadblockForm({ jobId, userId, taskId, tasks = [], open, onClose, onSent }: {
+// Retry shows, so a photo that did not go is never lost with the form. `formId`: the Report a problem sheet, whose
+// footer holds Send (<ProblemSend>); the form then shows its job tag and numbered steps and no buttons of its own.
+export function RoadblockForm({ jobId, userId, taskId, tasks = [], open, onClose, onSent, formId, jobTag }: {
   jobId: string; userId: string; taskId?: string; tasks?: Pick<TaskRow, 'id' | 'title' | 'status'>[]; open: boolean; onClose: () => void
   onSent?: () => void   // only after a save; Cancel calls onClose alone
+  formId?: string; jobTag?: string
 }) {
   const uid = useId()
   const queryClient = useQueryClient()
   // Made once and replaced only after the roadblock is saved, so Send after a timeout retries the same roadblock.
   const [id, setId] = useState(() => crypto.randomUUID())
   const [reason, setReason] = useState('')
+  const [kind, setKind] = useState<string | null>(null)
   const [blocks, setBlocks] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const { post, problem, failedPhotos, retryPhotos } = usePhotoPost<RoadblockInput>(jobId, (i) => reportRoadblock(createClient(), userId, i), (i) => {
@@ -31,37 +40,55 @@ export function RoadblockForm({ jobId, userId, taskId, tasks = [], open, onClose
     void queryClient.invalidateQueries({ queryKey: myJobsKey })
     if (i.id !== id) return   // a photo retry of an earlier roadblock: what is being typed now stays
     setId(crypto.randomUUID())
-    setReason(''); setBlocks(''); setFiles([])
+    setReason(''); setKind(null); setBlocks(''); setFiles([])
     onSent?.()
     onClose()
-  })
+  }, undefined, formId ? problemKey(jobId) : undefined)
+  const openTasks = tasks.filter((t) => t.status !== 'done')
+  const sheet = !!formId
+  const step = (n: number) => sheet ? <span aria-hidden className="mr-2 inline-grid size-6 place-items-center rounded-full bg-navy text-sm font-bold text-white">{n}</span> : null
 
   return (
     <>
       {open && (
-        <form onSubmit={(e) => { e.preventDefault()
+        <form id={formId} onSubmit={(e) => { e.preventDefault()
           post.mutate({ id, jobId, taskId: taskId ?? (blocks || null), reason, materialRequestId: null, photos: files.filter((f) => !tooBig(f)) }) }}>
           {/* Locked while a roadblock is on its way: the save clears the form, so anything added meanwhile would be lost unsent. */}
-          <fieldset disabled={post.isPending} className="flex min-w-0 flex-col gap-2">
-            <label htmlFor={`${uid}why`} className="font-medium">{taskId ? 'What’s blocking it?' : 'What’s wrong?'}</label>
-            <Textarea id={`${uid}why`} value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby={`${uid}hint`} className="md:text-base" />
-            <p id={`${uid}hint`} className="text-muted-foreground">Visible to the crew and the office</p>
-            {!taskId && (
+          <fieldset disabled={post.isPending} className="flex min-w-0 flex-col gap-2.5">
+            {sheet && jobTag && <MonoId className="h-7 self-start px-2.5 text-base">{jobTag}</MonoId>}
+            {sheet && (
+              <div aria-hidden className="grid grid-cols-3 gap-1.5 text-base font-semibold text-ink-muted">
+                {[['What', !!reason.trim()], ['Photo', files.length > 0], ['Blocks?', !!blocks]].map(([w, ok]) => (
+                  <div key={String(w)} className={`flex flex-col gap-1 ${ok ? 'text-ink' : ''}`}>
+                    <i className={`h-1 rounded-sm ${ok ? 'bg-navy' : 'bg-line2'}`} />{w}
+                  </div>
+                ))}
+              </div>
+            )}
+            <label htmlFor={`${uid}why`} className="flex items-center font-semibold">{step(1)}{taskId ? 'What’s blocking it?' : 'What’s wrong?'}</label>
+            <ProblemPresets value={kind} onChange={(k) => { setKind(k); setReason((r) => applyPreset(r, k)) }} />
+            <Textarea id={`${uid}why`} rows={2} placeholder="Add detail (optional)" value={reason} onChange={(e) => setReason(e.target.value)}
+              aria-describedby={`${uid}hint`} className="text-base md:text-base" />
+            <p id={`${uid}hint`} className="text-ink-muted">Visible to the crew and the office</p>
+            {sheet && <p className="mt-1 flex items-center font-semibold">{step(2)}Photo</p>}
+            <PhotoInput files={files} onChange={setFiles} />
+            {!taskId && openTasks.length > 0 && (
               <>
-                <label htmlFor={`${uid}task`} className="font-medium">Which of my tasks does it block?</label>
-                <select id={`${uid}task`} className="h-11 w-full rounded-lg border bg-background px-2" value={blocks} onChange={(e) => setBlocks(e.target.value)}>
-                  <option value="">None, just tell the office</option>
-                  {tasks.filter((t) => t.status !== 'done').map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                <label htmlFor={`${uid}task`} className="mt-1 flex items-center font-semibold">{step(3)}Which of my tasks does it block?</label>
+                <select id={`${uid}task`} className="h-[52px] w-full rounded-xl border bg-background px-3 text-base" value={blocks} onChange={(e) => setBlocks(e.target.value)}>
+                  <option value="">No, I can work around it</option>
+                  {openTasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 </select>
               </>
             )}
-            <PhotoInput files={files} onChange={setFiles} />
-            <div className="flex gap-2">
-              <Button type="submit" className="h-11 flex-1 text-base" disabled={post.isPending}>
-                {post.isPending ? 'Sending…' : taskId ? 'Block task' : 'Send'}
-              </Button>
-              <Button type="button" variant="outline" className="h-11 px-4 text-base" onClick={onClose}>Cancel</Button>
-            </div>
+            {sheet ? <p className="text-ink-muted">Your supervisor and the office see it right away.</p> : (
+              <div className="flex gap-2">
+                <Button type="submit" className="h-11 flex-1 text-base" disabled={post.isPending}>
+                  {post.isPending ? 'Sending…' : taskId ? 'Block task' : 'Send'}
+                </Button>
+                <Button type="button" variant="outline" className="h-11 px-4 text-base" onClick={onClose}>Cancel</Button>
+              </div>
+            )}
             {problem && <p role="alert" className="break-words text-destructive">{problem}</p>}
           </fieldset>
         </form>
@@ -73,6 +100,20 @@ export function RoadblockForm({ jobId, userId, taskId, tasks = [], open, onClose
         </p>
       )}
     </>
+  )
+}
+
+// The Report a problem sheet's footer Send: submits the form by id (the footer sits outside it). Offline the save waits,
+// paused, and this says so.
+export function ProblemSend({ formId, jobId }: { formId: string; jobId: string }) {
+  const pending = useMutationState({ filters: { mutationKey: problemKey(jobId), status: 'pending' }, select: (m) => m.state.isPaused })
+  const busy = pending.length > 0
+  return (
+    <Button type="submit" form={formId} disabled={busy}
+      className="h-[54px] w-full gap-2 rounded-xl bg-brand-red text-base font-semibold text-white hover:bg-brand-red/90">
+      <Send className="size-5" aria-hidden />
+      {!busy ? 'Send' : pending.some(Boolean) ? 'Waiting for signal…' : 'Sending…'}
+    </Button>
   )
 }
 

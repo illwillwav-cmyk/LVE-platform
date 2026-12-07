@@ -14,6 +14,10 @@ function mat(overrides: Partial<JobMaterialRow> & { id: string; description: str
     sort_order: 1,
     cable_kind: null,
     device_type: null,
+    ordered_at: null,
+    ordered_by: null,
+    ordered_by_name: '',
+    ordered_note: '',
     ...overrides,
   }
 }

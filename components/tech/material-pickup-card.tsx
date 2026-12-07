@@ -3,12 +3,13 @@
 // Crew-safe material pickup & site inventory status card.
 // Imports only lib/purchasing (zero pricing, cost, or money imports).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, ChevronDown, ChevronRight, MapPin, PackageCheck } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, MapPin, PackageCheck, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { confirmMaterialFulfillment, fetchJobPurchaseOrders, jobPosKey, poStatusMeta, type PoWithItems } from '@/lib/purchasing'
+import { confirmMaterialFulfillment, fetchJobPurchaseOrders, jobPosKey, poLogistics, poStatusMeta, type PoWithItems } from '@/lib/purchasing'
+import { useReadOnly } from '@/components/view-as/context'
 import { createClient } from '@/lib/supabase/client'
 
 function fmtWhen(iso: string | null) {
@@ -19,6 +20,8 @@ function CrewPoItem({ po, jobId }: { po: PoWithItems; jobId: string }) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const meta = poStatusMeta(po.status)
+  const logistics = poLogistics(po)
+  const { readOnly } = useReadOnly()
 
   const confirm = useMutation({
     mutationFn: (action: 'picked_up' | 'on_site') => confirmMaterialFulfillment(createClient(), po.id, action),
@@ -38,22 +41,29 @@ function CrewPoItem({ po, jobId }: { po: PoWithItems; jobId: string }) {
         <button type="button" className="inline-flex min-h-9 items-center gap-1 text-left font-semibold" onClick={() => setOpen((o) => !o)}>
           {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
           <span>{po.vendor_name || 'Materials'}</span>
-          {po.po_number && <span className="ml-1 font-mono text-base font-normal text-muted-foreground">PO #{po.po_number}</span>}
+          {po.po_number && <span className="ml-1 font-mono text-base font-normal text-ink-muted">PO #{po.po_number}</span>}
         </button>
         <Badge variant="outline" className={meta.tone}>{meta.label}</Badge>
       </div>
 
-      <div className="flex flex-col gap-1 text-base text-muted-foreground">
+      <div className="flex flex-col gap-1 text-base text-ink-muted">
+        {logistics && (
+          <div className="inline-flex items-start gap-1.5 text-foreground">
+            {po.sent_how === 'pickup' ? <MapPin className="mt-1 h-4 w-4 shrink-0 text-ink-muted" /> : <Truck className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />}
+            <span className="break-words">{logistics}</span>
+          </div>
+        )}
         {po.staging_location && (
           <div className="inline-flex items-center gap-1.5 text-foreground">
-            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <MapPin className="h-4 w-4 shrink-0 text-ink-muted" />
             <span>
               {po.fulfillment_method === 'site_delivery' ? 'Site Drop: ' : 'Shop Staging: '}
               <strong>{po.staging_location}</strong>
             </span>
           </div>
         )}
-        {po.expected_date && !['picked_up', 'on_site', 'ready_pickup', 'received_shop'].includes(po.status) && (
+        {/* a shipping summary already says when it's expected */}
+        {po.expected_date && po.sent_how !== 'shipping' && !['picked_up', 'on_site', 'ready_pickup', 'received_shop'].includes(po.status) && (
           <div>Expected: {po.expected_date}</div>
         )}
         {po.notes && <div className="break-words">{po.notes}</div>}
@@ -67,7 +77,7 @@ function CrewPoItem({ po, jobId }: { po: PoWithItems; jobId: string }) {
             <Button
               type="button"
               className="min-h-11"
-              disabled={confirm.isPending}
+              disabled={confirm.isPending || readOnly}
               onClick={() => confirm.mutate('picked_up')}
             >
               <PackageCheck className="mr-1.5 h-4 w-4" />
@@ -79,7 +89,7 @@ function CrewPoItem({ po, jobId }: { po: PoWithItems; jobId: string }) {
               type="button"
               variant={canPickup ? 'outline' : 'default'}
               className="min-h-11"
-              disabled={confirm.isPending}
+              disabled={confirm.isPending || readOnly}
               onClick={() => confirm.mutate('on_site')}
             >
               <CheckCircle2 className="mr-1.5 h-4 w-4" />
@@ -96,12 +106,12 @@ function CrewPoItem({ po, jobId }: { po: PoWithItems; jobId: string }) {
               <div className="min-w-0">
                 <div className="break-words font-medium">{item.description}</div>
                 {(item.manufacturer || item.part_number) && (
-                  <div className="text-base text-muted-foreground">
+                  <div className="text-base text-ink-muted">
                     {[item.manufacturer, item.part_number].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </div>
-              <div className="shrink-0 tabular-nums text-base text-muted-foreground">
+              <div className="shrink-0 tabular-nums text-base text-ink-muted">
                 {Number(item.quantity_ordered)} {item.unit}
               </div>
             </li>

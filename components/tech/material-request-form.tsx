@@ -95,10 +95,10 @@ export function MaterialRequestForm({ jobId, userId, materials, tasks, open: sho
             </div>
             <label htmlFor={`${uid}by`} className="font-medium">Needed by</label>
             <Input id={`${uid}by`} type="date" min={localToday()} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} aria-describedby={`${uid}byhint`} className="h-11 md:text-base" />
-            <p id={`${uid}byhint`} className="text-muted-foreground">Leave empty for as soon as possible</p>
+            <p id={`${uid}byhint`} className="text-ink-muted">Leave empty for as soon as possible</p>
             <label htmlFor={`${uid}note`} className="font-medium">Note</label>
             <Textarea id={`${uid}note`} value={note} onChange={(e) => setNote(e.target.value)} aria-describedby={`${uid}notehint`} className="md:text-base" />
-            <p id={`${uid}notehint`} className="text-muted-foreground">The office reads this</p>
+            <p id={`${uid}notehint`} className="text-ink-muted">The office reads this</p>
             {tasks && (
               <>
                 <label htmlFor={`${uid}blocks`} className="font-medium">It blocks my task</label>

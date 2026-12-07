@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingProblem, requestSite, walkFromRequest, whoCalled, type RequestListRow } from './requests'
+import { REQUEST_STATUSES, bookingProblem, requestSite, requestTone, walkFromRequest, whoCalled, type RequestListRow } from './requests'
 
 const req = (over: Partial<RequestListRow> = {}): RequestListRow => ({
   id: 'r1', request_number: 3, created_at: '', updated_at: '', created_by: null, customer_id: null, property_id: null,
@@ -30,5 +30,14 @@ describe('a request becomes a walk', () => {
     expect(bookingProblem({ day: '2026-12-03', start: '10:00', end: '09:00', assigneeId: null })).toBe('The end must be after the start.')
     expect(bookingProblem({ day: '', start: '10:00', end: '11:00', assigneeId: null })).toBe('Pick a day.')
     expect(bookingProblem({ day: '2026-12-03', start: '10:00', end: '11:00', assigneeId: null })).toBeNull()
+  })
+})
+
+describe('requestTone', () => {
+  it('requestTone covers REQUEST_STATUSES', () => {
+    expect(Object.fromEntries(REQUEST_STATUSES.map((s) => [s.value, requestTone(s.value)]))).toEqual({
+      new: 'scheduled', walk_scheduled: 'review', estimating: 'prog', won: 'done', lost: 'todo',
+    })
+    expect(requestTone('mystery')).toBe('todo')
   })
 })

@@ -4,7 +4,7 @@ import type { Database } from '@/lib/database.types'
 import { dayText, milestoneViews, nextMilestone, nextVisitByTask, percentComplete, setTaskMilestone, taskFraction, unscheduled, type HubTask, type MilestoneRow } from './hub'
 
 const t = (id: string, status: HubTask['status'], extra: Partial<HubTask> = {}): HubTask =>
-  ({ id, title: id, status, progress_done: 0, progress_total: null, progress_unit: '', milestone_id: null, sort_order: 0, ...extra })
+  ({ id, title: id, status, progress_done: 0, progress_total: null, progress_unit: '', milestone_id: null, sort_order: 0, section_id: null, ...extra })
 const m = (id: string, extra: Partial<MilestoneRow> = {}): MilestoneRow =>
   ({ id, job_id: 'j', title: id, due_date: null, reached_on: null, sort_order: 0, target_start: null, target_end: null, created_at: '2026-11-01T00:00:00Z', ...extra })
 

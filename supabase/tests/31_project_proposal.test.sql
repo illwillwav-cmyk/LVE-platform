@@ -99,7 +99,8 @@ select throws_ok(format($$select publish_project_proposal(%L, array[%L, %L, %L]:
 reset role;
 select results_eq($$select p.proname::text collate "default" from pg_proc p where p.pronamespace = 'public'::regnamespace
                   and has_function_privilege('anon', p.oid, 'execute') order by 1$$,
-                  $$values ('get_proposal_by_token'), ('mark_proposal_viewed')$$, 'anon still executes only the two proposal-link functions');
+                  $$values ('get_proposal_by_token'), ('get_rfi_by_token'), ('mark_proposal_viewed'), ('mark_rfi_viewed')$$,
+                  'anon still executes only the proposal-link and RFI-link functions');
 
 select * from finish();
 rollback;

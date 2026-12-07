@@ -113,13 +113,18 @@ const alternates = (sections: ProposalSection[], show: ProposalShow, note: boole
   )
 }
 
+// The ALV logo as the proposal and RFI PDFs draw it.
+export function drawLogo(style: { width: number; height: number; marginBottom?: number } = { width: 185, height: 22, marginBottom: 6 }) {
+  const logo = readFileSync(join(process.cwd(), 'public', 'logo.png'))
+  // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+  return <Image src={{ data: logo, format: 'png' }} style={style} />
+}
+
 // The company block at the top left: the logo, then the name, address, phone and email. The device schedule draws it too.
 export function companyHeader(company: ProposalSnapshot['company']) {
-  const logo = readFileSync(join(process.cwd(), 'public', 'logo.png'))
   return (
     <>
-      {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop */}
-      <Image src={{ data: logo, format: 'png' }} style={{ width: 185, height: 22, marginBottom: 6 }} />
+      {drawLogo()}
       {company.name ? <Text style={st.bold}>{company.name}</Text> : null}
       {company.address ? <Text>{company.address}</Text> : null}
       {company.phone ? <Text>{company.phone}</Text> : null}

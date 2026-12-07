@@ -145,7 +145,7 @@ export function MobilePermissionsCard({ compact = false }: { compact?: boolean }
         {allGranted && installed ? (
           <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-900">Ready</Badge>
         ) : (
-          <span className="text-base text-muted-foreground">{expanded ? 'Hide' : 'Setup'}</span>
+          <span className="text-base text-ink-muted">{expanded ? 'Hide' : 'Setup'}</span>
         )}
       </button>
 

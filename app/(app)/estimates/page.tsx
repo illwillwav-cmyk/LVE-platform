@@ -22,6 +22,7 @@ import { ageDays, countable, pipelineRows, pipelineTotals, type EstimateStatus }
 import { fetchAll } from '@/lib/paging'
 import { phaseLabel, projectTotals } from '@/lib/project'
 import { matchesPlace, parsePlaceFilter, placeFilterParams, type PlaceFilter } from '@/lib/place-filter'
+import { deleteProblem } from '@/lib/rfi'
 import { createClient } from '@/lib/supabase/client'
 
 const STATUSES: EstimateStatus[] = ['draft', 'sent', 'viewed', 'accepted', 'declined', 'expired']
@@ -191,7 +192,7 @@ export default function EstimatesPage({ searchParams }: { searchParams: Promise<
       if (!data.length) throw new Error('Not deleted')
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['estimates'] }),
-    onError: () => toast.error('Couldn’t delete the template'),
+    onError: (e) => toast.error(deleteProblem(e) ?? 'Couldn’t delete the template'),
   })
 
   const tiles = [

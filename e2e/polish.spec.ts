@@ -225,15 +225,20 @@ test('5. Supervisor 5-slot phone bar at 375px shows live Problems count, More dr
   await signInSupervisor(sup)
 
   const bar = sup.getByRole('navigation', { name: 'Field quick navigation' })
-  await expect(bar.getByRole('link', { name: 'Home' })).toBeVisible()
-  await expect(bar.getByRole('link', { name: 'Tasks' })).toBeVisible()
-  await expect(bar.getByRole('link', { name: /Problems/ })).toBeVisible()
-  await expect(bar.getByRole('link', { name: /Review/ })).toBeVisible()
-  await expect(bar.getByRole('button', { name: 'More' })).toBeVisible()
+  for (const name of ['Today', 'Jobs', 'Plans']) await expect(bar.getByRole('link', { name })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Quick actions' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: /^Notifications/ })).toBeVisible()
+  const more = sup.getByRole('navigation', { name: 'Supervisor navigation' }).getByRole('button', { name: 'More' })
+  await expect(more).toBeVisible()
+  await more.click()
+  const menu = sup.getByRole('dialog', { name: 'Supervisor menu' })
+  await expect(menu.getByRole('link', { name: 'Tasks' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: /Problems/ })).toBeVisible()
+  await expect(menu.getByRole('link', { name: /Review/ })).toBeVisible()
 
   // Problems badge matches the count on the Problems page
-  await expect(bar.getByLabel('1 open', { exact: true })).toBeVisible()
-  await bar.getByRole('link', { name: /Problems/ }).click()
+  await expect(menu.getByLabel('1 open', { exact: true })).toBeVisible()
+  await menu.getByRole('link', { name: /Problems/ }).click()
   await expect(sup).toHaveURL(/\/field\/roadblocks$/)
   await expect(sup.getByText('Polish test open problem')).toBeVisible()
 
@@ -242,8 +247,7 @@ test('5. Supervisor 5-slot phone bar at 375px shows live Problems count, More dr
   expect(content).toBeLessThanOrEqual(width)
 
   // More opens Supervisor menu with Schedule and Sign out
-  await bar.getByRole('button', { name: 'More' }).click()
-  const menu = sup.getByRole('dialog', { name: 'Supervisor menu' })
+  await more.click()
   await expect(menu.getByRole('link', { name: 'Schedule' })).toBeVisible()
   await expect(menu.getByRole('button', { name: 'Sign out' })).toBeVisible()
 

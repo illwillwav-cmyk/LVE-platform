@@ -3,15 +3,18 @@
 // Settings → Vault: who can reveal, the activity log (every reveal, copy and change), and for a person leaving the
 // logins they revealed in the last 90 days with Mark changed. Reads through vault_events / vault_revealed_by
 // (office-only definer functions that return no secret).
+import { cn } from 'cn'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { ROW_EDGE } from '@/components/ui/status-chip'
+import { CARD_BODY, StudioCard } from '@/components/ui/studio-page'
 import { vaultPost } from '@/components/vault/site-logins'
 import { createClient } from '@/lib/supabase/client'
 import { ACTION_LABELS } from '@/lib/vault'
 
-const select = 'h-11 rounded-md border bg-background px-2 text-base'
+const select = 'h-11 rounded-lg border border-line bg-surface px-2 text-base'
 const PAGE = 100
 const when = (at: string) => new Date(at).toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'medium', timeStyle: 'short' })
 
@@ -66,15 +69,16 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
   }
 
   return (
-    <div className="flex max-w-4xl min-w-0 flex-col gap-6">
-      <section className="flex flex-col gap-2">
+    <div className="flex max-w-4xl min-w-0 flex-col gap-4 max-sm:text-base">
+      <StudioCard title="Access">
+      <div className={`${CARD_BODY} flex flex-col gap-2`}>
         <label htmlFor="vault-scope" className="font-semibold">Who can reveal logins</label>
         <select id="vault-scope" className={`${select} max-w-md`} value={scope.data?.vault_reveal_scope ?? 'everyone'} disabled={!scope.data}
           onChange={(e) => void setScope({ vault_reveal_scope: e.target.value })}>
           <option value="everyone">Everyone in LVE</option>
           <option value="site_crew">Office, plus techs and supervisors on an active job at that site</option>
         </select>
-        <p className="text-muted-foreground">
+        <p className="text-ink-muted">
           Supervisors count as on every active job they can see. Every reveal and copy is logged below. Removing someone&apos;s access stops their reveals at once.
         </p>
         <label className="flex min-h-11 max-w-xl items-center gap-3">
@@ -82,28 +86,29 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
             onChange={(e) => void setScope({ vault_allow_password: e.target.checked })} />
           <span>Allow LVE password instead of Face ID / fingerprint</span>
         </label>
-        <p className="text-muted-foreground">
+        <p className="text-ink-muted">
           Off: someone who has set up Face ID or a fingerprint must use it. People with no device set up can always use their password. Password unlocks are marked in the activity below.
         </p>
-      </section>
+      </div>
+      </StudioCard>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">Someone leaving</h2>
-        <label htmlFor="vault-person" className="text-muted-foreground">Logins this person revealed in the last 90 days</label>
+      <StudioCard title="Someone leaving">
+      <div className={`${CARD_BODY} flex flex-col gap-2`}>
+        <label htmlFor="vault-person" className="text-ink-muted">Logins this person revealed in the last 90 days</label>
         <select id="vault-person" className={`${select} max-w-md`} value={person} onChange={(e) => setPerson(e.target.value)}>
           <option value="">Pick a person</option>
           {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}{p.removed ? ' (access removed)' : ''}</option>)}
         </select>
-        {person && (revealed.isError ? <p className="text-muted-foreground">Could not load. Try again.</p>
-          : !revealed.data ? <p className="text-muted-foreground">Loading…</p>
-            : revealed.data.length === 0 ? <p className="text-muted-foreground">They revealed no logins in the last 90 days.</p>
+        {person && (revealed.isError ? <p className="text-ink-muted">Could not load. Try again.</p>
+          : !revealed.data ? <p className="text-ink-muted">Loading…</p>
+            : revealed.data.length === 0 ? <p className="text-ink-muted">They revealed no logins in the last 90 days.</p>
               : (
-                <ul aria-label="Logins they revealed" className="flex flex-col gap-2">
+                <ul aria-label="Logins they revealed" className="-mx-4 flex flex-col divide-y divide-line2 border-y border-line2">
                   {revealed.data.map((r) => (
-                    <li key={r.credential_id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-3">
+                    <li key={r.credential_id} className={cn(ROW_EDGE.prog, 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pr-4 pl-[18px]')}>
                       <span className="min-w-0 font-medium break-words">{r.login_name}</span>
-                      <span className="min-w-0 break-words text-muted-foreground">{r.site} · last revealed {when(r.last_revealed)}</span>
-                      {r.deleted && <span className="text-muted-foreground">(deleted in LVE; the device may still use it)</span>}
+                      <span className="min-w-0 break-words text-ink-muted">{r.site} · last revealed {when(r.last_revealed)}</span>
+                      {r.deleted && <span className="text-ink-muted">(deleted in LVE; the device may still use it)</span>}
                       {r.changed_since ? <span className="ml-auto">Changed since</span> : (
                         <Button variant="outline" className="ml-auto h-11 text-base" onClick={() => void markChanged(r.credential_id)}>Mark changed</Button>
                       )}
@@ -111,10 +116,11 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
                   ))}
                 </ul>
               ))}
-      </section>
+      </div>
+      </StudioCard>
 
-      <section className="flex min-w-0 flex-col gap-2">
-        <h2 className="font-semibold">Vault activity</h2>
+      <StudioCard title="Vault activity">
+      <div className={`${CARD_BODY} flex min-w-0 flex-col gap-2`}>
         <div className="flex flex-wrap gap-2">
           <select aria-label="Person" className={select} value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Everyone</option>
@@ -125,12 +131,12 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
             {Object.entries(ACTION_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </div>
-        {events.isError ? <p className="text-muted-foreground">Could not load the activity. Try again.</p>
-          : !rows ? <p className="text-muted-foreground">Loading…</p>
-            : rows.length === 0 ? <p className="text-muted-foreground">Nothing yet.</p>
+        {events.isError ? <p className="text-ink-muted">Could not load the activity. Try again.</p>
+          : !rows ? <p className="text-ink-muted">Loading…</p>
+            : rows.length === 0 ? <p className="text-ink-muted">Nothing yet.</p>
               : (
                 <>
-                  <ul aria-label="Vault activity" className="flex flex-col divide-y">
+                  <ul aria-label="Vault activity" className="flex flex-col divide-y divide-line2">
                     {rows.map((e) => {
                       // Unlocking with the password instead of Face ID / fingerprint stands out: it's the weaker check.
                       const byPassword = e.method === 'password' && ['password_check', 'password_attempt', 'password_failed'].includes(e.action)
@@ -142,7 +148,7 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
                             {e.login_name && <> · {e.login_name}</>}
                             {e.about_name && <> · for {e.about_name}</>}
                           </span>
-                          <span className="break-words text-muted-foreground">
+                          <span className="break-words text-ink-muted">
                             {when(e.at)}{e.site && ` · ${e.site}`}{e.device_name && ` · ${e.device_name}`}
                             {e.method === 'password' && !byPassword && ' · after a password unlock'}{e.ip && ` · ${e.ip}`}
                           </span>
@@ -157,7 +163,8 @@ export function VaultTab({ people }: { people: { id: string; full_name: string; 
                   )}
                 </>
               )}
-      </section>
+      </div>
+      </StudioCard>
     </div>
   )
 }

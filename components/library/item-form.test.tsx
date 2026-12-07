@@ -40,9 +40,28 @@ describe('ItemForm', () => {
     expect(html).toContain('placeholder="90 (company setting)"')
     expect(html).toContain('Price is 4 months old, past the 90-day check')
   })
+  it('offers MSRP under the cost as reference only, and shows it read-only by the cost from an estimate line', () => {
+    const html = form(draft({ msrp_cents: 124000 }))
+    expect(html).toContain('>MSRP</label>')
+    expect(html).toContain('value="$1,240.00"')
+    expect(html).toContain('Reference only — never on proposals')
+    const fromLine = form(draft({ msrp_cents: 124000 }), { msrpReadOnly: true })
+    expect(fromLine).not.toContain('>MSRP</label>')
+    expect(fromLine).toContain('MSRP $1,240.00')
+    expect(form(draft({ msrp_cents: null }), { msrpReadOnly: true })).not.toContain('MSRP')
+  })
   it('shows Ports for a PoE switch and not for a camera', () => {
     expect(form(draft({ device_type: 'poe_switch' }))).toContain('>Ports</label>')
     expect(form(draft({ device_type: 'camera' }))).not.toContain('>Ports</label>')
+  })
+  it('shows Style only for a type with styles, starting at Not set, with only that type\'s styles', () => {
+    const camera = form(draft({ device_type: 'camera' }))
+    expect(camera).toContain('>Style</label>')
+    expect(camera).toMatch(/<option value="" selected="">Not set<\/option><option value="dome">Dome<\/option>/)
+    expect(camera).toContain('>Fisheye 360</option>')
+    expect(camera).not.toContain('>Keypad reader</option>')
+    expect(form(draft({ device_type: 'card_reader', device_style: 'reader_keypad' }))).toMatch(/<option value="reader_keypad" selected="">Keypad reader<\/option>/)
+    for (const t of ['wap', null] as const) expect(form(draft({ device_type: t }))).not.toContain('>Style</label>')
   })
   it('shows Cable kind only for cable', () => {
     expect(form(draft({ device_type: 'cable' }))).toContain('>Cable kind</label>')

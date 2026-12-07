@@ -47,7 +47,8 @@ export async function updateSession(request: NextRequest) {
     !user &&
     !request.nextUrl.pathname.startsWith('/login') &&
     !request.nextUrl.pathname.startsWith('/auth') &&
-    !request.nextUrl.pathname.startsWith('/p/')
+    !request.nextUrl.pathname.startsWith('/p/') &&
+    !request.nextUrl.pathname.startsWith('/r/')
   ) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
@@ -56,14 +57,15 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Still on the starting password the office gave them: only the set-password page (and its action, which posts
-  // to the same path) until they choose their own. Public proposal links stay open; sign-out talks to Supabase
+  // to the same path) until they choose their own. Public proposal and RFI links stay open; sign-out talks to Supabase
   // directly. This reads the token, so a flag set after it was issued shows here on its next refresh, while
   // lib/auth (which asks the auth server) refuses them at once. Direct database calls with their token are not
   // blocked: row-level security does not read this flag (that would need a migration).
   if (
     user?.app_metadata?.must_change_password &&
     request.nextUrl.pathname !== '/auth/set-password' &&
-    !request.nextUrl.pathname.startsWith('/p/')
+    !request.nextUrl.pathname.startsWith('/p/') &&
+    !request.nextUrl.pathname.startsWith('/r/')
   ) {
     const url = request.nextUrl.clone()
     url.pathname = '/auth/set-password'

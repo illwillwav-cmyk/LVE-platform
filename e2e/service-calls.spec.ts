@@ -144,7 +144,7 @@ test('the office closes both calls: the warranty one never shows in To invoice a
   for (const id of [warrantyCall, supervisorCall]) {
     await page.goto(`/jobs/${id}`)
     await page.getByLabel('Status').selectOption({ label: 'Complete' })
-    await expect(page.locator('main header')).toContainText('complete')
+    await expect(page.locator('main header')).toContainText('Complete')
   }
   const db = await office()
   const { data: events } = await db.from('device_events').select('kind, job_id').eq('device_id', camera)

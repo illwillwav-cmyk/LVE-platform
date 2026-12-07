@@ -48,12 +48,12 @@ test('a tech adds a photo to a guide step, the office approves it, it shows cred
   await expect(step2.getByRole('img', { name: 'Photo bracket.png' })).toBeVisible()
 
   // Quick: the steps' words only, and it stays Quick after a reload; Full brings the rest back
-  await tech.getByRole('button', { name: 'Quick' }).click()
+  await tech.getByRole('button', { name: 'Quick', exact: true }).click()
   await expect(tech.getByText('Terminate the jack')).toBeVisible()
   await expect(tech.getByText(/^Photo by/)).toHaveCount(0)
   await expect(tech.getByRole('heading', { name: 'Tools and materials' })).toHaveCount(0)
   await tech.reload()
-  await expect(tech.getByRole('button', { name: 'Quick' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(tech.getByRole('button', { name: 'Quick', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(tech.getByText(/^Photo by/)).toHaveCount(0)
   await tech.getByRole('button', { name: 'Full' }).click()
   await expect(tech.getByText(/^Photo by Dev Tech/)).toBeVisible()

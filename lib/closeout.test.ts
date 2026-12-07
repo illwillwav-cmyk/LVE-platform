@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeoutReady, closeoutRows, defaultWarrantyStart, formatDay, signWalkthrough, warrantyEnds, type CloseoutData, type Signoff } from './closeout'
+import { closeoutReadiness, closeoutReady, closeoutRows, defaultWarrantyStart, formatDay, signWalkthrough, warrantyEnds, type CloseoutData, type Signoff } from './closeout'
 
 const job: CloseoutData['job'] = { id: 'j', status: 'active', warranty_start: null, warranty_months: 12, completed_at: null, completed_by: null }
 const signoff = (kind: Signoff['kind'], extra: Partial<Signoff> = {}): Signoff => ({
@@ -27,11 +27,10 @@ describe('closeoutRows', () => {
   it('an empty punch list is done', () => {
     expect(closeoutRows(open)[0]).toMatchObject({ done: true, detail: 'No punch items', action: null })
   })
-  it('on a tech\'s screen the punch row speaks for their own items', () => {
-    expect(closeoutRows(open, { mine: true })[0]).toMatchObject({ done: true, label: 'Your punch items', detail: 'No punch items for you' })
-    const rows = closeoutRows({ ...open, punch: [{ id: 'a', title: 'x', status: 'review' }] }, { mine: true })
-    expect(rows[0]).toMatchObject({ done: false, label: 'Your punch items', detail: '1 open of 1' })
-    expect(closeoutRows(ready, { mine: true })[0]).toMatchObject({ done: true, detail: 'All 1 done' })
+  it('the punch row counts the whole crew\'s punch list (crew read every task on the job), on every screen', () => {
+    const rows = closeoutRows({ ...open, punch: [{ id: 'a', title: 'x', status: 'review' }, { id: 'b', title: 'y', status: 'todo' }, { id: 'c', title: 'z', status: 'done' }] })
+    expect(rows[0]).toMatchObject({ done: false, label: 'Punch list clear', detail: '2 open of 3' })
+    expect(closeoutRows(ready)[0]).toMatchObject({ done: true, label: 'Punch list clear', detail: 'All 1 done' })
   })
   it('open rows carry their action', () => {
     const rows = closeoutRows({ ...open, punch: [{ id: 'a', title: 'x', status: 'review' }, { id: 'b', title: 'y', status: 'done' }] })
@@ -107,5 +106,18 @@ describe('signWalkthrough', () => {
     const { db, calls } = stubDb()
     await expect(signWalkthrough(db, { userId: 'u', jobId: 'j', signerName: '  ', png })).rejects.toThrow()
     expect(calls).toEqual([])
+  })
+})
+
+describe('closeoutReadiness', () => {
+  it('counts the four rows for the ring: 0 of 4 and 4 of 4', () => {
+    const none = closeoutReadiness({ ...open, punch: [{ id: 'a', title: 'x', status: 'todo' }] }, null)
+    expect(none).toMatchObject({ done: 0, total: 4, pct: 0, punch: { open: 1, total: 1 } })
+    expect(closeoutReadiness(ready, { recorded: 3, expected: 4 })).toMatchObject({ done: 4, total: 4, pct: 100, devices: { recorded: 3, expected: 4 }, punch: { open: 0, total: 1 } })
+    expect(closeoutReadiness(open, null).pct).toBe(25)
+  })
+  it('leaves the devices bar out when no device is expected', () => {
+    expect(closeoutReadiness(ready, { recorded: 0, expected: 0 }).devices).toBeNull()
+    expect(closeoutReadiness(ready, null).devices).toBeNull()
   })
 })

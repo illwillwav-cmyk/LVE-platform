@@ -1,15 +1,20 @@
 'use client'
 
 import { useRef, useState, type JSX } from 'react'
+import { DeviceMarker } from '@/components/device-icon'
+import type { DeviceStyle, DeviceType } from '@/lib/device-types'
 import type { Pt } from '@/lib/takeoff/geometry'
 import { styleOf } from '@/lib/takeoff/style'
 
 // Marks on a sheet, drawn inside the viewer's overlay group (page space, y up). Takes no EstimateData and no money, so
 // stage 3 can reuse it for a tech.
-export interface MarkView { id: string; lineId: string; points: Pt[]; style: number; label: string }   // label = the mark's aria-label, built by the parent
+// label = the mark's aria-label, built by the parent. deviceType: the line's (else its item's) type; a marker then draws its icon.
+export interface MarkView { id: string; lineId: string; points: Pt[]; style: number; label: string; deviceType?: DeviceType | null; deviceStyle?: DeviceStyle | null }
 
-// A symbol in a 16 px box centred on 0,0 (y down), with a white outline so it reads on black linework.
-export function MarkSymbol({ style }: { style: number | null }) {
+// A symbol in a 16 px box centred on 0,0 (y down), with a white outline so it reads on black linework. A typed line's marker
+// is its device icon in a 32 px marker of the line's colour instead.
+export function MarkSymbol({ style, deviceType, deviceStyle = null }: { style: number | null; deviceType?: DeviceType | null; deviceStyle?: DeviceStyle | null }) {
+  if (deviceType) return <DeviceMarker type={deviceType} style={deviceStyle} fill={style === null ? '#9ca3af' : styleOf(style).colour} />
   if (style === null) return <circle r={6} fill="none" stroke="#9ca3af" strokeWidth={2} />
   const { colour, shape } = styleOf(style)
   const p = { fill: colour, stroke: 'white', strokeWidth: 2, paintOrder: 'stroke' as const }
@@ -29,6 +34,7 @@ const DRAG_PX = 4
 
 export function MarksLayer(props: {
   marks: MarkView[]; selectedId: string | null; draft: { points: Pt[]; style: number } | null; readOnly: boolean
+  turn?: number   // the sheet's turn (page_rotate + rotation), turned back so a device glyph stays upright
   onSelect: (id: string) => void; onMove: (id: string, points: Pt[]) => void
 }): JSX.Element {
   const root = useRef<SVGGElement>(null)
@@ -90,10 +96,17 @@ export function MarksLayer(props: {
                   className="cursor-move" style={at(p)} />
               ))}
             </>) : (
-              <g style={at(points[0])}>
-                {selected && <circle r={11} fill="none" stroke="#0f172a" strokeWidth={2} />}
-                <MarkSymbol style={m.style} />
-              </g>
+              m.deviceType ? (
+                <g style={{ transform: `${at(points[0]).transform} rotate(-${props.turn ?? 0}deg)` }}>
+                  {selected && <circle r={19} fill="none" stroke="#0f172a" strokeWidth={2} />}
+                  <MarkSymbol style={m.style} deviceType={m.deviceType} deviceStyle={m.deviceStyle} />
+                </g>
+              ) : (
+                <g style={at(points[0])}>
+                  {selected && <circle r={11} fill="none" stroke="#0f172a" strokeWidth={2} />}
+                  <MarkSymbol style={m.style} />
+                </g>
+              )
             )}
           </g>
         )

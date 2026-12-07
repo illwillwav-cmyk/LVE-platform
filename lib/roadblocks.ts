@@ -6,6 +6,7 @@ import { attachPhotos, insertOnce, uploadPhotos, type PostResult } from './field
 import { fetchJobFiles, JOB_FILES_BUCKET, LINK_SECONDS, type JobFile } from './job-files'
 import { HOME_REQUEST_DAYS, type RequestWithJob } from './material-requests'
 import { fetchAll } from './paging'
+import type { PinTone } from './plans'
 
 export type Roadblock = Database['public']['Tables']['roadblocks']['Row']
 export type RoadblockWithPhotos = Roadblock & { photos: JobFile[]; task: { id: string; title: string } | null }
@@ -89,6 +90,11 @@ export function unifiedRows(roadblocks: RoadblockWithJob[], requests: RequestWit
   ]
   return rows.sort((a, b) => Number(b.open) - Number(a.open) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
 }
+
+// The Studio status tone: a problem is open (block) or resolved (done); a material request goes by its own status.
+const REQUEST_TONE: Record<string, PinTone> = { requested: 'todo', ordered: 'scheduled', delivered: 'done', declined: 'todo' }
+export const roadblockTone = (r: Pick<RoadblockRow, 'kind' | 'status' | 'open'>): PinTone =>
+  r.kind === 'problem' ? (r.open ? 'block' : 'done') : REQUEST_TONE[r.status] ?? 'todo'
 
 export interface RoadblockFilter { kind: 'all' | 'problem' | 'material'; status: 'open' | 'all'; jobId: string | null }
 
