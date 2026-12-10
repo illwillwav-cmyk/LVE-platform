@@ -3,7 +3,7 @@ import { noticeLine, unreadBadge, unreadLabel, type Area, type NoticeRow } from 
 
 const base: NoticeRow = {
   id: 'n1', created_at: '2026-11-15T10:00:00Z', recipient_id: null, to_leads: true, kind: 'roadblock_raised', detail: '',
-  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null, rfi_id: null, walk_id: null,
+  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null, rfi_id: null, walk_id: null, action_item_id: null,
   job: { id: 'j1', job_number: 1001, phase_no: null },
   roadblock: { reason: 'No power at the head end', task: { title: 'Pull cable' } },
   request: null, revision: null, review: null,
@@ -134,4 +134,14 @@ it('tells the assignee a walk was assigned to them, linking it in their own app'
   expect(noticeLine({ ...n, walk: { ...n.walk!, site_address: '' } }, 'tech').text).toBe('Olive assigned you a job walk: Desert Clinic')
   // taken off it since: RLS hides the walk
   expect(noticeLine({ ...n, walk: null }, 'tech')).toEqual({ text: 'No longer available', href: null })
+})
+
+it('tells an owner about a new action item from a meeting, linking it in their own app', () => {
+  const n: NoticeRow = { ...base, kind: 'action_item', to_leads: false, recipient_id: 'u-t', job_id: null, job: null, roadblock_id: null, roadblock: null,
+    action_item_id: 'R-A01', actionItem: { id: 'R-A01', title: 'Send Eli the template', report_id: 'r1', report: { report: 'DAILY OPERATIONS REPORT' } } }
+  expect(noticeLine(n, 'office')).toEqual({ text: 'New action item from Daily Operations Report: Send Eli the template', href: '/meetings/r1' })
+  expect(noticeLine(n, 'field').href).toBe('/field/meetings/r1')
+  // a tech can't read the report row
+  expect(noticeLine({ ...n, actionItem: { ...n.actionItem!, report: null } }, 'tech')).toEqual({ text: 'New action item: Send Eli the template', href: '/my' })
+  expect(noticeLine({ ...n, actionItem: null }, 'tech').href).toBeNull()
 })

@@ -86,7 +86,7 @@ describe('navGroups (the approved order)', () => {
     expect(navGroups.map((g) => [g.label ?? g.id, g.items.map((i) => i.label)])).toEqual([
       ['top', ['Home']],
       ['Sales', ['Requests', 'Estimates', 'Customers', 'Sites']],
-      ['Jobs', ['Jobs', 'Schedule', 'Service calls', 'Tasks', 'From the field']],
+      ['Jobs', ['Jobs', 'Schedule', 'Service calls', 'Tasks', 'Meeting reports', 'From the field']],
       ['Money & supplies', ['Purchasing', 'Inventory', 'Time', 'Job costs']],
       ['Catalog', ['Items', 'Assemblies', 'Field guide']],
       ['bottom', ['Vault', 'Settings']],

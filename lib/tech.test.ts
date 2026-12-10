@@ -157,7 +157,7 @@ it('no tech screen reaches a money module through any chain of imports', async (
   expect(reached).toEqual(expect.arrayContaining(['lib/tech.ts', 'lib/tasks.ts', 'lib/job-common.ts', 'lib/job-materials.ts', 'lib/job-files.ts',
     'lib/field-log.ts', 'lib/daily-report.ts', 'lib/time.ts', 'lib/material-requests.ts', 'lib/roadblocks.ts',
     'lib/guides.ts', 'lib/guide-text.ts', 'lib/notifications.ts', 'lib/sites.ts', 'lib/plan-devices.ts', 'lib/hub.ts']))
-  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf|service-calls|inventory-value)\.tsx?$/.test(f))).toEqual([])
+  expect(reached.filter((f) => /^lib\/(pricing|money|estimate-data|estimate-xlsx|proposal|proposal-pdf|jobs|job-baseline|po-cost|po-pdf|vendor-prices|price-import|price-age|special-costs|assembly-from-lines|e-signing|e-signing-server|site-list|jobber-jobs|job-costing|dashboard|dashboard-layout|change-orders|device-slots|device-schedule-pdf|service-calls|inventory-value|meetings)\.tsx?$/.test(f))).toEqual([])
 })
 
 // Slice 4: the hub rules and the two hub components the supervisor's field page loads know nothing about money

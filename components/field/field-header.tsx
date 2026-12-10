@@ -31,6 +31,7 @@ const desktopPrimaryLinks = [
 const desktopSecondaryLinks = [
   { href: '/field/jobs', label: 'Jobs' },
   { href: '/field/roadblocks', label: 'Problems' },
+  { href: '/field/meetings', label: 'Meetings' },
   { href: '/guides', label: 'Field Guide' },
   { href: '/field/settings', label: 'Settings' },
 ] as const

@@ -17,6 +17,7 @@ import { NothingToday, NowCard, OtherJobs, otherJobsEmpty, Section, TodayRoute, 
 import { useMyName } from '@/components/tech/ui/app-shell'
 import { LargeTitle, todayEyebrow } from '@/components/tech/ui/large-title'
 import { useViewAs } from '@/components/view-as/context'
+import { MyActionItems } from '@/components/action-items/my-action-items'
 import { MyWalks } from '@/components/walk/my-walks'
 import { PHOENIX } from '@/lib/az-clock'
 import { fieldLogQuery } from '@/lib/field-log'
@@ -128,6 +129,7 @@ export default function TechHomePage() {
             <fieldset disabled={!!viewAs} className="order-5 min-w-0 empty:hidden">
               <DueToday rows={myRows} gate={gate} />
             </fieldset>
+            <MyActionItems userId={who} withTeam={false} reportBase={null} readOnly={!!viewAs} className="order-6" />
             <MyWalks userId={who} basePath="/my/walks" className="order-7" />
             <VisitList title="Later today" cards={grouped.later} className="order-7" />
             <TodayRoute stops={grouped.route} className="order-8" />

@@ -10,6 +10,7 @@ import { NewServiceCallButton } from '@/components/service/service-call-dialog'
 import { meQuery as meIdQuery } from '@/components/tech/check-in-card'
 import { OnSiteBanner } from '@/components/tech/on-site-banner'
 import { useViewAs } from '@/components/view-as/context'
+import { MyActionItems } from '@/components/action-items/my-action-items'
 import { MyWalks } from '@/components/walk/my-walks'
 import { LargeTitle, todayEyebrow } from '@/components/tech/ui/large-title'
 import { WeatherStrip } from '@/components/field/weather-strip'
@@ -191,6 +192,7 @@ export function FieldHome() {
         </ol>
       </section>
 
+      <MyActionItems userId={who} withTeam reportBase="/field/meetings" readOnly={!!viewAs} />
       <MyWalks userId={who} basePath="/field/walks" />
 
       {home.roadblocks.length > 0 && (

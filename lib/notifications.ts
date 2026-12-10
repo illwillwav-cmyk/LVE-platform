@@ -2,6 +2,7 @@
 // only from the rows it links to, read under the reader's own row-level security. Never imports a money module.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { reportName } from './action-items'
 import { reviewReasonLabel, reviewStatusLabel, type GuideReview } from './guides'
 import { jobLabel } from './job-common'
 import { requestStatusLabel, type RequestStatus } from './material-requests'
@@ -24,6 +25,8 @@ export type NoticeRow = Notification & {
   rfi?: { id: string; number: string | null; answered_name: string | null } | null
   // the assignee reads their own walk (RLS); null once they are taken off it
   walk?: { id: string; title: string; site_address: string; customer_name: string } | null
+  // an owner reads their own item (RLS); report is office/supervisor-only, so a tech reads null there
+  actionItem?: { id: string; title: string; report_id: string; report: { report: string } | null } | null
 }
 
 export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<number> {
@@ -37,7 +40,7 @@ export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<nu
 export async function fetchNotices(db: SupabaseClient<Database>, limit = 50): Promise<(NoticeRow & { read: boolean })[]> {
   const me = (await db.auth.getClaims()).data?.claims.sub ?? ''
   const { data, error } = await db.from('notifications')
-    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), rfi:rfis(id, number, answered_name), walk:job_walks(id, title, site_address, customer_name), reads:notification_reads(user_id)')
+    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), rfi:rfis(id, number, answered_name), walk:job_walks(id, title, site_address, customer_name), actionItem:meeting_action_items(id, title, report_id, report:meeting_reports(report)), reads:notification_reads(user_id)')
     .or(`actor_id.is.null,actor_id.neq.${me}`).order('created_at', { ascending: false }).order('id').limit(limit)
   if (error) throw error
   return data.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }))
@@ -90,6 +93,12 @@ export function noticeLine(n: NoticeRow, area: Area): { text: string; href: stri
     return area === 'office'
       ? { text: `${n.actor_name || 'Someone'} set up Face ID / fingerprint for the vault on a new device: ${deviceFromCode(n.detail)}`, href: '/settings?tab=vault' }
       : gone
+  }
+  if (n.kind === 'action_item') {
+    const a = n.actionItem
+    if (!a) return gone
+    return { text: a.report ? `New action item from ${reportName(a.report.report)}: ${a.title}` : `New action item: ${a.title}`,
+      href: area === 'office' ? `/meetings/${a.report_id}` : area === 'field' ? `/field/meetings/${a.report_id}` : '/my' }
   }
   if (n.kind === 'walk_assigned') {
     if (!n.walk) return gone

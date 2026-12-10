@@ -1,6 +1,6 @@
 // The office shell's data and pure logic (sidebar, header crumb, ⌘K palette), kept here so vitest can test it.
 import {
-  AlertTriangle, BookOpen, Boxes, Briefcase, CalendarDays, Camera, CheckSquare, Clock, FileText, Home, Inbox, KeyRound, Layers,
+  AlertTriangle, BookOpen, Boxes, Briefcase, CalendarDays, Camera, CheckSquare, ClipboardList, Clock, FileText, Home, Inbox, KeyRound, Layers,
   MapPin, Package, Settings, ShoppingCart, TrendingUp, Users, Wrench, type LucideIcon,
 } from 'lucide-react'
 import type { Permission } from '@/lib/permissions'
@@ -48,6 +48,7 @@ export const navGroups: NavGroup[] = [
       { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays, goKey: 'S' },
       { href: '/service', label: 'Service calls', matchPrefixes: ['/service'], icon: Wrench },
       { href: '/tasks?assignee=me', label: 'Tasks', matchPrefixes: ['/tasks'], icon: CheckSquare },
+      { href: '/meetings', label: 'Meeting reports', matchPrefixes: ['/meetings'], icon: ClipboardList },
       { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks'], icon: AlertTriangle, badgeKey: 'field' },
     ],
   },

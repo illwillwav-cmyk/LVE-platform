@@ -1,6 +1,7 @@
 'use client'
 
 import { meQuery as meIdQuery, useNow } from '@/components/tech/check-in-card'
+import { MyActionItems } from '@/components/action-items/my-action-items'
 import { MyWalks } from '@/components/walk/my-walks'
 
 import { useQuery } from '@tanstack/react-query'
@@ -63,6 +64,7 @@ export function OfficeHome() {
           </>
         }
       />
+      <MyActionItems userId={me} withTeam reportBase="/meetings" className="mt-5" />
       <MyWalks userId={me} basePath="/walks" className="mt-5" />
     </StudioPage>
   )

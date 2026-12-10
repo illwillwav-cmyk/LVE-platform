@@ -13,6 +13,7 @@ LVE is a web app for low-voltage contractors: security cameras, access control, 
 - **Studio look:** a new app shell (sidebar, header, ⌘K) across office, field and tech screens, a schedule look-ahead, job plans, device icons and a field weather card.
 - **Settings and permissions:** settings in sections with a change history, roles with fine-grained permissions (who can manage people, see money, approve purchases), field rules, inventory value with multi-item receiving, and resumable uploads up to 5 GB.
 - **Job walks and instructions:** assign one or more people to a job walk (techs see the walks they're on), mark up walk prints, and pop up special instructions on a task with a record of who read them.
+- **Meeting reports:** upload a meeting report's PDF and action list; everyone sees their action items on their home screen and gets a bell when one is theirs.
 - **Field guides:** step-by-step guides with photos, in folders, with a Quick or Full view.
 - **Credential vault:** site logins kept encrypted, office only. It stays off until you set the vault keys yourself.
 - **Jobber link (optional):** import customers and jobs, and push quotes. Without Jobber it runs on made-up sample data.

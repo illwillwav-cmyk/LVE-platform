@@ -1,7 +1,7 @@
 'use client'
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { AlertTriangle, BookOpen, Boxes, CalendarDays, Camera, CheckCircle2, CheckSquare, Settings, X } from 'lucide-react'
+import { AlertTriangle, BookOpen, Boxes, CalendarDays, Camera, CheckCircle2, CheckSquare, ClipboardList, Settings, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +16,7 @@ const ICONS: Record<string, typeof CalendarDays> = {
   '/field/schedule': CalendarDays,
   '/my/schedule': CalendarDays,
   '/field/walks': Camera,
+  '/field/meetings': ClipboardList,
   '/field/inventory': Boxes,
   '/my/inventory': Boxes,
   '/guides': BookOpen,
