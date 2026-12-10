@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <Providers userId={session.userId} viewAs={viewAs} perms={[...session.perms]}>
       <div className="flex min-h-screen flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[48px_1fr]">
         <Nav />
-        <main className="min-w-0 flex-1 p-3 pb-6 sm:p-4 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 p-3 pb-[calc(var(--office-bar,0px)+1.5rem)] sm:p-4 sm:pb-[calc(var(--office-bar,0px)+1rem)] lg:p-6">{children}</main>
       </div>
     </Providers>
   )

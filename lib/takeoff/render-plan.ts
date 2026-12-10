@@ -4,7 +4,8 @@ import { imageMatrix, screenSize, type PageGeom, type Rotation, type View } from
 export const TILE = 1024, REGION = 4096, OVERVIEW_MAX_SIDE = 2048, THUMB_MAX_SIDE = 320, TOP_SCALE = 3, MAX_LEVEL_PIXELS = 100_000_000, MAX_DPR = 2
 
 export interface Level { scale: number; width: number; height: number }   // scale = image px per page unit; width, height = the whole page at that scale
-export interface SheetImages { tile: number; levels: Level[] }            // takeoff_sheets.images. levels[0] = the overview, one image; the rest are cut into tiles
+export interface SheetImages { tile: number; levels: Level[]; prefix?: string }   // takeoff_sheets.images. levels[0] = the overview, one image; the rest are cut into tiles
+// prefix: where the tiles are when not under the sheet's own estimate (a converted walk's print: walks/<walk>)
 export interface Tile { col: number; row: number; x: number; y: number; w: number; h: number }   // px within its level
 
 export function geomOf(s: { page_box: number[]; page_rotate: number; user_unit: number }): PageGeom {

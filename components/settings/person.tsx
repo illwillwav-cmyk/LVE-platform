@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/client'
 export function SaveBar({ summary, pending, onDiscard, onSave }: { summary: string; pending: boolean; onDiscard: () => void; onSave: () => void }) {
   return (
     <div role="region" aria-label="Unsaved changes"
-      className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-surface px-4 py-2.5 shadow-card max-sm:bottom-20">
+      className="sticky bottom-[calc(var(--office-bar,0px)+0.75rem)] z-10 flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-surface px-4 py-2.5 shadow-card max-sm:bottom-[calc(var(--office-bar,0px)+5rem)]">
       <p className="min-w-0 flex-1 text-sm break-words text-ink max-sm:basis-full max-sm:text-base">{summary}</p>
       <Button variant="outline" className="max-lg:min-h-11 pointer-coarse:min-h-11" disabled={pending} onClick={onDiscard}>Discard</Button>
       <Button className="max-lg:min-h-11 pointer-coarse:min-h-11" disabled={pending} onClick={onSave}>{pending ? 'Saving…' : 'Save changes'}</Button>

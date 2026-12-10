@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { WeatherStrip } from '@/components/field/weather-strip'
 import { LoadError } from '@/components/load-error'
 import { MobilePermissionsCard } from '@/components/mobile/pwa-setup'
@@ -12,10 +12,12 @@ import { DueToday } from '@/components/tech/due-today'
 import { MyRequestList } from '@/components/tech/my-request-list'
 import { OnSiteBanner } from '@/components/tech/on-site-banner'
 import { QuickClockInCard } from '@/components/tech/quick-clock-in-card'
+import { useInstructionGate } from '@/components/tech/special-instruction'
 import { NothingToday, NowCard, OtherJobs, otherJobsEmpty, Section, TodayRoute, VisitList } from '@/components/tech/today-list'
 import { useMyName } from '@/components/tech/ui/app-shell'
 import { LargeTitle, todayEyebrow } from '@/components/tech/ui/large-title'
 import { useViewAs } from '@/components/view-as/context'
+import { MyWalks } from '@/components/walk/my-walks'
 import { PHOENIX } from '@/lib/az-clock'
 import { fieldLogQuery } from '@/lib/field-log'
 import { fetchMyAllRequests, homeRequests, myAllRequestsKey } from '@/lib/material-requests'
@@ -89,6 +91,15 @@ export default function TechHomePage() {
     }
   }, [jobs.data, queryClient, viewAs?.id])
 
+  // Ticking a task To do as Finished starts it: its special instruction pops first, once a day (never in View as).
+  const myRows = useMemo(() => (jobs.data ? myTaskList(jobs.data, today) : []), [jobs.data, today])
+  const gateTasks = useMemo(() => myRows.map((r) => ({ id: r.id, job_id: r.jobId, title: r.title, status: r.status, special_instruction: r.special_instruction ?? '' })), [myRows])
+  const instructions = useInstructionGate({ tasks: gateTasks, me, enabled: !!jobs.data, pop: false })
+  const gate = (taskId: string, then: () => void) => {
+    const t = gateTasks.find((x) => x.id === taskId)
+    return t ? instructions.gate(t, then) : then()
+  }
+
   const grouped = jobs.data
     ? todayCards(mySchedule.data ?? [], jobs.data, open.data?.job_id ?? null, now)
     : null
@@ -97,6 +108,8 @@ export default function TechHomePage() {
   const hasToday = Boolean(grouped && (grouped.now || grouped.later.length > 0))
 
   return (
+    <>
+    {instructions.modal}
     <div className="mx-auto flex max-w-xl flex-col gap-5 text-base lg:grid lg:max-w-[1440px] lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
       <div className="contents lg:flex lg:flex-col lg:gap-5">
         <LargeTitle eyebrow={todayEyebrow()} title={title} className="order-1" />
@@ -113,8 +126,9 @@ export default function TechHomePage() {
             {nowJob ? <NowCard card={nowJob} me={me} openEntry={open.data} now={now} className="order-4" /> : <NothingToday className="order-4" />}
             {/* View as: the ticks render, disabled. */}
             <fieldset disabled={!!viewAs} className="order-5 min-w-0 empty:hidden">
-              <DueToday rows={myTaskList(jobs.data!, today)} />
+              <DueToday rows={myRows} gate={gate} />
             </fieldset>
+            <MyWalks userId={who} basePath="/my/walks" className="order-7" />
             <VisitList title="Later today" cards={grouped.later} className="order-7" />
             <TodayRoute stops={grouped.route} className="order-8" />
           </>
@@ -164,6 +178,7 @@ export default function TechHomePage() {
         ) : null}
       </div>
     </div>
+    </>
   )
 }
 

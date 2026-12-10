@@ -431,7 +431,7 @@ export function LookAhead({ visits, walks, crew, jobs, anchor, range, todayKey, 
                   <Link href={walkHref(w.id)} className="flex min-h-8 items-center gap-1.5 rounded-md border border-l-[3px] border-line border-l-status-review bg-status-review-50 px-2 py-1 text-xs text-status-review-ink pointer-coarse:min-h-11 max-lg:min-h-11 max-sm:text-base">
                     <Camera className="size-3.5 shrink-0" aria-hidden />
                     <span className="font-semibold">{walkChipLabel(w)}</span>
-                    <span>· {dayText(toLocalDateKey(new Date(w.visit_starts_at)))}{w.visit_assignee_id ? ` · ${shortName(nameOf(w.visit_assignee_id))}` : ''}</span>
+                    <span>· {dayText(toLocalDateKey(new Date(w.visit_starts_at)))}{w.assignee_ids.length ? ` · ${w.assignee_ids.map((id) => shortName(nameOf(id))).join(', ')}` : ''}</span>
                   </Link>
                 </li>
               ))}

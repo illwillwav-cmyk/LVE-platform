@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Clock, OctagonAlert, TriangleAlert } from 'lucide-react'
+import { Camera, Clock, OctagonAlert, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { use, useMemo, useState } from 'react'
@@ -81,6 +81,8 @@ export default function JobsPage({ searchParams }: { searchParams: Promise<Recor
         actions={
           <>
             <span className="contents [&>button]:max-lg:min-h-11! [&>button]:pointer-coarse:min-h-11!"><NewJobButton customerId={place.customerId} propertyId={place.siteId} /></span>
+            {/* Job walks left the nav (Dec 9): it is reached from here, Home and the schedule */}
+            <Button variant="outline" size="sm" className={TOUCH} nativeButton={false} render={<Link href="/walks" />}><Camera aria-hidden />Job walks</Button>
             <Button variant="outline" size="sm" className={TOUCH} nativeButton={false} render={<Link href="/time" />}><Clock aria-hidden />Time</Button>
             <Button variant="outline" size="sm" className={TOUCH} nativeButton={false} render={<Link href="/roadblocks" />}>
               <OctagonAlert aria-hidden />From the field

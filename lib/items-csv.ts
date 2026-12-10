@@ -8,7 +8,7 @@ export const ITEM_CSV_COLUMNS = ['id', 'name', 'category', 'manufacturer', 'part
 // saved now (not what this tab cached), and a new one gets the database defaults (no type, unconfirmed, no numbers).
 const NOT_IN_CSV = ['device_type', 'device_type_confirmed', 'device_style', 'cable_kind', 'ports', 'poe_watts', 'poe_draw_w', 'channels',
   'outputs', 'amps', 'doors', 'includes_storage', 'self_powered', 'supplier_id', 'package_feet', 'warranty_months', 'hardware_kit',
-  'price_check_days', 'cost_updated_at', 'msrp_cents'] as const
+  'price_check_days', 'cost_updated_at', 'msrp_cents', 'hfov_deg'] as const
 export type ItemUpsert = Omit<ItemRow, 'created_at' | 'jobber_id' | (typeof NOT_IN_CSV)[number]>
 type ClassRef = { id: string; name: string }
 

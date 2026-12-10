@@ -12,6 +12,7 @@ export type NavItem = {
   matchPrefixes: string[]
   icon: LucideIcon
   badgeKey?: 'field'
+  goKey?: string   // G then this key goes here (the hint beside the row)
 }
 
 export type NavGroup = {
@@ -20,48 +21,49 @@ export type NavGroup = {
   items: NavItem[]
 }
 
+// The approved order (spec 2026-12-09-lve-office-navigation-design): every page shows, no fold.
 export const navGroups: NavGroup[] = [
   {
     id: 'top',
     items: [
-      { href: '/', label: 'Home', exact: true, matchPrefixes: ['/'], icon: Home },
+      { href: '/', label: 'Home', exact: true, matchPrefixes: ['/'], icon: Home, goKey: 'H' },
     ],
   },
   {
-    id: 'sell',
-    label: 'Sell',
+    id: 'sales',
+    label: 'Sales',
     items: [
       { href: '/requests', label: 'Requests', matchPrefixes: ['/requests'], icon: Inbox },
-      { href: '/estimates', label: 'Estimates', matchPrefixes: ['/estimates'], icon: FileText },
-      { href: '/walks', label: 'Job walks', matchPrefixes: ['/walks'], icon: Camera },
+      { href: '/estimates', label: 'Estimates', matchPrefixes: ['/estimates'], icon: FileText, goKey: 'E' },
       { href: '/customers', label: 'Customers', matchPrefixes: ['/customers'], icon: Users },
       { href: '/sites', label: 'Sites', matchPrefixes: ['/sites'], icon: MapPin },
     ],
   },
   {
-    id: 'run',
-    label: 'Run',
+    id: 'jobs',
+    label: 'Jobs',
     items: [
-      { href: '/jobs', label: 'Jobs', matchPrefixes: ['/jobs'], icon: Briefcase },
-      { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays },
-      { href: '/service', label: 'Service', matchPrefixes: ['/service'], icon: Wrench },
+      // Job walks are reached from the Jobs page, so Jobs stays lit on them
+      { href: '/jobs', label: 'Jobs', matchPrefixes: ['/jobs', '/walks'], icon: Briefcase, goKey: 'J' },
+      { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays, goKey: 'S' },
+      { href: '/service', label: 'Service calls', matchPrefixes: ['/service'], icon: Wrench },
       { href: '/tasks?assignee=me', label: 'Tasks', matchPrefixes: ['/tasks'], icon: CheckSquare },
       { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks'], icon: AlertTriangle, badgeKey: 'field' },
+    ],
+  },
+  {
+    id: 'money',
+    label: 'Money & supplies',
+    items: [
+      { href: '/purchasing', label: 'Purchasing', matchPrefixes: ['/purchasing'], icon: ShoppingCart },
+      { href: '/inventory', label: 'Inventory', matchPrefixes: ['/inventory'], icon: Boxes },
       { href: '/time', label: 'Time', matchPrefixes: ['/time'], icon: Clock },
       { href: '/costs', label: 'Job costs', matchPrefixes: ['/costs'], icon: TrendingUp },
     ],
   },
   {
-    id: 'supply',
-    label: 'Supply',
-    items: [
-      { href: '/purchasing', label: 'Purchasing', matchPrefixes: ['/purchasing'], icon: ShoppingCart },
-      { href: '/inventory', label: 'Inventory', matchPrefixes: ['/inventory'], icon: Boxes },
-    ],
-  },
-  {
-    id: 'library',
-    label: 'Library',
+    id: 'catalog',
+    label: 'Catalog',
     items: [
       { href: '/library/items', label: 'Items', matchPrefixes: ['/library/items'], icon: Package },
       { href: '/library/assemblies', label: 'Assemblies', matchPrefixes: ['/library/assemblies'], icon: Layers },
@@ -82,11 +84,8 @@ export function isActive(pathname: string, item: NavItem): boolean {
   return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
 
-// The mockup's slim sidebar: these first, in this order, with their G-then-letter keys; the rest sit under "Other pages".
-// From the field stands in for the mockup's Inbox: it is the office's list of things waiting, with the red count.
-const MAIN: [href: string, goKey?: string][] = [['/', 'H'], ['/jobs', 'J'], ['/schedule', 'S'], ['/estimates', 'E'], ['/roadblocks']]
-
-export type MainNavItem = NavItem & { goKey?: string }
+// The phone/tablet bottom bar, before its Menu button.
+const BAR = ['/', '/jobs', '/schedule', '/estimates']
 
 // Pages a permission switches off (spec section 6). The database decides; this only hides the link.
 const NAV_GATES: Record<string, (has: (p: Permission) => boolean) => boolean> = {
@@ -104,19 +103,15 @@ export function navFor(perms: ReadonlySet<Permission>, groups: NavGroup[] = navG
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => NAV_GATES[i.href]?.(has) ?? true) })).filter((g) => g.items.length > 0)
 }
 
-/** The short main list and the groups left for "Other pages" (empty groups dropped). Every item lands in exactly one. */
-export function splitNav(groups: NavGroup[] = navGroups): { main: MainNavItem[]; more: NavGroup[] } {
+/** The bottom bar's pages, in bar order, from the groups this person sees. */
+export function barItems(groups: NavGroup[] = navGroups): NavItem[] {
   const items = groups.flatMap((g) => g.items)
-  const main = MAIN.flatMap(([href, goKey]) => items.filter((i) => i.href === href).map((i) => ({ ...i, goKey })))
-  const more = groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => !MAIN.some(([href]) => href === i.href)) }))
-    .filter((g) => g.items.length > 0)
-  return { main, more }
+  return BAR.flatMap((href) => items.filter((i) => i.href === href))
 }
 
 /** Where G then this key goes, if anywhere. */
 export function goHref(key: string): string | undefined {
-  return MAIN.find(([, k]) => k === key.toUpperCase())?.[0]
+  return navGroups.flatMap((g) => g.items).find((i) => i.goKey === key.toUpperCase())?.href
 }
 
 /** The job open in the office app (/jobs/<id>, any sub-path), or null. */
@@ -145,20 +140,27 @@ export function togglePin(pins: PinnedJob[], job: PinnedJob): PinnedJob[] {
   return pins.some((p) => p.id === job.id) ? pins.filter((p) => p.id !== job.id) : [...pins, job]
 }
 
-const allItems = () => navGroups.flatMap((g) => g.items.map((item) => ({ group: g, item })))
+// Pages kept out of the nav but still in the crumb and the ⌘K palette (spec: Job walks lives on the Jobs page).
+const OFF_NAV: { groupId: string; item: NavItem }[] = [
+  { groupId: 'jobs', item: { href: '/walks', label: 'Job walks', matchPrefixes: ['/walks'], icon: Camera } },
+]
+
+/** Nav items with their group, each off-nav page right after its group's items. */
+const allItems = () => navGroups.flatMap((g) => [...g.items, ...OFF_NAV.filter((o) => o.groupId === g.id).map((o) => o.item)].map((item) => ({ group: g, item })))
 
 /** The header crumb: the active item's group label and its own label. */
 export function crumbFor(pathname: string): { section?: string; page: string } {
-  const hit = allItems().find(({ item }) => isActive(pathname, item))
+  const all = allItems()
+  const hit = all.find(({ item }) => OFF_NAV.some((o) => o.item === item) && isActive(pathname, item)) ?? all.find(({ item }) => isActive(pathname, item))
   if (!hit) return { page: 'LVE' }
-  return hit.group.label ? { section: hit.group.label, page: hit.item.label } : { page: hit.item.label }
+  return hit.group.label && hit.group.label !== hit.item.label ? { section: hit.group.label, page: hit.item.label } : { page: hit.item.label }
 }
 
 export type PaletteCommand = { id: string; label: string; href: string; group: 'Go to'; icon: LucideIcon }
 
 /** One "Go to" command per nav item, in sidebar order. */
 export function paletteCommands(perms?: ReadonlySet<Permission>): PaletteCommand[] {
-  const shown = perms ? new Set(navFor(perms).flatMap((g) => g.items.map((i) => i.href))) : null
+  const shown = perms ? new Set([...navFor(perms).flatMap((g) => g.items.map((i) => i.href)), ...OFF_NAV.map((o) => o.item.href)]) : null
   return allItems().filter(({ item }) => !shown || shown.has(item.href)).map(({ item }) => ({
     id: `go:${item.href}`, label: item.label, href: item.href, group: 'Go to', icon: item.icon,
   }))
@@ -166,13 +168,20 @@ export function paletteCommands(perms?: ReadonlySet<Permission>): PaletteCommand
 
 /** Case-insensitive match on the start of the label or of any word in it; blank text keeps every command. */
 export function filterCommands(cmds: PaletteCommand[], text: string): PaletteCommand[] {
+  return text.trim() ? cmds.filter((c) => labelMatches(c.label, text)) : cmds
+}
+
+// Word starts, so "est" finds Estimates but not Requests.
+const labelMatches = (label: string, text: string) => {
   const t = text.trim().toLowerCase()
-  if (!t) return cmds
-  // Word starts, so "est" finds Estimates but not Requests.
-  return cmds.filter((c) => {
-    const label = c.label.toLowerCase()
-    return label.startsWith(t) || label.split(/\s+/).some((w) => w.startsWith(t))
-  })
+  const l = label.toLowerCase()
+  return l.startsWith(t) || l.split(/\s+/).some((w) => w.startsWith(t))
+}
+
+/** The Menu sheet's search: pages whose label matches, empty groups dropped; blank text keeps every group. */
+export function filterNav(groups: NavGroup[], text: string): NavGroup[] {
+  if (!text.trim()) return groups
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => labelMatches(i.label, text)) })).filter((g) => g.items.length > 0)
 }
 
 export function shortcutLabel(platform: string): '⌘K' | 'Ctrl K' {

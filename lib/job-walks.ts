@@ -44,6 +44,7 @@ export interface JobWalkDetail {
   walk: JobWalkRow
   items: JobWalkItemRow[]
   photos: WalkPhotoWithUrl[]
+  assigneeIds: string[]   // everyone on the walk (job_walk_assignees)
 }
 
 export const jobWalksKey = ['job-walks'] as const
@@ -55,15 +56,26 @@ export async function fetchJobWalks(db: SupabaseClient<Database>): Promise<JobWa
   )
 }
 
+// The walks someone is on and not yet an estimate: booked ones by their visit, then the rest by walk day.
+export const myWalksKey = (userId: string) => ['job-walks', 'mine', userId] as const
+export async function fetchMyWalks(db: SupabaseClient<Database>, userId: string): Promise<JobWalkRow[]> {
+  const { data, error } = await db.from('job_walks').select('*, on:job_walk_assignees!inner(user_id)').eq('on.user_id', userId).neq('status', 'converted')
+    .order('visit_starts_at', { ascending: true, nullsFirst: false }).order('walk_date').order('id').limit(50)
+  if (error) throw error
+  return data
+}
+
 export async function fetchJobWalkDetail(db: SupabaseClient<Database>, id: string): Promise<JobWalkDetail> {
-  const [walkRes, itemsRes, photosRes] = await Promise.all([
+  const [walkRes, itemsRes, photosRes, peopleRes] = await Promise.all([
     db.from('job_walks').select('*').eq('id', id).single(),
     db.from('job_walk_items').select('*').eq('walk_id', id).order('sort_order').order('created_at'),
     db.from('job_walk_photos').select('*').eq('walk_id', id).order('created_at', { ascending: false }),
+    db.from('job_walk_assignees').select('user_id').eq('walk_id', id).order('created_at'),
   ])
   if (walkRes.error) throw walkRes.error
   if (itemsRes.error) throw itemsRes.error
   if (photosRes.error) throw photosRes.error
+  if (peopleRes.error) throw peopleRes.error
 
   const photos: WalkPhotoWithUrl[] = await Promise.all(
     photosRes.data.map(async (p) => {
@@ -75,7 +87,20 @@ export async function fetchJobWalkDetail(db: SupabaseClient<Database>, id: strin
     }),
   )
 
-  return { walk: walkRes.data, items: itemsRes.data, photos }
+  return { walk: walkRes.data, items: itemsRes.data, photos, assigneeIds: peopleRes.data.map((a) => a.user_id) }
+}
+
+// Office and supervisors only (RLS). Adding someone already on the walk changes nothing and tells nobody again.
+export async function addWalkAssignees(db: SupabaseClient<Database>, walkId: string, userIds: string[]): Promise<void> {
+  if (!userIds.length) return
+  const { error } = await db.from('job_walk_assignees')
+    .upsert(userIds.map((user_id) => ({ walk_id: walkId, user_id })), { onConflict: 'walk_id,user_id', ignoreDuplicates: true })
+  if (error) throw error
+}
+
+export async function removeWalkAssignee(db: SupabaseClient<Database>, walkId: string, userId: string): Promise<void> {
+  const { error } = await db.from('job_walk_assignees').delete().eq('walk_id', walkId).eq('user_id', userId)
+  if (error) throw error
 }
 
 export async function createJobWalk(

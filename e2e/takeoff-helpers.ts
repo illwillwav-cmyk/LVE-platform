@@ -96,5 +96,6 @@ export async function clickPage(page: Page, p: Pt, g: PageGeom = E): Promise<voi
   await page.mouse.click(box.x + x, box.y + y)
 }
 
-// The nav's save indicator holds two spans and the locked banner is also a status, so it is scoped and matched loosely.
-export const expectSaved = (page: Page) => expect(page.getByRole('navigation').getByRole('status')).toContainText('All changes saved')
+// The save indicator (the sidebar, or the phone's top bar) holds two spans and the locked banner is also a status, so it is
+// scoped and matched loosely.
+export const expectSaved = (page: Page) => expect(page.locator('nav, header').getByRole('status')).toContainText('All changes saved')

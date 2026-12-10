@@ -1,5 +1,6 @@
 'use client'
 
+import { hasInstruction } from '@/lib/task-instructions'
 import { Badge } from '@/components/ui/badge'
 import {
   closestCorners, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors,
@@ -61,6 +62,11 @@ function TaskCard({ task, profiles, today, showJob, jobHref, lineItems, onStatus
         {task.punch && <Badge variant="outline">Punch</Badge>}
       </div>
       {task.status === 'blocked' && <span className="text-xs break-words text-ink-muted">{task.blockedBy?.reason ?? 'No reason recorded'}</span>}
+      {hasInstruction(task) && (
+        <span title={task.special_instruction} className="mt-0.5 line-clamp-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs break-words whitespace-pre-wrap text-amber-950">
+          <b>Special instruction:</b> {task.special_instruction}
+        </span>
+      )}
       {showJob && (
         <Link href={jobHref(task.job.id)} className="self-start text-xs text-ink-muted underline" onClick={stop} onMouseDown={stop} onTouchStart={stop} onKeyDown={stop}>
           {jobLabel(task.job.job_number, task.job.phase_no)} · {task.job.title}

@@ -214,10 +214,9 @@ for (const { viewport, hasTouch } of sizes) {
     await expect(page.getByRole('link', { name: /^E-\d+$/ }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: /^Phase 1 · E-\d+$/ })).toBeVisible()
     await noSidewaysScroll(page, 'estimates pipeline')
-    // Laptop and wider: the grouped sidebar with Sign out. Narrower: slim top bar with Menu opening the sheet.
+    // Laptop and wider: the grouped sidebar with Sign out. Narrower: the bottom bar with Menu opening the full-screen sheet.
     const main = page.getByRole('navigation', { name: 'Main navigation' })
     if (viewport.width >= 1024) {
-      await main.getByRole('button', { name: 'Other pages' }).click() // Purchasing lives there, closed on Estimates
       for (const name of ['Home', 'Estimates', 'Jobs', 'Purchasing']) {
         await main.getByRole('link', { name, exact: true }).scrollIntoViewIfNeeded() // the open group can run past a short laptop's list
         await expect.soft(main.getByRole('link', { name, exact: true }), `sidebar link ${name}`).toBeInViewport({ ratio: 1 })
@@ -225,18 +224,18 @@ for (const { viewport, hasTouch } of sizes) {
       await expect.soft(main.getByRole('button', { name: 'Sign out' }), 'Sign out').toBeInViewport({ ratio: 1 })
     } else {
       await expect.soft(main.getByRole('button', { name: 'Menu', exact: true }), 'Menu').toBeInViewport({ ratio: 1 })
-      // The sheet replaces the old bottom bar: every group's pages are reachable from it at this width.
+      // Every group's pages are reachable from the sheet at this width.
       await main.getByRole('button', { name: 'Menu', exact: true }).click()
       const sheet = page.getByRole('dialog', { name: 'Navigation menu' })
-      await sheet.getByRole('button', { name: 'Other pages' }).click() // the rest of the pages, closed on Estimates
-      for (const name of ['Home', 'Estimates', 'Job walks', 'Jobs', 'Schedule', 'Purchasing', 'Items', 'Settings']) {
+      for (const name of ['Home', 'Estimates', 'Jobs', 'Schedule', 'Purchasing', 'Items', 'Settings']) {
         await sheet.getByRole('link', { name, exact: true }).scrollIntoViewIfNeeded()
         await expect.soft(sheet.getByRole('link', { name, exact: true }), `menu sheet ${name}`).toBeInViewport({ ratio: 1 })
       }
       await page.keyboard.press('Escape')
       await expect(sheet).toHaveCount(0)
     }
-    const status = (await main.getByRole('status').boundingBox())!
+    // The save status sits in the sidebar, or in the top bar below 1024 px.
+    const status = (await (viewport.width >= 1024 ? main : page.getByRole('banner')).getByRole('status').boundingBox())!
     expect.soft(status.height, 'the save status stays on one line').toBeLessThan(40)
     await page.getByLabel('Status').first().click()
     await insideWindow(page, menu, 'pipeline status menu')

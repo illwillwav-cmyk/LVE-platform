@@ -160,7 +160,7 @@ export function MaterialsList({ jobId, rows, mode, text = 'text-sm', ordering }:
   const bar = ordering && !ordering.readOnly && count > 0 && (
     // Under the list and stuck to the bottom of the screen, so the button is in reach while picking lines far down a long BOM.
     <div role="group" aria-label="Mark ordered"
-      className="sticky bottom-[env(safe-area-inset-bottom)] z-10 flex flex-wrap items-center gap-2 rounded-md border bg-card p-2 shadow-card">
+      className="sticky bottom-[var(--office-bar,env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-md border bg-card p-2 shadow-card">
       <span className="text-sm font-medium">{count} selected</span>
       <Input
         aria-label="Order note (optional)"

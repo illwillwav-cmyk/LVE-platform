@@ -163,21 +163,23 @@ export function medianHoursByType(
 }
 
 type ItemRow = Database['public']['Tables']['items']['Row']
-export type CapacityField = 'ports' | 'poe_watts' | 'poe_draw_w' | 'channels' | 'outputs' | 'amps' | 'doors'
+export type CapacityField = 'ports' | 'poe_watts' | 'poe_draw_w' | 'channels' | 'outputs' | 'amps' | 'doors' | 'hfov_deg'
 const capacityLabels: Record<CapacityField, string> = {
   ports: 'ports', poe_watts: 'PoE watts', poe_draw_w: 'PoE draw (W)', channels: 'channels', outputs: 'outputs', amps: 'amps', doors: 'doors',
+  hfov_deg: 'horizontal field of view',
 }
 // The numbers each capacity check (rules 2, 3, 6, 9, 11) reads from an item of that type.
-const capacityNeeds: Partial<Record<DeviceType, CapacityField[]>> = {
+const capacityNeeds: Partial<Record<DeviceType, Exclude<CapacityField, 'hfov_deg'>[]>> = {
   poe_switch: ['ports', 'poe_watts'], poe_injector: ['poe_watts'], camera: ['poe_draw_w'], wap: ['poe_draw_w'], nvr: ['channels'], nvr_licence: ['channels'],
   lock_power_supply: ['amps', 'outputs'], electric_strike: ['amps'], maglock: ['amps'], access_controller: ['doors'],
   patch_panel: ['ports'],
 }
 
 // The capacity numbers an item of this type holds: what the checks read, and an access controller's own
-// power numbers (read when it is self-powered), so the item form shows them and keeps no others.
+// power numbers (read when it is self-powered), and a camera's horizontal field of view (it starts a walk pin's view cone;
+// no check reads it), so the item form shows them and keeps no others.
 export const capacityFields = (type: DeviceType | null): CapacityField[] =>
-  type === 'access_controller' ? ['doors', 'outputs', 'amps'] : (type && capacityNeeds[type]) || []
+  type === 'access_controller' ? ['doors', 'outputs', 'amps'] : type === 'camera' ? [...capacityNeeds.camera!, 'hfov_deg'] : (type && capacityNeeds[type]) || []
 
 // Settings' "Can't check" list: active catalogue items missing a number a check needs.
 export function cantCheckList(items: Pick<ItemRow, 'name' | 'is_active' | 'device_type' | 'ports' | 'poe_watts' | 'poe_draw_w'

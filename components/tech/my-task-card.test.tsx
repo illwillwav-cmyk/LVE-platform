@@ -42,3 +42,12 @@ describe('MyTaskCard Studio look', () => {
     expect(html).toContain('href="?view=plans&amp;pin=pin1"')
   })
 })
+
+describe('MyTaskCard special instruction', () => {
+  it('shows the instruction in the amber box, apart from the description', () => {
+    const html = card('todo', { task: { ...task('todo'), description: 'Pull cable', special_instruction: 'Demo the OpenEye server' } as TaskRow })
+    expect(html).toMatch(/aria-label="Special instruction"[^>]*bg-amber-50/)
+    expect(html).toContain('Demo the OpenEye server')
+  })
+  it('has no box without one', () => expect(card('todo')).not.toContain('aria-label="Special instruction"'))
+})

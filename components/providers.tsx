@@ -67,7 +67,10 @@ export function Providers({ userId, viewAs = null, office = false, phoneBar = fa
           {children}
         </PermsProvider>
       </ViewAsProvider>
-      <Toaster {...(phoneBar ? { position: 'top-center' as const, offset: { top: BELOW_HEADER }, mobileOffset: { top: BELOW_HEADER } } : {})} />
+      {/* office: above the phone/tablet bottom bar (--office-bar is 0 from 1024 px up) */}
+      <Toaster {...(phoneBar
+        ? { position: 'top-center' as const, offset: { top: BELOW_HEADER }, mobileOffset: { top: BELOW_HEADER } }
+        : { offset: { bottom: 'calc(var(--office-bar, 0px) + 24px)' }, mobileOffset: { bottom: 'calc(var(--office-bar, 0px) + 16px)' } })} />
     </QueryClientProvider>
   )
 }

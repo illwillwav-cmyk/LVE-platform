@@ -236,7 +236,7 @@ export function GuideEditor({ revisionId, userId, lead }: { revisionId: string; 
       </fieldset>
 
       {mine && (
-        <footer className="sticky bottom-0 flex flex-col gap-2 border-t bg-background py-3">
+        <footer className="sticky bottom-[var(--office-bar,0px)] flex flex-col gap-2 border-t bg-background py-3">
           {failed && (
             <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
               <span className="min-w-0 break-words">

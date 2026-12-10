@@ -48,7 +48,7 @@ export async function fetchTasks(db: SupabaseClient<Database>, jobId?: string): 
 
 export type TaskEdit =
   | { type: 'task.add'; task: Task }
-  | { type: 'task.update'; id: string; patch: Partial<Pick<TaskRow, 'title' | 'description' | 'status' | 'priority' | 'due_date' | 'sort_order' | 'requires_photo' | 'progress_total' | 'progress_unit'>> }
+  | { type: 'task.update'; id: string; patch: Partial<Pick<TaskRow, 'title' | 'description' | 'special_instruction' | 'status' | 'priority' | 'due_date' | 'sort_order' | 'requires_photo' | 'progress_total' | 'progress_unit'>> }
   | { type: 'task.delete'; id: string }
   | { type: 'task.assign'; id: string; userId: string }
   | { type: 'task.unassign'; id: string; userId: string }
@@ -102,7 +102,7 @@ export const atEnd = (tasks: Task[], task: Task): Task => ({ ...task, sort_order
 
 export function newTask(job: Task['job'], title: string, status: TaskStatus, tasks: Task[], userId: string): Task {
   return atEnd(tasks, {
-    id: crypto.randomUUID(), created_at: new Date().toISOString(), job_id: job.id, section_id: null, title, description: '',
+    id: crypto.randomUUID(), created_at: new Date().toISOString(), job_id: job.id, section_id: null, title, description: '', special_instruction: '',
     status, priority: 'normal', due_date: null, sort_order: 0, created_by: userId, requires_photo: false,
     progress_done: 0, progress_total: null, progress_unit: '', milestone_id: null, punch: false,
     assigneeIds: [], job, budgetHours: null, blockedBy: null,

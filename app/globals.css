@@ -265,6 +265,15 @@ a, button, input, select, textarea, label, summary, [role='tab'], [role='menuite
   }
 }
 
+/* The office bottom bar (Nav, under 1024 px) is fixed: its height, so page padding, sticky bars and toasts sit above it. */
+@media (max-width: 1023.98px) {
+  :root:has([data-office-bar]) {
+    --office-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    --office-fab: calc(var(--office-bar) + 1rem); /* the plan's Drop-a-pin button, which already counts the safe area */
+    scroll-padding-bottom: var(--office-bar); /* focus and scroll-into-view stop above the bar, not under it */
+  }
+}
+
 /* Studio pages (StudioPage's data-studio): the mockup's 34 px buttons with 8 px corners and blue-grey tab trays.
    In the utilities layer and keyed on the size class itself, so a button given its own height (cn drops h-8 then)
    keeps it; Estimating has no data-studio and does not change. */

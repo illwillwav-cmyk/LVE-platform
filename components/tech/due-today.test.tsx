@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { DueToday, dueKind } from '@/components/tech/due-today'
+import { DueToday, dueKind, tickStarts } from '@/components/tech/due-today'
 import type { MyTaskRow } from '@/lib/tech'
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }))
@@ -31,5 +31,13 @@ describe('Due today', () => {
   })
   it('is not drawn when nothing is due', () => {
     expect(renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><DueToday rows={[row({ when: 'later' })]} /></QueryClientProvider>)).toBe('')
+  })
+})
+
+describe('Due today and special instructions', () => {
+  it('ticking a task not yet started passes its instruction popup first; finishing one in progress does not', () => {
+    expect(tickStarts(row({ status: 'todo' }))).toBe(true)
+    expect(tickStarts(row({ status: 'scheduled' }))).toBe(true)
+    expect(tickStarts(row({ status: 'in_progress' }))).toBe(false)
   })
 })

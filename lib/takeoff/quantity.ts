@@ -1,5 +1,5 @@
 // A line's takeoff quantity, computed the same way as private.takeoff_quantity in SQL. Pure.
-import { roundToScale } from '@/lib/money'
+import { roundToScale } from '@/lib/round'
 import type { Pt } from './geometry'
 
 export function polylineLength(points: Pt[]): number {

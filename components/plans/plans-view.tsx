@@ -222,7 +222,7 @@ function Sheets({ jobId, estimateId, role, readOnly, kinds = [], onDropPin, onOp
         {canDrop && !busy && (
           // Sticky in the plan's own column: over the plan's corner, and kept above the bottom bars only while the plan is on screen.
           <Button aria-label="Drop a pin" onClick={() => setChoosing(true)}
-            className="sticky bottom-[calc(var(--pin-fab-bottom,1rem)+env(safe-area-inset-bottom))] z-30 -mt-[4.25rem] mr-3 mb-3 size-14 self-end rounded-full bg-brand-red text-white shadow-pop hover:bg-brand-red/90 @4xl:hidden">
+            className="sticky bottom-[var(--office-fab,calc(var(--pin-fab-bottom,1rem)+env(safe-area-inset-bottom)))] z-30 -mt-[4.25rem] mr-3 mb-3 size-14 self-end rounded-full bg-brand-red text-white shadow-pop hover:bg-brand-red/90 @4xl:hidden">
             <Plus className="size-6" />
           </Button>
         )}

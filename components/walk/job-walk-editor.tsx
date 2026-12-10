@@ -9,6 +9,9 @@ import { toast } from 'sonner'
 import { PhotoMarkup } from '@/components/walk/photo-markup'
 import { WalkStatusChip } from '@/components/walk/job-walk-list'
 import { WalkBooking } from '@/components/walk/walk-booking'
+import { LiveInput, LiveTextarea } from '@/components/walk/live-field'
+import { useWalkLive } from '@/components/walk/use-walk-live'
+import { WalkPrints } from '@/components/walk/walk-prints'
 import { CustomerPicker } from '@/components/customer-picker'
 import { FlowBar } from '@/components/flow-bar'
 import { useThumbUrl } from '@/components/job/field-log'
@@ -18,7 +21,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { CARD, CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, PageHead, StudioCard } from '@/components/ui/studio-page'
 import { walkFlow } from '@/lib/flow'
 import { crewCatalogKey, fetchCrewCatalogItems } from '@/lib/inventory'
@@ -26,9 +28,10 @@ import {
   addJobWalkItem, convertJobWalkToEstimate, copyWalkPhotosToSite, deleteJobWalk, deleteJobWalkItem, deleteJobWalkPhoto,
   fetchJobWalkDetail, jobWalkKey, jobWalksKey, saveJobWalkPhotoMarkup, updateJobWalk, updateJobWalkItem, uploadJobWalkPhoto,
   WALK_CATEGORIES, WALK_STATUSES,
-  type JobWalkItemRow, type JobWalkPhotoRow, type WalkItemCategory, type WalkStatus,
+  type JobWalkDetail, type JobWalkItemRow, type JobWalkPhotoRow, type WalkItemCategory, type WalkStatus,
 } from '@/lib/job-walks'
 import { parseMarkup, type Mark } from '@/lib/walk-markup'
+import { changedFields, walkItemFields, type WalkItemForm } from '@/lib/walk-live'
 import { createClient } from '@/lib/supabase/client'
 import { captureLocation, mapsLink } from '@/lib/time'
 
@@ -57,9 +60,12 @@ export function JobWalkEditor({
   canConvert,
 }: {
   walkId: string
-  basePath: '/walks' | '/field/walks'
+  // '/my/walks' is the tech app: only a walk assigned to them (RLS), with no booking, assigning, convert, delete or
+  // customer picker (a tech reads no customers), and status only Walking site / Ready to quote.
+  basePath: '/walks' | '/field/walks' | '/my/walks'
   canConvert: boolean
 }) {
+  const tech = basePath === '/my/walks'
   const router = useRouter()
   const queryClient = useQueryClient()
   const cameraInputRef = useRef<HTMLInputElement>(null)
@@ -85,13 +91,19 @@ export function JobWalkEditor({
   const [mountNotes, setMountNotes] = useState('')
   const [estHours, setEstHours] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  // The item's fields when its edit began: a save sends only what changed since, so others' changes to it survive.
+  const [editingBase, setEditingBase] = useState<ReturnType<typeof walkItemFields> | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
   const descriptionRef = useRef<HTMLInputElement>(null)
 
   const load = useQuery({
     queryKey: jobWalkKey(walkId),
     queryFn: () => fetchJobWalkDetail(createClient(), walkId),
+    // No row (gone, or not assigned to me): say so at once instead of retrying.
+    retry: (n, e) => (e as { code?: string }).code !== 'PGRST116' && n < 3,
+    refetchOnWindowFocus: 'always',
   })
+  useWalkLive(walkId)
   const catalog = useQuery({
     queryKey: crewCatalogKey,
     queryFn: () => fetchCrewCatalogItems(createClient()),
@@ -115,15 +127,20 @@ export function JobWalkEditor({
     queryClient.invalidateQueries({ queryKey: jobWalksKey })
   }
 
+  // Only the fields given are sent, so two people editing different fields never overwrite each other.
   const patchWalk = useMutation({
     mutationFn: (patch: Parameters<typeof updateJobWalk>[2]) => updateJobWalk(createClient(), walkId, patch),
-    onSuccess: invalidate,
+    onSuccess: (row) => {
+      queryClient.setQueryData<JobWalkDetail>(jobWalkKey(walkId), (d) => d && { ...d, walk: row })
+      invalidate()
+    },
     onError: () => toast.error('Couldn’t save walk details'),
   })
 
   // One form adds an item or, with editingId set, saves changes to one; resetForm empties it either way.
   function resetForm() {
     setEditingId(null)
+    setEditingBase(null)
     setSelectedItemId(null)
     setCatalogSearch('')
     setDescription('')
@@ -137,20 +154,29 @@ export function JobWalkEditor({
     setEstHours('')
   }
 
+  const itemForm = (item: JobWalkItemRow): WalkItemForm => ({
+    itemId: item.item_id, category: item.category as WalkItemCategory, locationLabel: item.location_label, description: item.description,
+    manufacturer: item.manufacturer, partNumber: item.part_number, unit: item.unit || 'ea', quantity: String(Number(item.quantity)),
+    cableRunFt: item.cable_run_ft != null ? String(Number(item.cable_run_ft)) : '', mountNotes: item.mount_notes,
+    estHours: Number(item.est_hours) ? String(Number(item.est_hours)) : '',
+  })
+
   function editItem(item: JobWalkItemRow) {
+    const f = itemForm(item)
     setEditingId(item.id)
-    setCategory(item.category as WalkItemCategory)
-    setSelectedItemId(item.item_id)
+    setEditingBase(walkItemFields(f))
+    setCategory(f.category)
+    setSelectedItemId(f.itemId)
     setCatalogSearch('')
-    setDescription(item.description)
-    setManufacturer(item.manufacturer)
-    setPartNumber(item.part_number)
-    setUnit(item.unit || 'ea')
-    setLocationLabel(item.location_label)
-    setQuantity(String(Number(item.quantity)))
-    setCableRunFt(item.cable_run_ft != null ? String(Number(item.cable_run_ft)) : '')
-    setMountNotes(item.mount_notes)
-    setEstHours(Number(item.est_hours) ? String(Number(item.est_hours)) : '')
+    setDescription(f.description)
+    setManufacturer(f.manufacturer)
+    setPartNumber(f.partNumber)
+    setUnit(f.unit)
+    setLocationLabel(f.locationLabel)
+    setQuantity(f.quantity)
+    setCableRunFt(f.cableRunFt)
+    setMountNotes(f.mountNotes)
+    setEstHours(f.estHours)
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
@@ -163,29 +189,27 @@ export function JobWalkEditor({
   const addItem = useMutation({
     mutationFn: () => {
       if (!description.trim()) throw new Error('Enter a device or material description')
-      const fields = {
-        item_id: selectedItemId,
-        category,
-        location_label: locationLabel.trim(),
-        description: description.trim(),
-        manufacturer: manufacturer.trim(),
-        part_number: partNumber.trim(),
-        unit: unit.trim() || 'ea',
-        quantity: Math.max(0, Number(quantity) || 1),
-        cable_run_ft: cableRunFt ? Math.max(0, Number(cableRunFt) || 0) : null,
-        mount_notes: mountNotes.trim(),
-        est_hours: Math.max(0, Number(estHours) || 0),
-      }
-      return editingId
-        ? updateJobWalkItem(createClient(), editingId, fields)
-        : addJobWalkItem(createClient(), { ...fields, walk_id: walkId, sort_order: (load.data?.items.length ?? 0) + 1 })
+      const fields = walkItemFields({
+        itemId: selectedItemId, category, locationLabel, description, manufacturer, partNumber, unit, quantity, cableRunFt, mountNotes, estHours,
+      })
+      if (!editingId) return addJobWalkItem(createClient(), { ...fields, walk_id: walkId, sort_order: (load.data?.items.length ?? 0) + 1 })
+      const patch = editingBase ? changedFields(editingBase, fields) : fields
+      return Object.keys(patch).length ? updateJobWalkItem(createClient(), editingId, patch) : Promise.resolve(null)
     },
     onSuccess: () => {
       invalidate()
       toast.success(editingId ? 'Item saved' : 'Added to job walk')
       resetForm()
     },
-    onError: (e: Error) => toast.error(e.message || 'Couldn’t save item'),
+    onError: (e: Error & { code?: string }) => {
+      // Removed by someone else while being edited here: what was typed stays, and saves as a new item.
+      if (editingId && e.code === 'PGRST116') {
+        setEditingId(null)
+        setEditingBase(null)
+        return void toast.error('Someone removed this item. Add to Walk saves what you typed as a new one.')
+      }
+      toast.error(e.message || 'Couldn’t save item')
+    },
   })
 
   const removeItem = useMutation({
@@ -276,7 +300,7 @@ export function JobWalkEditor({
   if (!load.data) return <p className={`${CARD} text-sm text-ink-muted max-sm:text-base`}>Loading job walk…</p>
 
   const { walk, items, photos } = load.data
-  const phone = basePath === '/field/walks'
+  const phone = basePath !== '/walks'
   const gpsUrl = mapsLink(walk.lat, walk.lng)
 
   const matches = catalogSearch.trim().length >= 2
@@ -297,7 +321,7 @@ export function JobWalkEditor({
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       <WalkStatusChip status={walk.status} className="max-sm:h-8 max-sm:text-base" />
-      <Button
+      {!tech && <Button
         size="sm"
         variant="ghost"
         className="max-lg:min-h-11! max-sm:text-base"
@@ -305,12 +329,12 @@ export function JobWalkEditor({
         onClick={() => confirm('Delete this job walk and all its photos/items?') && removeWalk.mutate()}
       >
         Delete
-      </Button>
+      </Button>}
     </div>
   )
   // The field page is a phone page (LargeTitle); the office page sits in StudioPage with the Studio page head.
   const head = phone ? (
-    <LargeTitle back={{ href: basePath, label: 'Job walks' }} title={walk.title} actions={actions} />
+    <LargeTitle back={tech ? { href: '/my', label: 'Today' } : { href: basePath, label: 'Job walks' }} title={walk.title} actions={actions} />
   ) : (
     <PageHead
       eyebrow={<Link href={basePath} className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-ink2 hover:text-ink max-lg:min-h-11! pointer-coarse:min-h-11!"><ChevronLeft className="size-3.5" aria-hidden />All Job Walks</Link>}
@@ -322,13 +346,13 @@ export function JobWalkEditor({
   return (
     <div className="flex flex-col gap-5">
       {head}
-      <FlowBar
+      {!tech && <FlowBar
         flow={flow}
         busy={convert.isPending}
         onAction={(action) => {
           if (action === 'convert') convert.mutate()
         }}
-      />
+      />}
 
       {/* Site Info Card */}
       <StudioCard title="Walk details">
@@ -336,12 +360,11 @@ export function JobWalkEditor({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Label className="max-sm:text-base" htmlFor="walk-title">Walk Title</Label>
-            <Input
+            <LiveInput
               id="walk-title"
-              key={walk.title}
               className="h-11 text-base font-medium"
-              defaultValue={walk.title}
-              onBlur={(e) => e.target.value !== walk.title && patchWalk.mutate({ title: e.target.value })}
+              value={walk.title}
+              onSave={(v) => patchWalk.mutateAsync({ title: v })}
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -350,37 +373,36 @@ export function JobWalkEditor({
               id="walk-status"
               className="h-11 rounded-md border border-line bg-surface px-3 text-base"
               value={walk.status}
+              disabled={tech && walk.status === 'converted'}
               onChange={(e) => patchWalk.mutate({ status: e.target.value as WalkStatus })}
             >
-              {WALK_STATUSES.map((s) => (
+              {WALK_STATUSES.filter((s) => !tech || s.value !== 'converted' || walk.status === 'converted').map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1 sm:col-span-2">
+          {!tech && <div className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-sm font-medium max-sm:text-base">Customer and site</span>
             <CustomerPicker touch value={{ customerId: walk.customer_id, propertyId: walk.property_id }} refresh={basePath === '/walks'}
               onChange={(v) => patchWalk.mutate({ customer_id: v.customerId, property_id: v.propertyId, customer_name: v.customerName,
                 ...(v.siteAddress ? { site_address: v.siteAddress } : {}) })} />
-          </div>
+          </div>}
           <div className="flex flex-col gap-1">
             <Label className="max-sm:text-base" htmlFor="walk-customer">Customer / Prospect</Label>
-            <Input
+            <LiveInput
               id="walk-customer"
-              key={walk.customer_name}
               className="h-11 text-base"
-              defaultValue={walk.customer_name}
-              onBlur={(e) => e.target.value !== walk.customer_name && patchWalk.mutate({ customer_name: e.target.value })}
+              value={walk.customer_name}
+              onSave={(v) => patchWalk.mutateAsync({ customer_name: v })}
             />
           </div>
           <div className="flex flex-col gap-1">
             <Label className="max-sm:text-base" htmlFor="walk-contact">Site Contact &amp; Phone</Label>
-            <Input
+            <LiveInput
               id="walk-contact"
-              key={walk.site_contact}
               className="h-11 text-base"
-              defaultValue={walk.site_contact}
-              onBlur={(e) => e.target.value !== walk.site_contact && patchWalk.mutate({ site_contact: e.target.value })}
+              value={walk.site_contact}
+              onSave={(v) => patchWalk.mutateAsync({ site_contact: v })}
             />
           </div>
           <div className="flex flex-col gap-1 sm:col-span-2">
@@ -398,12 +420,11 @@ export function JobWalkEditor({
                 </Button>
               </div>
             </div>
-            <Input
+            <LiveInput
               id="walk-addr"
-              key={walk.site_address}
               className="h-11 text-base"
-              defaultValue={walk.site_address}
-              onBlur={(e) => e.target.value !== walk.site_address && patchWalk.mutate({ site_address: e.target.value })}
+              value={walk.site_address}
+              onSave={(v) => patchWalk.mutateAsync({ site_address: v })}
             />
           </div>
         </div>
@@ -411,31 +432,31 @@ export function JobWalkEditor({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <Label className="max-sm:text-base" htmlFor="walk-scope">Scope of Work Notes</Label>
-            <Textarea
+            <LiveTextarea
               id="walk-scope"
-              key={walk.scope_notes}
               rows={3}
-              defaultValue={walk.scope_notes}
+              value={walk.scope_notes}
               placeholder="Camera views requested, door hardware, head-end rack location, VMS details..."
-              onBlur={(e) => e.target.value !== walk.scope_notes && patchWalk.mutate({ scope_notes: e.target.value })}
+              onSave={(v) => patchWalk.mutateAsync({ scope_notes: v })}
             />
           </div>
           <div className="flex flex-col gap-1">
             <Label className="max-sm:text-base" htmlFor="walk-cond">Site Conditions / Access / Lift</Label>
-            <Textarea
+            <LiveTextarea
               id="walk-cond"
-              key={walk.site_conditions}
               rows={3}
-              defaultValue={walk.site_conditions}
+              value={walk.site_conditions}
               placeholder="Ceiling height, scissor lift needed, plenum vs non-plenum, existing conduit, hours of access..."
-              onBlur={(e) => e.target.value !== walk.site_conditions && patchWalk.mutate({ site_conditions: e.target.value })}
+              onSave={(v) => patchWalk.mutateAsync({ site_conditions: v })}
             />
           </div>
         </div>
       </div>
       </StudioCard>
 
-      <WalkBooking key={`${walk.visit_starts_at}-${walk.visit_ends_at}-${walk.visit_assignee_id}`} walk={walk} onSaved={invalidate} />
+      {!tech && <WalkBooking key={`${walk.visit_starts_at}-${walk.visit_ends_at}`} walk={walk} assigneeIds={load.data.assigneeIds ?? []} onSaved={invalidate} />}
+
+      <WalkPrints walkId={walkId} readOnly={walk.status === 'converted'} />
 
       {/* Camera & Site Photos Section */}
       {/* CARD_FRAME, not StudioCard: the region keeps its own name while the title carries the count. */}

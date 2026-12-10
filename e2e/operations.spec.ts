@@ -23,8 +23,13 @@ test('a job walk carries its customer, site and photos into the estimate', async
     await expect(page.getByLabel('Site', { exact: true })).toBeVisible({ timeout: 1000 })
   }).toPass()
   await page.getByPlaceholder(/Walk title/).fill('Lobby cameras walk')
+  // who walks it is picked while setting the walk up, not after
+  await page.getByRole('button', { name: 'Assigned to: nobody' }).click()
+  await page.getByRole('checkbox', { name: 'Dev Tech' }).check()
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Start Walk & Capture' }).click()
   await expect(page).toHaveURL(/\/walks\/[0-9a-f-]+$/)
+  await expect(page.getByRole('button', { name: /^Assigned to: .*Dev Tech/ })).toBeVisible()
   const walkUrl = page.url()
 
   await page.locator('section[aria-label="Site photos"] input[type=file]').nth(1).setInputFiles(png('lobby.png'))

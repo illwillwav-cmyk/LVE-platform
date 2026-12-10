@@ -31,6 +31,7 @@ import { ProblemSend, RoadblockForm } from '@/components/tech/roadblock-form'
 import { RoadblockList } from '@/components/tech/roadblock-list'
 import { ScopeOfWork } from '@/components/tech/scope-of-work'
 import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
+import { useInstructionGate } from '@/components/tech/special-instruction'
 import { TodayLists } from '@/components/tech/today-list'
 import { SiteLogins } from '@/components/vault/site-logins'
 import { ActionBar } from '@/components/tech/ui/action-bar'
@@ -51,6 +52,8 @@ import { fetchMyJob, fetchMyJobs, localToday, myJobKey, myJobsKey } from '@/lib/
 import type { TaskRow } from '@/lib/tasks'
 import { elapsedLabel, fetchMyTime, myTimeKey } from '@/lib/time'
 import { phoneFrom, todayCards } from '@/lib/today'
+
+const NO_TASKS: TaskRow[] = []
 
 const TABS = [
   { id: 'tasks', label: 'Tasks' },
@@ -102,7 +105,8 @@ export default function MyJobPage({
   const [today] = useState(localToday)
   const now = useNow()
   const viewAs = useViewAs()
-  const load = useQuery({ queryKey: myJobKey(id), queryFn: () => fetchMyJob(createClient(), id, viewAs?.id), refetchInterval: 5 * 60_000 })
+  // Reloads every minute and on coming back to the app, so an instruction the office adds meanwhile pops (offline: paused).
+  const load = useQuery({ queryKey: myJobKey(id), queryFn: () => fetchMyJob(createClient(), id, viewAs?.id), refetchInterval: 60_000, refetchOnWindowFocus: 'always' })
   // One wave with the job: row-level security gives these nothing for a job the tech can't see, and `load` shows that.
   const log = useQuery(fieldLogQuery(id))
   // Viewing as a tech (office, read only): `who` is the tech, for what is shown; `me` (who acts: check-in, notes,
@@ -129,6 +133,8 @@ export default function MyJobPage({
     enabled: Boolean(load.data?.job.property_id),
     staleTime: 5 * 60_000,
   })
+  // Special instructions on my tasks: pop on opening the job and on Start, once a day each (never in View as).
+  const instructions = useInstructionGate({ jobId: id, tasks: load.data?.tasks ?? NO_TASKS, me, enabled: !!load.data })
 
   if (load.data === undefined) {
     return load.isError ? <LoadError phone what="the job" onRetry={() => load.refetch()} /> : <p className="text-base text-ink-muted">Loading…</p>
@@ -157,7 +163,7 @@ export default function MyJobPage({
   const card = (t: TaskRow) => (
     <MyTaskCard key={t.id} task={t} today={today} userId={who!} photos={taskPhotos.filter((p) => p.task_id === t.id)} guides={taskGuides[t.id] ?? []}
       lineItems={taskLineItems?.[t.id] ?? []} roadblocks={(roadblocks.data ?? []).filter((r) => r.task_id === t.id && r.status === 'open')}
-      code={taskCode.get(t.id)} problemCodes={problemCodes} />
+      code={taskCode.get(t.id)} problemCodes={problemCodes} onStart={(start) => instructions.gate(t, start)} />
   )
   const plans = tab === 'plans'   // Plans get the whole width on a desktop or Surface: no Today list beside the drawing.
 
@@ -252,6 +258,7 @@ export default function MyJobPage({
   return (
     // On Plans from 1024 px the right column goes, so the plan gets the wide three-pane layout.
     <AppShell left={plans ? undefined : leftColumn} right={plans ? undefined : rightColumn} wide={plans}>
+      {instructions.modal}
       <div className="flex flex-col gap-4 pb-64 text-base lg:pb-4 [&_button]:scroll-mb-60 [&_a]:scroll-mb-60">
         {load.isError ? <LoadError phone saved what="the job" onRetry={() => load.refetch()} /> : null}
         <div className="flex min-h-11 items-center justify-between gap-2 lg:justify-end">

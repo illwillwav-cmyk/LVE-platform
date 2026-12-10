@@ -13,7 +13,7 @@ import { isOverdue, type TaskRow } from '@/lib/tasks'
 type JobRow = Database['public']['Tables']['jobs']['Row']
 
 export interface MyJobCard { id: string; job_number: number; phase_no: number | null; title: string; customer_name: string; site_address: string; site_contact?: string;
-  tasks: Pick<TaskRow, 'id' | 'title' | 'status' | 'priority' | 'due_date' | 'requires_photo' | 'progress_total'>[] }
+  tasks: (Pick<TaskRow, 'id' | 'title' | 'status' | 'priority' | 'due_date' | 'requires_photo' | 'progress_total'> & Partial<Pick<TaskRow, 'special_instruction'>>)[] }
 export const myJobsKey = ['my', 'jobs'] as const
 export const myJobKey = (id: string) => ['my', 'job', id] as const
 export const myNameKey = ['my', 'name'] as const
@@ -62,7 +62,7 @@ export async function fetchMyJobs(db: SupabaseClient<Database>, viewAs?: string)
   const [jobs, tasks, on] = await Promise.all([
     fetchAll((from, to) => db.from('jobs').select('id, job_number, phase_no, title, customer_name, site_address, site_contact, status')
       .eq('status', 'active').order('id').range(from, to)),
-    fetchAll((from, to) => db.from('tasks').select('id, job_id, title, status, priority, due_date, sort_order, requires_photo, progress_total, task_assignees!inner(user_id)')
+    fetchAll((from, to) => db.from('tasks').select('id, job_id, title, status, priority, due_date, sort_order, requires_photo, progress_total, special_instruction, task_assignees!inner(user_id)')
       .eq('task_assignees.user_id', me).neq('status', 'done').order('id').range(from, to)),
     viewAs ? jobsOn(db, viewAs) : null,
   ])
@@ -81,7 +81,7 @@ export const localToday = phoenixToday
 
 // Active jobs, newest number first. Each job's open tasks: overdue first, then by due date (no date last), then sort_order.
 export function myJobCards(jobs: (Pick<JobRow, 'id' | 'job_number' | 'phase_no' | 'title' | 'customer_name' | 'site_address' | 'status'> & { site_contact?: string })[],
-  tasks: (Pick<TaskRow, 'id' | 'job_id' | 'title' | 'status' | 'priority' | 'due_date' | 'sort_order'> & Partial<Pick<TaskRow, 'requires_photo' | 'progress_total'>>)[], today: string): MyJobCard[] {
+  tasks: (Pick<TaskRow, 'id' | 'job_id' | 'title' | 'status' | 'priority' | 'due_date' | 'sort_order'> & Partial<Pick<TaskRow, 'requires_photo' | 'progress_total' | 'special_instruction'>>)[], today: string): MyJobCard[] {
   return jobs.filter((job) => job.status === 'active').sort((a, b) => b.job_number - a.job_number || (a.phase_no ?? 0) - (b.phase_no ?? 0))
     .map(({ id, job_number, phase_no, title, customer_name, site_address, site_contact }) => ({
       id, job_number, phase_no, title, customer_name, site_address, site_contact,
@@ -89,12 +89,12 @@ export function myJobCards(jobs: (Pick<JobRow, 'id' | 'job_number' | 'phase_no' 
         .sort((a, b) => Number(isOverdue(b, today)) - Number(isOverdue(a, today))
           || (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || a.sort_order - b.sort_order)
         .map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority, due_date: t.due_date,
-          requires_photo: t.requires_photo ?? false, progress_total: t.progress_total ?? null })),
+          requires_photo: t.requires_photo ?? false, progress_total: t.progress_total ?? null, special_instruction: t.special_instruction ?? '' })),
     }))
 }
 
 export interface MyTaskRow { id: string; title: string; status: TaskRow['status']; priority: TaskRow['priority']; due_date: string | null;
-  requires_photo: boolean; progress_total: number | null
+  requires_photo: boolean; progress_total: number | null; special_instruction?: string
   jobId: string; jobNumber: number; jobPhase: number | null; when: 'overdue' | 'today' | 'later' | 'undated' }
 const WHEN: MyTaskRow['when'][] = ['overdue', 'today', 'later', 'undated']
 

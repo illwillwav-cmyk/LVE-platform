@@ -1,5 +1,6 @@
 'use client'
 
+import { hasInstruction } from '@/lib/task-instructions'
 import { Badge } from '@/components/ui/badge'
 import { ChevronDownIcon, ChevronRightIcon, Package } from 'lucide-react'
 import Link from 'next/link'
@@ -189,6 +190,11 @@ export function TaskList({ tasks, allTasks, job, profiles, me, dispatch, jobHref
                           </button>
                         )}
                         {t.punch && <Badge variant="outline">Punch</Badge>}
+                        {hasInstruction(t) && (
+                          <span title={t.special_instruction} className="mt-0.5 line-clamp-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs break-words whitespace-pre-wrap text-amber-950">
+                            <b>Special instruction:</b> {t.special_instruction}
+                          </span>
+                        )}
                         {t.status === 'blocked' && <span className="text-xs break-words text-ink-muted">{t.blockedBy?.reason ?? 'No reason recorded'}</span>}
                         {!job && (
                           <Link href={jobHref(t.job.id)} className="text-xs text-ink-muted underline">

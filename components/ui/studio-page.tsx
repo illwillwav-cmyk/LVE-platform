@@ -64,13 +64,14 @@ export function StudioCard({ title, count, actions, children, className, as: Tag
   )
 }
 
-// The grey Studio canvas for an office page. The negative margins cancel <main>'s padding (p-3 pb-6 sm:p-4 lg:p-6)
+// The grey Studio canvas for an office page. The negative margins cancel <main>'s padding (p-3 pb-6 sm:p-4 lg:p-6, plus
+// --office-bar at the bottom under 1024 px, so the grey runs under the phone bottom bar)
 // and the padding puts it back, so the grey reaches the shell's edges; the min height fills the view under the
 // header (56 px on a phone, 48 px on a desktop). Never used on the estimate pages.
 export function StudioPage({ children, className }: { children: ReactNode; className?: string }) {
   return (
     // data-studio scopes the mockup's button and tab sizes (globals.css) to Studio pages, so Estimating is untouched.
-    <div data-studio="" className={cn('-m-3 -mb-6 flex min-h-[calc(100dvh-3.5rem)] flex-col gap-4 bg-page p-3 pb-6 sm:-m-4 sm:p-4 lg:-m-6 lg:min-h-[calc(100dvh-3rem)] lg:p-6', className)}>
+    <div data-studio="" className={cn('-m-3 -mb-[calc(var(--office-bar,0px)+1.5rem)] flex min-h-[calc(100dvh-3.5rem)] flex-col gap-4 bg-page p-3 pb-[calc(var(--office-bar,0px)+1.5rem)] sm:-m-4 sm:-mb-[calc(var(--office-bar,0px)+1rem)] sm:p-4 sm:pb-[calc(var(--office-bar,0px)+1rem)] lg:-m-6 lg:min-h-[calc(100dvh-3rem)] lg:p-6', className)}>
       {children}
     </div>
   )

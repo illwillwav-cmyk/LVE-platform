@@ -8,20 +8,22 @@ import { GROUPED, Section } from '@/components/tech/today-list'
 import { StatusChip } from '@/components/ui/status-chip'
 import { jobLabel } from '@/lib/job-common'
 import { createClient } from '@/lib/supabase/client'
+import { startsTask } from '@/lib/task-instructions'
 import { myJobKey, myJobsKey, setMyTaskStatus, type MyJobCard, type MyTaskRow } from '@/lib/tech'
 import { dueToday } from '@/lib/today'
 
 // Crew-safe: no money import. Today's "Due today": the tech's tasks due today or overdue. A round 44 px box sends a task
 // for review (Finished) with a 5 s Undo; a task that has counts opens its card (the count stepper) instead; a blocked
 // task or one that needs a photo first just links to the job. Inside the page's View as fieldset, so disabled there.
-export function DueToday({ rows, className }: { rows: MyTaskRow[]; className?: string }) {
+// `gate`: ticking a task not yet started first passes its special instruction's popup (useInstructionGate).
+export function DueToday({ rows, className, gate }: { rows: MyTaskRow[]; className?: string; gate?: (taskId: string, then: () => void) => void }) {
   const due = dueToday(rows)
   if (due.rows.length === 0) return null
   return (
     <Section title="Due today" className={className}>
       <p className="-mt-1 text-ink-muted"><span className="font-mono">{due.finished} of {due.rows.length}</span> finished</p>
       <ul className={GROUPED}>
-        {due.rows.map((r) => <DueRow key={r.id} row={r} />)}
+        {due.rows.map((r) => <DueRow key={r.id} row={r} gate={gate} />)}
       </ul>
     </Section>
   )
@@ -32,7 +34,10 @@ export type DueKind = 'tick' | 'count' | 'blocked' | 'photo'
 export const dueKind = (r: Pick<MyTaskRow, 'status' | 'requires_photo' | 'progress_total'>): DueKind =>
   r.status === 'blocked' ? 'blocked' : r.requires_photo && r.status !== 'review' ? 'photo' : r.progress_total !== null && r.status !== 'review' ? 'count' : 'tick'
 
-function DueRow({ row }: { row: MyTaskRow }) {
+// Finished on a task still To do starts it too, so its instruction must be read first.
+export const tickStarts = (r: Pick<MyTaskRow, 'status'>) => startsTask(r.status, 'review')
+
+function DueRow({ row, gate }: { row: MyTaskRow; gate?: (taskId: string, then: () => void) => void }) {
   const queryClient = useQueryClient()
   const save = useMutation({
     mutationFn: (status: 'review' | 'in_progress') => setMyTaskStatus(createClient(), row.id, status),
@@ -54,7 +59,12 @@ function DueRow({ row }: { row: MyTaskRow }) {
     <li className="flex min-h-[52px] items-center gap-2 pr-2 pl-2" data-due-row={kind}>
       {kind === 'tick' ? (
         <button type="button" role="checkbox" aria-checked={checked} aria-label={`Finished: ${row.title}`} className={round}
-          onClick={() => save.mutate(checked ? 'in_progress' : 'review')}>
+          onClick={() => {
+            if (checked) return save.mutate('in_progress')
+            const finish = () => save.mutate('review')
+            if (gate && tickStarts({ status })) gate(row.id, finish)
+            else finish()
+          }}>
           <span aria-hidden className={`grid size-[26px] place-items-center rounded-full border-2 ${checked ? 'border-status-done bg-status-done text-white' : 'border-line2'}`}>
             {checked ? <Check className="size-4 stroke-[3]" /> : null}
           </span>

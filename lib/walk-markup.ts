@@ -1,7 +1,9 @@
 // Job walk photo markup (design 2026-12-03): the marks drawn on a walk photo, stored as fractions (0–1) of the photo's
 // width and height so they redraw at any size. Crew-safe: no money.
+import { cloudPath } from '@/lib/walk-prints'
+import type { Pt } from '@/lib/takeoff/geometry'
 
-export type Tool = 'arrow' | 'box' | 'circle' | 'pen' | 'text'
+export type Tool = 'arrow' | 'box' | 'circle' | 'cloud' | 'pen' | 'text'
 export type Point = [number, number]
 export type Mark = { kind: Tool; color: string; thick: boolean; points: Point[]; text?: string }
 
@@ -9,7 +11,7 @@ export const MARK_COLORS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#111827
 export const MAX_MARKS = 200
 const MAX_PEN_POINTS = 2000
 export const MAX_TEXT = 80
-const TOOLS: Tool[] = ['arrow', 'box', 'circle', 'pen', 'text']
+const TOOLS: Tool[] = ['arrow', 'box', 'circle', 'cloud', 'pen', 'text']
 
 const isPoint = (p: unknown): p is Point =>
   Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1)
@@ -59,6 +61,8 @@ export function drawMarks(ctx: CanvasRenderingContext2D, marks: Mark[], w: numbe
       ctx.fillText(m.text ?? '', pts[0][0], pts[0][1])
     } else if (m.kind === 'box') {
       ctx.strokeRect(pts[0][0], pts[0][1], pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+    } else if (m.kind === 'cloud') {
+      ctx.stroke(new Path2D(cloudPath(pts[0] as Pt, pts[1] as Pt)))
     } else if (m.kind === 'circle') {
       const [[x1, y1], [x2, y2]] = pts
       ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2, 0, 0, Math.PI * 2)
@@ -101,7 +105,7 @@ export function hitMark(marks: Mark[], x: number, y: number, w: number, h: numbe
       const [tx, ty] = pts[0]
       const inside = px >= tx - reach && px <= tx + (m.text ?? '').length * size * 0.6 + reach && py >= ty - reach && py <= ty + size + reach
       d = inside ? 0 : Infinity
-    } else if (m.kind === 'box') {
+    } else if (m.kind === 'box' || m.kind === 'cloud') {   // a cloud is hit along its box
       const [[x1, y1], [x2, y2]] = pts
       d = Math.min(segDist(px, py, x1, y1, x2, y1), segDist(px, py, x2, y1, x2, y2), segDist(px, py, x2, y2, x1, y2), segDist(px, py, x1, y2, x1, y1))
     } else if (m.kind === 'circle') {

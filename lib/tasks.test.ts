@@ -11,7 +11,7 @@ import {
 
 const job = { id: 'j', job_number: 1001, phase_no: null, title: 'Job', customer_id: 'c1', property_id: 's1' }
 const t = (id: string, status: TaskStatus, sort_order: number, assigneeIds: string[] = [], extra: Partial<Task> = {}): Task => ({
-  id, created_at: '2026-11-14T00:00:00Z', job_id: 'j', section_id: null, title: id, description: '', status, priority: 'normal',
+  id, created_at: '2026-11-14T00:00:00Z', job_id: 'j', section_id: null, title: id, description: '', special_instruction: '', status, priority: 'normal',
   due_date: null, sort_order, created_by: null, requires_photo: false, progress_done: 0, progress_total: null, progress_unit: '', milestone_id: null, punch: false, assigneeIds, job, budgetHours: null, blockedBy: null, ...extra,
 })
 const all = [t('a', 'todo', 1, ['u1']), t('b', 'todo', 2), t('c', 'todo', 3, ['u2']), t('d', 'blocked', 1, ['u1']), t('e', 'done', 1)]

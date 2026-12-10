@@ -29,6 +29,7 @@ import {
   taskLineItemsKey,
   toggleTaskLineItem,
 } from '@/lib/task-scope'
+import { fetchInstructionReads, hasInstruction, instructionHash, instructionReadsKey, latestReadsByPerson, readByLine } from '@/lib/task-instructions'
 import { TASK_PRIORITIES, TASK_STATUSES, type Task, type TaskEdit, type TaskPriority, type TaskStatus } from '@/lib/tasks'
 
 const selectClass = 'h-8 w-full rounded-md border bg-background px-2 text-sm'
@@ -46,7 +47,7 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
   const uid = useId()
   const queryClient = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [typed, setTyped] = useState<{ title?: string; description?: string }>({})   // for the price warning while typing; left, the saved (optimistic) text speaks
+  const [typed, setTyped] = useState<{ title?: string; description?: string; special_instruction?: string }>({})   // for the price warning while typing; left, the saved (optimistic) text speaks
   // The job's photos, the same read as the job's other photo lists; this task's are picked out below.
   const photos = useQuery({
     queryKey: [...jobFilesKey(task?.job_id ?? ''), 'photo'], enabled: !!task,
@@ -141,6 +142,26 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
               />
               <p id={`${uid}description-hint`} className="text-xs text-ink-muted">Visible to the assigned crew</p>
               <CrewTextWarning text={typed.description ?? task.description} />
+            </div>
+            <div className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-amber-950">
+              <label htmlFor={`${uid}instruction`} className="text-sm font-medium">Special instruction</label>
+              <Textarea
+                id={`${uid}instruction`}
+                key={task.special_instruction}
+                className="bg-surface text-foreground"
+                defaultValue={task.special_instruction}
+                maxLength={4000}
+                placeholder="Something the crew must not miss"
+                aria-describedby={`${uid}instruction-hint`}
+                onChange={(e) => setTyped((t) => ({ ...t, special_instruction: e.target.value }))}
+                onBlur={(e) => {
+                  setTyped((t) => ({ ...t, special_instruction: undefined }))
+                  if (e.target.value !== task.special_instruction) update({ special_instruction: e.target.value })
+                }}
+              />
+              <p id={`${uid}instruction-hint`} className="text-xs">Pops up for the assigned crew when they open the job and when they tap Start, once a day, and they read it for 5 seconds</p>
+              <CrewTextWarning text={typed.special_instruction ?? task.special_instruction} />
+              {hasInstruction(task) && <InstructionReads task={task} profiles={profiles} />}
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1">
@@ -288,5 +309,22 @@ export function TaskDialog({ task, profiles, dispatch, onClose, canDelete, jobHr
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+// "Read by Sam · Dec 9, 8:02am", the latest read per person (the office and the job's leads read every read).
+function InstructionReads({ task, profiles }: { task: Task; profiles: TaskProfile[] }) {
+  const reads = useQuery({
+    queryKey: instructionReadsKey(task.job_id), refetchInterval: 30_000,
+    queryFn: () => fetchInstructionReads(createClient(), task.job_id),
+  })
+  if (!reads.data) return null
+  const rows = latestReadsByPerson(reads.data.filter((r) => r.task_id === task.id), new Map(profiles.map((p) => [p.id, p.full_name])),
+    instructionHash(task.special_instruction))
+  if (!rows.length) return <p className="text-xs">Not read yet</p>
+  return (
+    <ul aria-label="Who read it" className="flex flex-col text-xs">
+      {rows.map((r) => <li key={`${r.name}-${r.at}`}>{readByLine(r)}</li>)}
+    </ul>
   )
 }

@@ -75,6 +75,8 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
   sections.forEach((s, i) => {
     if (s.isAlternate && !s.alternateAccepted) return
     const sectionName = d.sections.find((x) => x.id === s.id)!.name || 'Untitled section'
+    // The "Add extra labor" hours (lib/estimate-data.ts extraLabourEdits) are $0 lines there: labor, not parts.
+    const extraLabour = !s.isAlternate && /^additional labou?r$/.test(sectionName.trim().toLowerCase())
     for (const t of totals.sections[i].lines) {
       const comps = d.components.filter((c) => c.line_id === t.id)
       const sources = comps.length
@@ -82,6 +84,7 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
         : [{ ...d.lines.find((l) => l.id === t.id)!, quantity: t.materialQty }]
       for (const p of sources) {
         const part = p.item_id ? items[p.item_id] : undefined
+        if (extraLabour && !part && p.unit_cost_cents === 0) continue
         if (isTripOrMobilization(part?.name ?? p.description)) { leftOutCents += roundCents(p.quantity * p.unit_cost_cents); continue }
         // Same catalogue item at the same cost, or an identical one-off; never the two together.
         const key = JSON.stringify(part ? [p.item_id, p.unit_cost_cents] : [null, p.unit_cost_cents, p.description, p.unit])

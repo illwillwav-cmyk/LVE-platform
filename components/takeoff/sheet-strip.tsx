@@ -10,7 +10,7 @@ import type { DrawingRow, EstimateData } from '@/lib/estimate-data'
 import { createClient } from '@/lib/supabase/client'
 import { screenSize } from '@/lib/takeoff/geometry'
 import { geomOf, type SheetImages } from '@/lib/takeoff/render-plan'
-import { removeImages, sheetPaths, type Signer } from '@/lib/takeoff/sheet-images'
+import { removeImages, sheetPaths, tilePrefix, type Signer } from '@/lib/takeoff/sheet-images'
 
 // One stored image of a sheet, through the signer (one signing request for every image asked for in the same tick).
 export function SheetImage({ signer, sheetId, level, alt = '', className }: {
@@ -48,7 +48,7 @@ export function SheetStrip({ data, signer, currentId, onSelect, onDone, readOnly
       // shortcut: one imported in the instant between this read and the call keeps its images; the bucket sweep in import.ts covers it.
       const { data: sheets, error: readError } = await db.from('takeoff_sheets').select('id, images').eq('drawing_id', d.id)
       if (readError) throw new Error('Couldn’t delete the drawing')
-      const paths = sheets.flatMap((s) => sheetPaths(estimateId, s.id, s.images as unknown as SheetImages))
+      const paths = sheets.flatMap((s) => sheetPaths(tilePrefix(s.images as unknown as SheetImages, estimateId), s.id, s.images as unknown as SheetImages))
       const { error } = await db.rpc('delete_drawing', { p_id: d.id })
       if (error) {
         throw new Error(deleteDrawingError(error.message))

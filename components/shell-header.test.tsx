@@ -14,7 +14,7 @@ describe('ShellHeader', () => {
     )
     expect(html).toContain('aria-label="Search (Ctrl+K)"')
     expect(html).toContain('aria-label="Breadcrumb"')
-    expect(html).toContain('Sell')
+    expect(html).toContain('Sales')
     expect(html).toMatch(/aria-current="page"[^>]*>Estimates</)
     expect(html).toContain('<kbd')
     expect(html).toContain('aria-label="Account menu: Pat Office"')

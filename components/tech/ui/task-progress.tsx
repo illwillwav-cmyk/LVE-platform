@@ -17,6 +17,8 @@ export interface TaskProgressProps {
   // When true (e.g. inside checkout slide 1), edits are kept in local state and sent during checkout.
   localOnly?: boolean
   onChange?: (next: { done: number; total: number | null; unit: string }) => void
+  // A count on a To do task starts it: this runs that start through the special-instruction popup first.
+  beforeStart?: (go: () => void) => void
 }
 
 export function formatProgressLabel(done: number, total: number | null, unit: string): string {
@@ -34,6 +36,7 @@ export function TaskProgress({
   readOnly = false,
   localOnly = false,
   onChange,
+  beforeStart,
 }: TaskProgressProps) {
   const [curDone, setCurDone] = React.useState(done)
   // the last count the database confirmed; it is what the tech "saw" for the optimistic update
@@ -58,7 +61,7 @@ export function TaskProgress({
 
   const locked = readOnly || status === 'done'
 
-  async function commit(nextDone: number, extra?: { total: number; unit: string }) {
+  async function commit(nextDone: number, extra?: { total: number; unit: string }, gated = false) {
     const max = extra?.total ?? curTotal
     const clamped = max !== null ? Math.min(max, Math.max(0, nextDone)) : Math.max(0, nextDone)
     const nextTotal = extra?.total ?? curTotal
@@ -77,6 +80,7 @@ export function TaskProgress({
       return
     }
 
+    if (beforeStart && !gated && (status === 'todo' || status === 'scheduled')) return beforeStart(() => void commit(nextDone, extra, true))
     setBusy(true)
     try {
       const db = createClient()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  crumbFor, filterCommands, goHref, isActive, isTypingTarget, navFor, navGroups, openJobId, paletteCommands, parsePins, shortcutLabel, splitNav, togglePin,
+  barItems, crumbFor, filterCommands, filterNav, goHref, isActive, isTypingTarget, navFor, navGroups, openJobId, paletteCommands, parsePins, shortcutLabel, togglePin,
 } from '@/lib/shell'
 
 const items = navGroups.flatMap((g) => g.items)
@@ -15,6 +15,11 @@ describe('isActive', () => {
     expect(isActive('/estimates/abc', item('Estimates'))).toBe(true)
     expect(isActive('/estimatesx', item('Estimates'))).toBe(false)
   })
+  it('Jobs stays lit on Job walks (reached from the Jobs page)', () => {
+    expect(isActive('/walks', item('Jobs'))).toBe(true)
+    expect(isActive('/walks/abc', item('Jobs'))).toBe(true)
+    expect(items.some((i) => i.href === '/walks')).toBe(false)
+  })
   it('Tasks is active on /tasks though its href has a query', () => {
     expect(item('Tasks').href).toBe('/tasks?assignee=me')
     expect(isActive('/tasks', item('Tasks'))).toBe(true)
@@ -24,17 +29,27 @@ describe('isActive', () => {
 describe('crumbFor', () => {
   it('names the group and page', () => {
     expect(crumbFor('/')).toEqual({ page: 'Home' })
-    expect(crumbFor('/estimates/123')).toEqual({ section: 'Sell', page: 'Estimates' })
-    expect(crumbFor('/library/items')).toEqual({ section: 'Library', page: 'Items' })
+    expect(crumbFor('/estimates/123')).toEqual({ section: 'Sales', page: 'Estimates' })
+    expect(crumbFor('/library/items')).toEqual({ section: 'Catalog', page: 'Items' })
+    expect(crumbFor('/purchasing')).toEqual({ section: 'Money & supplies', page: 'Purchasing' })
+    expect(crumbFor('/service')).toEqual({ section: 'Jobs', page: 'Service calls' })
     expect(crumbFor('/unknown')).toEqual({ page: 'LVE' })
+  })
+  it('Job walks sits under Jobs though it is off the nav', () => {
+    expect(crumbFor('/walks')).toEqual({ section: 'Jobs', page: 'Job walks' })
+    expect(crumbFor('/walks/abc')).toEqual({ section: 'Jobs', page: 'Job walks' })
+  })
+  it('a page named like its group shows once (not Jobs › Jobs)', () => {
+    expect(crumbFor('/jobs')).toEqual({ page: 'Jobs' })
   })
 })
 
 describe('paletteCommands / filterCommands', () => {
   const cmds = paletteCommands()
-  it('one per nav item, unique ids', () => {
-    expect(cmds).toHaveLength(items.length)
-    expect(cmds.every((c) => items.some((i) => i.href === c.href))).toBe(true)
+  it('one per nav item plus Job walks (off the nav, still searchable), unique ids', () => {
+    expect(cmds).toHaveLength(items.length + 1)
+    expect(cmds.filter((c) => !items.some((i) => i.href === c.href)).map((c) => c.label)).toEqual(['Job walks'])
+    expect(paletteCommands(new Set()).map((c) => c.label)).toContain('Job walks')
     expect(new Set(cmds.map((c) => c.id)).size).toBe(cmds.length)
   })
   it('filters case-insensitively; blank is all', () => {
@@ -66,18 +81,41 @@ describe('isTypingTarget', () => {
   })
 })
 
-// The office layout is office-only (others are redirected), so there is one role and one split.
-describe('splitNav', () => {
-  const { main, more } = splitNav()
-  it('main is the mockup short list, in order, with G keys', () => {
-    expect(main.map((i) => i.label)).toEqual(['Home', 'Jobs', 'Schedule', 'Estimates', 'From the field'])
-    expect(main.map((i) => i.goKey)).toEqual(['H', 'J', 'S', 'E', undefined])
+describe('navGroups (the approved order)', () => {
+  it('every page in its group, in order; Vault and Settings last', () => {
+    expect(navGroups.map((g) => [g.label ?? g.id, g.items.map((i) => i.label)])).toEqual([
+      ['top', ['Home']],
+      ['Sales', ['Requests', 'Estimates', 'Customers', 'Sites']],
+      ['Jobs', ['Jobs', 'Schedule', 'Service calls', 'Tasks', 'From the field']],
+      ['Money & supplies', ['Purchasing', 'Inventory', 'Time', 'Job costs']],
+      ['Catalog', ['Items', 'Assemblies', 'Field guide']],
+      ['bottom', ['Vault', 'Settings']],
+    ])
+    expect(item('Service calls').href).toBe('/service')
+    expect(item('From the field').badgeKey).toBe('field')
   })
-  it('every other link is under Other pages, none lost or doubled', () => {
-    const moreItems = more.flatMap((g) => g.items)
-    expect(moreItems.map((i) => i.label)).toEqual(expect.arrayContaining(['Requests', 'Purchasing', 'Job costs', 'Settings', 'Vault']))
-    expect([...main, ...moreItems].map((i) => i.href).sort()).toEqual(items.map((i) => i.href).sort())
-    expect(more.every((g) => g.items.length > 0)).toBe(true)
+  it('G keys on Home, Jobs, Schedule, Estimates only', () => {
+    expect(items.filter((i) => i.goKey).map((i) => [i.label, i.goKey])).toEqual([['Home', 'H'], ['Estimates', 'E'], ['Jobs', 'J'], ['Schedule', 'S']])
+  })
+})
+
+describe('barItems (phone bottom bar)', () => {
+  it('Home, Jobs, Schedule, Estimates in that order', () => {
+    expect(barItems().map((i) => i.label)).toEqual(['Home', 'Jobs', 'Schedule', 'Estimates'])
+  })
+  it('follows the permission gates', () => {
+    expect(barItems(navFor(new Set())).map((i) => i.label)).toEqual(['Home', 'Jobs', 'Schedule'])
+  })
+})
+
+describe('filterNav (Menu sheet search)', () => {
+  const labels = (t: string) => filterNav(navGroups, t).map((g) => [g.id, g.items.map((i) => i.label)])
+  it('blank keeps every group', () => expect(filterNav(navGroups, ' ')).toEqual(navGroups))
+  it('matches word starts, case-insensitive, and drops empty groups', () => {
+    expect(labels('ser')).toEqual([['jobs', ['Service calls']]])
+    expect(labels('CALLS')).toEqual([['jobs', ['Service calls']]])
+    expect(labels('field')).toEqual([['jobs', ['From the field']], ['catalog', ['Field guide']]])
+    expect(labels('zzz')).toEqual([])
   })
 })
 

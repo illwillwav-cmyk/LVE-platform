@@ -3,7 +3,7 @@ import { noticeLine, unreadBadge, unreadLabel, type Area, type NoticeRow } from 
 
 const base: NoticeRow = {
   id: 'n1', created_at: '2026-11-15T10:00:00Z', recipient_id: null, to_leads: true, kind: 'roadblock_raised', detail: '',
-  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null, rfi_id: null,
+  actor_id: 'u-ann', actor_name: 'Ann', job_id: 'j1', roadblock_id: 'r1', material_request_id: null, guide_id: null, guide_revision_id: null, guide_review_id: null, proposal_signature_id: null, proposal_email_id: null, rfi_id: null, walk_id: null,
   job: { id: 'j1', job_number: 1001, phase_no: null },
   roadblock: { reason: 'No power at the head end', task: { title: 'Pull cable' } },
   request: null, revision: null, review: null,
@@ -123,4 +123,15 @@ it('tells the office an RFI was answered, and by whom', () => {
   expect(noticeLine(n, 'office')).toEqual({ text: 'RFI answered: RFI-1001-1 answered by Jane Doe', href: '/rfis/f1' })
   expect(noticeLine(n, 'field').href).toBeNull()
   expect(noticeLine({ ...n, rfi: null }, 'office').href).toBeNull()
+})
+
+it('tells the assignee a walk was assigned to them, linking it in their own app', () => {
+  const n: NoticeRow = { ...base, kind: 'walk_assigned', actor_name: 'Olive', to_leads: false, recipient_id: 'u-t', job_id: null, job: null,
+    roadblock_id: null, roadblock: null, walk_id: 'w1', walk: { id: 'w1', title: 'Gate walk', site_address: '10 Saguaro Way', customer_name: 'Desert Clinic' } }
+  expect(noticeLine(n, 'tech')).toEqual({ text: 'Olive assigned you a job walk: 10 Saguaro Way', href: '/my/walks/w1' })
+  expect(noticeLine(n, 'field').href).toBe('/field/walks/w1')
+  expect(noticeLine(n, 'office').href).toBe('/walks/w1')
+  expect(noticeLine({ ...n, walk: { ...n.walk!, site_address: '' } }, 'tech').text).toBe('Olive assigned you a job walk: Desert Clinic')
+  // taken off it since: RLS hides the walk
+  expect(noticeLine({ ...n, walk: null }, 'tech')).toEqual({ text: 'No longer available', href: null })
 })

@@ -220,7 +220,7 @@ export function ScheduleBoard({ jobHrefPrefix = '/jobs' }: { jobHrefPrefix?: '/j
   })
   const walkHref = (id: string) => `${jobHrefPrefix === '/jobs' ? '/walks' : '/field/walks'}/${id}`
   const walksFor = (dayKey: string, laneId: string | null | 'any') => (walksLoad.data ?? []).filter((w) =>
-    toLocalDateKey(new Date(w.visit_starts_at)) === dayKey && (laneId === 'any' || w.visit_assignee_id === laneId))
+    toLocalDateKey(new Date(w.visit_starts_at)) === dayKey && (laneId === 'any' || (laneId === null ? !w.assignee_ids.length : w.assignee_ids.includes(laneId))))
   const jobsLoad = useQuery({
     queryKey: scheduleActiveJobsKey,
     queryFn: () => fetchActiveJobsForSchedule(createClient()),

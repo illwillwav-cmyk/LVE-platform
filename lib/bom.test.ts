@@ -80,6 +80,19 @@ describe('buildBom', () => {
     expect(bom.estimateMaterialCents).toBe(70000)
   })
 
+  it('never lists the $0 hours in the Additional Labor section (either spelling); a $0 part elsewhere, or a priced part there, stays', () => {
+    const d = flat([
+      l('a', { description: 'Cable hooks', unit: 'ea', quantity: 85, unit_cost_cents: 0, labour_hours_per_unit: 0.15 }),
+      l('b', { section_id: 'x1', description: 'Service Call', unit: 'ea', quantity: 1, unit_cost_cents: 0, labour_hours_per_unit: 3 }),
+      l('c', { section_id: 'x2', description: 'Additional Labour', unit: 'ea', quantity: 1, unit_cost_cents: 0, labour_hours_per_unit: 2 }),
+      l('d', { section_id: 'x2', description: 'Lift rental', unit: 'ea', quantity: 1, unit_cost_cents: 25000 }),
+    ])
+    const extra = (id: string, name: string, sort_order: number) => ({ ...d.sections[0], id, name, sort_order })
+    const bom = buildBom({ ...d, sections: [...d.sections, extra('x1', 'Additional Labor', 8), extra('x2', ' additional labour ', 9)] }, items)
+    expect(bom.rows.map((r) => r.description)).toEqual(['Cable hooks', 'Lift rental'])
+    expect(bom.totalCents).toBe(bom.estimateMaterialCents)
+  })
+
   it('keeps one catalogue item at two unit costs as two rows, and does not merge it with a one-off of the same name', () => {
     const bom = buildBom(flat([
       l('a', { item_id: 'cam', quantity: 1, unit_cost_cents: 18950 }),

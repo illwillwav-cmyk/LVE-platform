@@ -21,6 +21,7 @@ import { profilesQuery } from '@/lib/job-common'
 import { matchesPlace, parsePlaceFilter, placeFilterParams, type PlaceFilter } from '@/lib/place-filter'
 import { optimisticMutationOptions, readOptimistic, useOptimisticData } from '@/lib/optimistic'
 import { createClient } from '@/lib/supabase/client'
+import { gatedTask } from '@/lib/task-instructions'
 import { fetchTaskLineItems, taskLineItemsKey } from '@/lib/task-scope'
 import { applyTaskEdit, asksWhyBlocked, atEnd, fetchTasks, filterTasks, parseTaskFilter, saveTaskEdit, taskFilterParams, tasksKey, type Task, type TaskEdit } from '@/lib/tasks'
 
@@ -30,8 +31,9 @@ import { applyTaskEdit, asksWhyBlocked, atEnd, fetchTasks, filterTasks, parseTas
 // jobHref: where a task's job link goes (the field app has its own job page).
 // canDelete: false for supervisors, whom tasks_delete refuses.
 // placeFilter: the customer and site filter (office /tasks only: customers are office-only, and on one job every task has the same site).
-export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete = true, placeFilter = false }: {
-  jobId?: string; readOnly?: boolean; jobHref?: (jobId: string) => string; canDelete?: boolean; placeFilter?: boolean
+// instructions: the field app's special-instruction gate (useInstructionGate): starting a task I'm on waits for its OK.
+export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete = true, placeFilter = false, instructions }: {
+  jobId?: string; readOnly?: boolean; jobHref?: (jobId: string) => string; canDelete?: boolean; placeFilter?: boolean; instructions?: InstructionGate
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -39,7 +41,7 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
   const [today] = useState(localToday)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
   const [scopeOpen, setScopeOpen] = useState(false)
-  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly)
+  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly, instructions)
   // The people on this job's visits, for the pickers' "On this job".
   const { data: visitCrew } = useQuery({
     queryKey: ['job', jobId, 'visit-crew'], enabled: !!jobId,
@@ -139,9 +141,13 @@ export function TaskViews({ jobId, readOnly, jobHref = officeJobHref, canDelete 
   )
 }
 
+// Who is acting (signed in, not viewing as) and their special-instruction gate.
+export type InstructionGate = { me: string; gate: (task: Task, then: () => void) => void }
+
 // One job's tasks (or every active job's) with their optimistic saves: what the list, the board and a task opened from
 // elsewhere (a plan pin) edit through. `blockDialog` asks "What's blocking it?" for a move to Blocked; render it.
-export function useTaskEdits(jobId?: string, readOnly?: boolean) {
+// Every status change goes through `dispatch`, so starting a task of mine passes the instruction popup here.
+export function useTaskEdits(jobId?: string, readOnly?: boolean, instructions?: InstructionGate) {
   const queryClient = useQueryClient()
   const key = tasksKey(jobId)
   const mutationKey = useMemo(() => ['task-edit', jobId ?? 'all'], [jobId])
@@ -176,6 +182,11 @@ export function useTaskEdits(jobId?: string, readOnly?: boolean) {
   // A new task is numbered from the list as it is now, not as this render saw it.
   const dispatch = (e: TaskEdit) => {
     if (readOnly) return void toast.error('This job is cancelled. Its tasks cannot be changed.')
+    const starts = instructions && gatedTask(e, readOptimistic(queryClient, key, mutationKey, applyTaskEdit) ?? [], instructions.me)
+    if (starts) return instructions.gate(starts, () => save(e))
+    save(e)
+  }
+  const save = (e: TaskEdit) => {
     const now = readOptimistic(queryClient, key, mutationKey, applyTaskEdit) ?? []
     if (asksWhyBlocked(e) && e.type === 'task.update') {
       const task = now.find((t) => t.id === e.id)
@@ -201,10 +212,10 @@ export function useTaskEdits(jobId?: string, readOnly?: boolean) {
 
 // A job's task opened on its own (from a plan pin): the same dialog and saves as the task list.
 // readOnly (a cancelled job, View as): the dialog's controls are disabled, and nothing is saved.
-export function OpenTaskDialog({ jobId, taskId, canDelete, jobHref = officeJobHref, readOnly = false, onClose }: {
-  jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean; onClose: () => void
+export function OpenTaskDialog({ jobId, taskId, canDelete, jobHref = officeJobHref, readOnly = false, instructions, onClose }: {
+  jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean; instructions?: InstructionGate; onClose: () => void
 }) {
-  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly)
+  const { load, tasks, dispatch, blockDialog } = useTaskEdits(jobId, readOnly, instructions)
   const { data: profiles } = useQuery(profilesQuery)
   if (load.isError) return <LoadError what="the task" onRetry={() => load.refetch()} />
   const task = tasks?.find((t) => t.id === taskId)
@@ -217,7 +228,7 @@ export function OpenTaskDialog({ jobId, taskId, canDelete, jobHref = officeJobHr
 }
 
 // A task pin's "Open task" (office and /field): the task dialog over the pin.
-export function OpenTaskButton(props: { jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean }) {
+export function OpenTaskButton(props: { jobId: string; taskId: string; canDelete: boolean; jobHref?: (jobId: string) => string; readOnly?: boolean; instructions?: InstructionGate }) {
   const [open, setOpen] = useState(false)
   return (
     <>

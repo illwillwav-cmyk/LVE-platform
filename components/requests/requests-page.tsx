@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { CustomerPicker } from '@/components/customer-picker'
+import { WalkPeoplePicker } from '@/components/walk/walk-assignees'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -116,19 +117,20 @@ function RequestDialog({ request, onClose }: { request: RequestListRow | null; o
   )
 }
 
-// Start walk: book it on the schedule now (day, time, estimator or supervisor), or leave the booking for later.
+// Start walk: who walks it (anyone), and book it on the schedule now (day, time) or leave the booking for later.
 function StartWalkDialog({ request, onClose }: { request: RequestListRow; onClose: () => void }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const { data: profiles } = useQuery(profilesQuery)
-  const [book, setBook] = useState<WalkBooking>({ day: phoenixToday(), start: '09:00', end: '10:00', assigneeId: request.estimator_id })
+  const [book, setBook] = useState<WalkBooking>({ day: phoenixToday(), start: '09:00', end: '10:00' })
+  const [who, setWho] = useState<string[]>(request.estimator_id ? [request.estimator_id] : [])
   const [booked, setBooked] = useState(true)
   const problem = booked ? bookingProblem(book) : null
   const start = useMutation({
-    mutationFn: () => startWalk(createClient(), request, booked ? book : null),
-    onSuccess: (walkId) => {
+    mutationFn: () => startWalk(createClient(), request, booked ? book : null, who),
+    onSuccess: ({ walkId, peopleAdded }) => {
       for (const k of [requestsKey, ['job-walks'], ['schedules']]) queryClient.invalidateQueries({ queryKey: k })
       toast.success(booked ? 'Walk booked on the schedule' : 'Walk started')
+      if (!peopleAdded) toast.error('Couldn’t add who walks it: pick them on the walk')
       router.push(`/walks/${walkId}`)
     },
     onError: () => toast.error('Couldn’t start the walk'),
@@ -138,6 +140,9 @@ function StartWalkDialog({ request, onClose }: { request: RequestListRow; onClos
       <DialogContent>
         <DialogHeader><DialogTitle>Start walk</DialogTitle></DialogHeader>
         <p className="break-words">{whoCalled(request)}{requestSite(request) ? ` · ${requestSite(request)}` : ''}</p>
+        {/* Anyone, any number (techs see their walks in their app); each gets the walk_assigned bell notice. */}
+        <div className="flex flex-col gap-1.5"><Label htmlFor="wk-who">Who walks it</Label>
+          <WalkPeoplePicker id="wk-who" value={who} onToggle={(id, on) => setWho((w) => (on ? [...w.filter((x) => x !== id), id] : w.filter((x) => x !== id)))} /></div>
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" className="size-4" checked={booked} onChange={(e) => setBooked(e.target.checked)} />
           Book it on the schedule
@@ -150,11 +155,6 @@ function StartWalkDialog({ request, onClose }: { request: RequestListRow; onClos
               <Input id="wk-start" type="time" className={field} value={book.start} onChange={(e) => setBook((b) => ({ ...b, start: e.target.value }))} /></div>
             <div className="flex flex-col gap-1.5"><Label htmlFor="wk-end">End</Label>
               <Input id="wk-end" type="time" className={field} value={book.end} onChange={(e) => setBook((b) => ({ ...b, end: e.target.value }))} /></div>
-            <div className="col-span-2 flex flex-col gap-1.5"><Label htmlFor="wk-who">Who walks it</Label>
-              <select id="wk-who" className={select} value={book.assigneeId ?? ''} onChange={(e) => setBook((b) => ({ ...b, assigneeId: e.target.value || null }))}>
-                <option value="">Not assigned</option>
-                {(profiles ?? []).filter((p) => p.role === 'office' || p.role === 'supervisor').map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-              </select></div>
           </div>
         )}
         {problem && <p role="alert" className="text-destructive">{problem}</p>}

@@ -1,6 +1,7 @@
 'use client'
 
-import { useNow } from '@/components/tech/check-in-card'
+import { meQuery as meIdQuery, useNow } from '@/components/tech/check-in-card'
+import { MyWalks } from '@/components/walk/my-walks'
 
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Plus } from 'lucide-react'
@@ -44,6 +45,7 @@ export function OfficeHome() {
     },
   })
   const firstName = meQuery.data
+  const { data: me } = useQuery(meIdQuery)
 
   return (
     <StudioPage>
@@ -61,6 +63,7 @@ export function OfficeHome() {
           </>
         }
       />
+      <MyWalks userId={me} basePath="/walks" className="mt-5" />
     </StudioPage>
   )
 }

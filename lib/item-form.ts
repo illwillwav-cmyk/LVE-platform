@@ -25,16 +25,18 @@ export function validateItem(d: ItemDraft): ItemFieldErrors {
   for (const f of capacityFields(d.device_type)) {
     const n = d[f]
     if (n === null) continue
-    if (wholeCapacities.includes(f) && !Number.isInteger(n)) errors[f] = `${capacityLabels[f]} must be a whole number, 0 or more`
+    if (f === 'hfov_deg') { if (!(n >= 1 && n <= 360)) errors[f] = 'Horizontal field of view must be 1° to 360°, or empty' }
+    else if (wholeCapacities.includes(f) && !Number.isInteger(n)) errors[f] = `${capacityLabels[f]} must be a whole number, 0 or more`
     else if (!notNegative(n)) errors[f] = `${capacityLabels[f]} must be 0 or more`
   }
   return errors
 }
 
-const allCapacities: CapacityField[] = ['ports', 'poe_watts', 'poe_draw_w', 'channels', 'outputs', 'amps', 'doors']
+const allCapacities: CapacityField[] = ['ports', 'poe_watts', 'poe_draw_w', 'channels', 'outputs', 'amps', 'doors', 'hfov_deg']
 const wholeCapacities: CapacityField[] = ['ports', 'channels', 'outputs', 'doors']
 export const capacityLabels: Record<CapacityField, string> = {
   ports: 'Ports', poe_watts: 'PoE watts', poe_draw_w: 'PoE draw (W)', channels: 'Channels', outputs: 'Outputs', amps: 'Amps', doors: 'Doors',
+  hfov_deg: 'Horizontal FOV (°)',
 }
 
 // The form shows only the type's capacity fields, so any other one is cleared rather than kept out of sight, but only on a

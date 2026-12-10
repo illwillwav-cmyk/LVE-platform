@@ -11,9 +11,10 @@ import { LoadError } from '@/components/load-error'
 import { LargeTitle } from '@/components/tech/ui/large-title'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { WalkPeoplePicker } from '@/components/walk/walk-assignees'
 import { ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
 import { CARD_BODY, CARD_ROWS, EmptyState, PageHead, StudioCard } from '@/components/ui/studio-page'
-import { createJobWalk, fetchJobWalks, jobWalksKey, walkStatusMeta, walkTone } from '@/lib/job-walks'
+import { addWalkAssignees, createJobWalk, fetchJobWalks, jobWalksKey, walkStatusMeta, walkTone } from '@/lib/job-walks'
 import { matchesAll } from '@/lib/search'
 import { createClient } from '@/lib/supabase/client'
 import { captureLocation } from '@/lib/time'
@@ -36,6 +37,7 @@ export function JobWalkList({ basePath }: { basePath: '/walks' | '/field/walks' 
   const [customerName, setCustomerName] = useState('')
   const [siteAddress, setSiteAddress] = useState('')
   const [siteContact, setSiteContact] = useState('')
+  const [who, setWho] = useState<string[]>([])
   // A customer and site from the list, so the estimate made from this walk has them; or a new prospect's typed name.
   const [place, setPlace] = useState<{ customerId: string | null; propertyId: string | null }>({ customerId: null, propertyId: null })
 
@@ -48,7 +50,7 @@ export function JobWalkList({ basePath }: { basePath: '/walks' | '/field/walks' 
   const create = useMutation({
     mutationFn: async () => {
       const geo = await captureLocation(4000)
-      return createJobWalk(createClient(), {
+      const walk = await createJobWalk(createClient(), {
         title: title.trim() || `${customerName.trim() || 'Site'} Walk`,
         customer_id: place.customerId,
         property_id: place.propertyId,
@@ -58,10 +60,14 @@ export function JobWalkList({ basePath }: { basePath: '/walks' | '/field/walks' 
         lat: geo.lat,
         lng: geo.lng,
       })
+      // The walk is made first; if adding people fails it still opens, where they can be added again.
+      const assigned = await addWalkAssignees(createClient(), walk.id, who).then(() => true, () => false)
+      return { ...walk, assigned }
     },
     onSuccess: (walk) => {
       queryClient.invalidateQueries({ queryKey: jobWalksKey })
-      toast.success('Job walk started')
+      if (walk.assigned) toast.success('Job walk started')
+      else toast.error('Job walk started, but the people weren’t assigned. Add them on the walk.')
       router.push(`${basePath}/${walk.id}`)
     },
     onError: () => toast.error('Couldn’t create job walk'),
@@ -101,6 +107,10 @@ export function JobWalkList({ basePath }: { basePath: '/walks' | '/field/walks' 
               if (v.siteAddress) setSiteAddress(v.siteAddress)
             }} />
             <p className="text-sm text-ink-muted max-sm:text-base">Not a customer yet? Leave this and type their name below.</p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="new-walk-who" className="text-sm font-medium text-ink max-sm:text-base">Who walks it</label>
+            <WalkPeoplePicker id="new-walk-who" value={who} onToggle={(id, on) => setWho((w) => (on ? [...w.filter((x) => x !== id), id] : w.filter((x) => x !== id)))} />
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Input

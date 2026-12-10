@@ -62,21 +62,14 @@ const section = (p: Page, title: string) => p.locator('section').filter({ has: p
 // The tech's job page shows one tab at a time: Tasks, Info, Files, Site; sheets open from buttons or ?sheet=.
 const jobView = (p: Page, name: 'Tasks' | 'Info' | 'Files' | 'Site') =>
   p.getByRole('navigation', { name: 'This job' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
-// The sidebar keeps most pages under "Other pages", closed unless you are on one of them.
-const openOtherPages = async (scope: Locator) => {
-  const more = scope.getByRole('button', { name: 'Other pages' })
-  if (await more.getAttribute('aria-expanded') === 'false') await more.click()
-}
 // Office navigation: sidebar at >=1024 px, Menu sheet on narrower screens.
 const officeMenu = async (p: Page, _group: string, item: string) => {
   const menuBtn = p.getByRole('button', { name: 'Menu', exact: true })
   if (await menuBtn.isVisible().catch(() => false)) {
     await menuBtn.click()
-    await openOtherPages(p.getByRole('dialog', { name: 'Navigation menu' }))
     await p.getByRole('dialog', { name: 'Navigation menu' }).getByRole('link', { name: new RegExp(`^${item}`) }).click()
     return
   }
-  await openOtherPages(p.getByRole('navigation', { name: 'Main navigation' }))
   await p.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: new RegExp(`^${item}`) }).click()
 }
 

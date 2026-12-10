@@ -17,7 +17,8 @@ import type { Pt, Rotation } from '@/lib/takeoff/geometry'
 import { itemDevices, lineDevice, paletteRows } from '@/lib/takeoff/palette'
 import { polylineLength, replacesTypedQuantity } from '@/lib/takeoff/quantity'
 import { geomOf, type SheetImages } from '@/lib/takeoff/render-plan'
-import { imageSigner } from '@/lib/takeoff/sheet-images'
+import { imageSigner, tilePrefix } from '@/lib/takeoff/sheet-images'
+import { useWalkReference } from '@/components/walk/walk-reference'
 import { nextStyle } from '@/lib/takeoff/style'
 import { inverse, stillApplies } from '@/lib/takeoff/undo'
 
@@ -27,7 +28,11 @@ export function TakeoffView(props: {
   readOnly: boolean; edit: (e: EstimateEdit) => void; activeLineId: string | null; onActiveLine: (id: string | null) => void
 }) {
   const { data, readOnly, edit } = props
-  const signer = useMemo(() => imageSigner(createClient(), data.estimate.id), [data.estimate.id])
+  // A converted walk's sheets keep their tiles under the walk (images.prefix); the rest are under the estimate.
+  const sheetsRef = useRef(data.sheets)
+  useEffect(() => { sheetsRef.current = data.sheets })
+  const signer = useMemo(() => imageSigner(createClient(),
+    (id) => tilePrefix(sheetsRef.current.find((s) => s.id === id)?.images as SheetImages | undefined, data.estimate.id)), [data.estimate.id])
   const [chosen, setChosen] = useState<string | null>(null)
   const sheet = data.sheets.find((s) => s.id === chosen) ?? data.sheets[0] ?? null   // the first sheet on open
   const sheetId = sheet?.id
@@ -134,6 +139,7 @@ export function TakeoffView(props: {
   // Only a mark on screen can be selected (and so deleted): Show only the active item may have hidden it.
   const selected = marks.some((m) => m.id === selectedId) ? selectedId : null
   const isDone = data.sheetStates.some((s) => s.sheet_id === sheetId && s.is_done)
+  const walkRef = useWalkReference(sheet, ftPerPt, sheet ? (sheet.page_rotate + sheet.rotation) % 360 : 0, !!active || !!picking)
   function pick(p: Pt) {
     if (!picking) return
     if (!picking.length) return setPicking([p])
@@ -153,6 +159,7 @@ export function TakeoffView(props: {
           onTurn={() => edit({ type: 'sheet.rotate', id: sheet.id, rotation: ((sheet.rotation + 90) % 360) as Rotation })}
           onClickPage={picking ? pick : place} onMovePage={picking || draft ? setHover : undefined}
           toolbar={<>
+            {walkRef.toggle}
             <label className="flex items-center gap-1 px-1 text-xs">
               <input type="checkbox" checked={isDone} disabled={readOnly}
                 onChange={(e) => edit({ type: 'sheet.done', sheetId: sheet.id, done: e.target.checked })} /> Sheet done
@@ -172,6 +179,7 @@ export function TakeoffView(props: {
               : <Button variant="ghost" size="sm" className={label ? '' : showNeedScale ? 'text-amber-700 ring-2 ring-amber-500' : 'text-amber-600'}
                 onClick={() => setScaleOpen(true)}>{label ?? 'No scale'}</Button>}
           </>}>
+          {walkRef.layer}
           <MarksLayer marks={marks} selectedId={selected} readOnly={readOnly} turn={(sheet.page_rotate + sheet.rotation) % 360}
             draft={draft && { points: hover ? [...draft.points, hover] : draft.points, style: active?.takeoff_style ?? 0 }}
             onSelect={(id) => { setSelectedId(id); props.onActiveLine(data.marks.find((m) => m.id === id)?.line_id ?? null) }}
@@ -197,6 +205,7 @@ export function TakeoffView(props: {
         filter={filter} onFilter={setFilter} onlyActive={onlyActive} onOnlyActive={setOnlyActive} readOnly={readOnly}
         onAdd={(line, components) => { edit({ type: 'line.add', line, components }); props.onActiveLine(line.id) }}
         onLineStyle={(id, style) => edit({ type: 'line.update', id, patch: { device_style: style } })} />
+      {walkRef.dialog}
       {/* Unmounted while picking, so no closing dialog's backdrop is left over the sheet to catch the first click. */}
       {sheet && !readOnly && !picking && (
         <ScaleDialog key={`scale-${sheet.id}`} open={scaleOpen} sheetName={sheet.name} ftPerPt={ftPerPt} userUnit={sheet.user_unit} picked={picked}

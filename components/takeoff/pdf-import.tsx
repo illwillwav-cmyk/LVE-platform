@@ -70,9 +70,9 @@ export function PdfImport({ label, className, readOnly, ...rest }: PdfImportProp
   return (
     <div className="flex flex-col gap-1">
       {!readOnly && (
-        <label className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer focus-within:ring-2', opening && 'opacity-50', className)}>
+        <label className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'relative cursor-pointer focus-within:ring-2', opening && 'opacity-50', className)}>
           {opening ? 'Opening…' : label}
-          <input type="file" accept="application/pdf" aria-label={label} className="sr-only" disabled={opening}
+          <input type="file" accept="application/pdf" aria-label={label} className="absolute -inset-px cursor-pointer opacity-0" disabled={opening}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void pick(f) }} />
         </label>
       )}

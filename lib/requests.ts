@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { phoenixTime } from '@/lib/az-clock'
 import type { Database } from '@/lib/database.types'
 import type { PinTone } from '@/lib/plans'
+import { addWalkAssignees } from '@/lib/job-walks'
 import { fetchAll } from '@/lib/paging'
 
 type Db = SupabaseClient<Database>
@@ -58,7 +59,8 @@ export const whoCalled = (r: Pick<RequestListRow, 'customer' | 'contact_name'>):
 export const requestSite = (r: Pick<RequestListRow, 'property' | 'site_address'>): string => placeAddress(r.property) || r.site_address
 
 // What the walk starts with: who, where, the notes as its scope notes, and the booking on the schedule (Arizona time).
-export interface WalkBooking { day: string; start: string; end: string; assigneeId: string | null }
+// Who walks it goes on job_walk_assignees (startWalk).
+export interface WalkBooking { day: string; start: string; end: string }
 export function walkFromRequest(r: RequestListRow, booking: WalkBooking | null): Database['public']['Tables']['job_walks']['Insert'] {
   const at = (hhmm: string) => {
     const [h, m] = hhmm.split(':').map(Number)
@@ -73,7 +75,7 @@ export function walkFromRequest(r: RequestListRow, booking: WalkBooking | null):
     site_address: requestSite(r),
     site_contact: contact,
     scope_notes: r.notes,
-    ...(booking ? { visit_starts_at: at(booking.start), visit_ends_at: at(booking.end), visit_assignee_id: booking.assigneeId } : {}),
+    ...(booking ? { visit_starts_at: at(booking.start), visit_ends_at: at(booking.end) } : {}),
   }
 }
 
@@ -84,12 +86,17 @@ export function bookingProblem(b: WalkBooking): string | null {
   return null
 }
 
-export async function startWalk(db: Db, r: RequestListRow, booking: WalkBooking | null): Promise<string> {
+// The request is linked before the people are added, so a failed add never leaves a walk the request doesn't know (a
+// second Start walk would make another). `peopleAdded` false: the walk is made; add them on the walk.
+export async function startWalk(
+  db: Db, r: RequestListRow, booking: WalkBooking | null, assigneeIds: string[],
+): Promise<{ walkId: string; peopleAdded: boolean }> {
   const { data: walk, error } = await db.from('job_walks').insert(walkFromRequest(r, booking)).select('id').single()
   if (error) throw error
   const up = await db.from('customer_requests').update({ walk_id: walk.id, status: 'walk_scheduled' }).eq('id', r.id)
   if (up.error) throw up.error
-  return walk.id
+  const peopleAdded = await addWalkAssignees(db, walk.id, assigneeIds).then(() => true, () => false)
+  return { walkId: walk.id, peopleAdded }
 }
 
 // A walk not yet converted becomes the estimate (its devices and photos come along); otherwise a blank estimate with

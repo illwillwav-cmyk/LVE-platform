@@ -7,6 +7,12 @@ const draft = (extra: Partial<ItemDraft> = {}): ItemDraft => ({ ...newItem(), na
 const line = (extra: Partial<LineRow> = {}) => ({ unit_cost_cents: 100, labour_hours_per_unit: 1, labour_class_id: null, unit: 'ea', ...extra }) as LineRow
 
 describe('validateItem', () => {
+  it('a camera takes a horizontal field of view from 1° to 360°, or none', () => {
+    expect(validateItem(draft({ device_type: 'camera', hfov_deg: 98.3 })).hfov_deg).toBeUndefined()
+    expect(validateItem(draft({ device_type: 'camera', hfov_deg: null })).hfov_deg).toBeUndefined()
+    expect(validateItem(draft({ device_type: 'camera', hfov_deg: 400 })).hfov_deg).toBe('Horizontal field of view must be 1° to 360°, or empty')
+    expect(cleanCapacities(draft({ device_type: 'nvr', hfov_deg: 99 })).hfov_deg).toBeNull()
+  })
   it('asks for a name', () => expect(validateItem(draft({ name: '  ' })).name).toBe('Give the item a name'))
   it('refuses a negative cost', () => expect(validateItem(draft({ unit_cost_cents: -1 })).unit_cost_cents).toBe('Unit cost must be 0 or more'))
   it('refuses hours that are not a number', () =>

@@ -9,7 +9,7 @@ import { sheetPath } from './sheet-images'
 
 const UPLOADS_IN_FLIGHT = 4
 export const STORAGE_FULL = 'Storage is full. Delete drawings from old estimates, or upgrade the Supabase plan.'
-const NO_WEBP = 'This browser cannot import drawings. Use Chrome or Edge on a computer.'
+const NO_WEBP = 'This browser cannot draw sheet images. Try Chrome, Edge or Safari.'
 
 // The refusal to show, or null. The type is not looked at (some systems hand over an empty one), and there is no size
 // limit: the file is never uploaded.
@@ -26,11 +26,13 @@ export type Draw = (level: number | 'thumb', t?: Tile) => Promise<Blob>
 
 // Browser only. Expects the order storeSheet asks in: the overview, the thumb, then tiles grouped by region (tilesOf).
 // free() lets go of the canvases it still holds (the last region, or an overview when the sheet stopped early).
-export function pageDrawer(page: PdfPage, images: SheetImages): Draw & { free: () => void } {
+// `type`: image/jpeg for photographs of prints (a PNG of a photo can pass the bucket's 5 MB on Safari).
+export function pageDrawer(page: PdfPage, images: SheetImages, type: 'image/webp' | 'image/jpeg' = 'image/webp'): Draw & { free: () => void } {
   const canvas = (w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h })
   const free = (c: HTMLCanvasElement | null) => { if (c) c.width = c.height = 0 }
   const encode = (c: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
-    c.toBlob((b) => (b?.type === 'image/webp' ? resolve(b) : reject(new Error(NO_WEBP))), 'image/webp', 0.8))
+    // Safari cannot encode WebP and hands back a PNG instead: the bucket takes both, so iPhones can add sheets on site.
+    c.toBlob((b) => (b && (b.type === type || b.type === 'image/png') ? resolve(b) : reject(new Error(NO_WEBP))), type, 0.8))
   let overview: HTMLCanvasElement | null = null
   let region: { key: string; x: number; y: number; c: HTMLCanvasElement } | null = null
 

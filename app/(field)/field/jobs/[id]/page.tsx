@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { lazy, Suspense, use } from 'react'
+import { lazy, Suspense, use, useMemo } from 'react'
 import { CrewCloseout } from '@/components/closeout/crew-closeout'
 import { BudgetSection } from '@/components/field/budget-section'
 import { FieldLog } from '@/components/job/field-log'
@@ -20,6 +20,7 @@ import { CheckInCard, meQuery, useMyOpenEntry } from '@/components/tech/check-in
 import { MaterialPickupCard } from '@/components/tech/material-pickup-card'
 import { MaterialRequestForm } from '@/components/tech/material-request-form'
 import { NoteForm } from '@/components/tech/note-form'
+import { useInstructionGate } from '@/components/tech/special-instruction'
 import { ScopeOfWork } from '@/components/tech/scope-of-work'
 import { fieldLogQuery } from '@/lib/field-log'
 import { jobLabel, profilesQuery } from '@/lib/job-common'
@@ -71,6 +72,11 @@ export default function FieldJobPage({ params, searchParams }: {
   const me = readOnly ? undefined : signedIn
   const { data: profiles } = useQuery(profilesQuery)
   const open = useMyOpenEntry(me || undefined)
+  // A supervisor put on a task here gets its special instruction like a tech: on opening the job, once a day each.
+  const myTasks = useMemo(() => (me ? (tasks.data ?? []).filter((t) => t.assigneeIds.includes(me)) : []), [me, tasks.data])
+  const instructions = useInstructionGate({ jobId: id, tasks: myTasks, me, enabled: !!tasks.data && load.data?.job.status === 'active' })
+  // ...and when they start one from the task list, board, dialog or a plan pin.
+  const gate = me ? { me, gate: instructions.gate } : undefined
 
   if (!load.data) {
     // Row-level security returns no complete or cancelled job to a supervisor (viewing as one: the same, below).
@@ -96,7 +102,7 @@ export default function FieldJobPage({ params, searchParams }: {
     )
   }
   // A supervisor put on a task here works it like a tech: checks in and asks for material (the database allows both).
-  const mine = me ? (tasks.data ?? []).filter((t) => t.assigneeIds.includes(me)) : []
+  const mine = myTasks
   // Checked in here and since taken off every task: the card stays so they can still check out.
   const onSiteHere = open.data?.job_id === id
   // Who fixes a punch item: anyone on a task here.
@@ -105,6 +111,7 @@ export default function FieldJobPage({ params, searchParams }: {
 
   return (
     <>
+      {instructions.modal}
       <div className="flex flex-col gap-1 text-base">
         <LargeTitle back={{ href: '/field/jobs', label: 'Jobs', className: 'lg:hidden' }} eyebrow={jobLabel(job.job_number, job.phase_no)} title={job.title} />
         {job.kind === 'service' && <p className="text-ink-muted">Service call</p>}
@@ -137,7 +144,7 @@ export default function FieldJobPage({ params, searchParams }: {
         <div className="[--pin-fab-bottom:4.5rem]">
           <JobPlans jobId={id} estimateId={job.estimate_id} role={office ? 'office' : 'supervisor'} me={me} readOnly={readOnly}
             uploads={<UploadPlans jobId={id} readOnly={readOnly} />}
-            taskBody={(pin) => pin.task_id && <OpenTaskButton jobId={id} taskId={pin.task_id} canDelete={false} jobHref={fieldJobHref} readOnly={readOnly} />} />
+            taskBody={(pin) => pin.task_id && <OpenTaskButton jobId={id} taskId={pin.task_id} canDelete={false} jobHref={fieldJobHref} readOnly={readOnly} instructions={gate} />} />
         </div>
       </Section>
 
@@ -150,7 +157,7 @@ export default function FieldJobPage({ params, searchParams }: {
 
       <Section title="Tasks">
         <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
-          <TaskViews jobId={id} jobHref={fieldJobHref} canDelete={false} />
+          <TaskViews jobId={id} jobHref={fieldJobHref} canDelete={false} instructions={gate} />
         </Suspense>
       </Section>
 

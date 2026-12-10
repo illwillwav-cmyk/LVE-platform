@@ -10,6 +10,8 @@ import { fetchAll } from './paging'
 import type { DeviceStyle, DeviceType } from './device-types'
 import { deviceWord, fetchJobDevices, type PlanDevice } from './plan-devices'
 import { pageToScreen, screenToPage, type PageGeom, type Pt, type Rotation, type View } from './takeoff/geometry'
+import type { SheetImages } from './takeoff/render-plan'
+import { tilePrefix } from './takeoff/sheet-images'
 
 export type JobSheet = Database['public']['Tables']['job_sheets']['Row']
 export type PinKind = Database['public']['Enums']['plan_pin_kind']
@@ -101,8 +103,9 @@ export async function fetchPinCodes(db: SupabaseClient<Database>, jobId: string)
 }
 
 // Where a sheet's stored images are: a takeoff sheet's under its estimate (no copy), an upload's under the job.
-export const sheetSource = (s: Pick<JobSheet, 'id' | 'job_id' | 'takeoff_sheet_id'>, estimateId: string | null): { prefix: string; id: string } =>
-  s.takeoff_sheet_id && estimateId ? { prefix: estimateId, id: s.takeoff_sheet_id } : { prefix: `jobs/${s.job_id}`, id: s.id }
+// A converted walk's print keeps its tiles under the walk (images.prefix, copied from the takeoff sheet).
+export const sheetSource = (s: Pick<JobSheet, 'id' | 'job_id' | 'takeoff_sheet_id'> & { images?: unknown }, estimateId: string | null): { prefix: string; id: string } =>
+  s.takeoff_sheet_id && estimateId ? { prefix: tilePrefix(s.images as SheetImages | null, estimateId), id: s.takeoff_sheet_id } : { prefix: `jobs/${s.job_id}`, id: s.id }
 
 // A device pin's label is its code (pinCodes), so its line says its note, else what it is.
 export const pinLabel = (pin: Pick<PlanPin, 'kind' | 'label'> & Partial<Pick<PlanPin, 'note' | 'device_type' | 'device_style'>>): string =>

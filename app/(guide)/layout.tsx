@@ -18,7 +18,7 @@ export default async function GuideLayout({ children }: { children: React.ReactN
       {session.role === 'office' ? (
         <div className="flex min-h-screen flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[48px_1fr]">
           <Nav />
-          <main data-phone className="mx-auto w-full max-w-2xl flex-1 p-3 pb-6 text-base sm:p-4 lg:p-6">{children}</main>
+          <main data-phone className="mx-auto w-full max-w-2xl flex-1 p-3 pb-[calc(var(--office-bar,0px)+1.5rem)] text-base sm:p-4 sm:pb-[calc(var(--office-bar,0px)+1rem)] lg:p-6">{children}</main>
         </div>
       ) : (
         <>

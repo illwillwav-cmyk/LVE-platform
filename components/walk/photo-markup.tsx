@@ -8,11 +8,11 @@ import { drawMarks, fontSize, hitMark, MARK_COLORS, MAX_MARKS, MAX_TEXT, moveMar
 
 const TOOLS: { value: Tool | 'select'; label: string }[] = [
   { value: 'select', label: 'Select' }, { value: 'arrow', label: 'Arrow' }, { value: 'box', label: 'Box' },
-  { value: 'circle', label: 'Circle' }, { value: 'pen', label: 'Pen' }, { value: 'text', label: 'Text' },
+  { value: 'circle', label: 'Circle' }, { value: 'cloud', label: 'Cloud' }, { value: 'pen', label: 'Pen' }, { value: 'text', label: 'Text' },
 ]
 const COLOR_NAMES = ['Red', 'Yellow', 'Green', 'Blue', 'Black']
 const MAX_SIDE = 2400   // the saved marked copy's long side, in pixels
-const BTN = 'h-10 min-w-10 border-white/30 bg-transparent px-2.5 text-white hover:bg-white/15 aria-pressed:bg-white aria-pressed:text-neutral-900'
+const BTN = 'h-11 min-w-11 border-white/30 bg-transparent px-2.5 text-white hover:bg-white/15 aria-pressed:bg-white aria-pressed:text-neutral-900'
 
 /** The photo drawn at up to MAX_SIDE with the marks on it, as a JPEG. */
 async function renderMarked(img: HTMLImageElement, marks: Mark[]): Promise<Blob> {
@@ -55,6 +55,12 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
   const setDraft = (m: Mark | null) => { draftRef.current = m; setDraftState(m) }
   const drag = useRef<{ from: Point; base: Mark[]; index: number; moved: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  // Two fingers zoom and pan the photo (CSS transform on the canvas; `at` reads the transformed box, so marks still land
+  // under the finger); they never draw. One finger, a mouse or a pen draws.
+  const [zoom, setZoom] = useState({ k: 1, x: 0, y: 0 })
+  const touches = useRef(new Map<number, Point>())
+  const pinch = useRef<{ d: number; m: Point; z: typeof zoom; base: Point } | null>(null)
+  const pair = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(b[0] - a[0], b[1] - a[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Point } }
 
   useEffect(() => {
     const url = URL.createObjectURL(source)
@@ -117,6 +123,18 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
 
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY])
+      if (touches.current.size >= 2) {   // a second finger: drop what the first started, and pinch
+        setDraft(null)
+        if (drag.current?.moved) setMarks(drag.current.base)
+        drag.current = null
+        const r = e.currentTarget.getBoundingClientRect()   // its unzoomed top left: the transform's origin is 0 0
+        pinch.current = { ...pair(), z: zoom, base: [r.left - zoom.x, r.top - zoom.y] }
+        return
+      }
+    }
+    if (pinch.current) return
     const p = at(e)
     if (tool === 'select') {
       const i = hitMark(marks, p[0], p[1], size.w, size.h)
@@ -139,6 +157,14 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
     setDraft({ kind: tool, color, thick, points: tool === 'pen' ? [p] : [p, p] })
   }
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY])
+    if (pinch.current) {
+      if (touches.current.size < 2) return
+      const s = pinch.current, now = pair(), k = Math.min(6, Math.max(1, (s.z.k * now.d) / (s.d || 1)))
+      // the photo point that was between the fingers stays between them
+      const px = (s.m[0] - s.base[0] - s.z.x) / s.z.k, py = (s.m[1] - s.base[1] - s.z.y) / s.z.k
+      return setZoom(k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: now.m[0] - s.base[0] - k * px, y: now.m[1] - s.base[1] - k * py })
+    }
     const p = at(e)
     const d = drag.current
     const current = draftRef.current
@@ -150,7 +176,9 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
       setDraft({ ...current, points: current.kind === 'pen' ? [...current.points, p] : [current.points[0], p] })
     }
   }
-  const up = () => {
+  const up = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    touches.current.delete(e.pointerId)
+    if (pinch.current) { if (!touches.current.size) pinch.current = null; return }
     const d = drag.current
     drag.current = null
     if (d?.moved) setHistory((h) => [...h, d.base])
@@ -191,7 +219,7 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
         <span className="mx-1 h-6 w-px bg-white/20" aria-hidden />
         {MARK_COLORS.map((c, i) => (
           <button key={c} type="button" aria-label={COLOR_NAMES[i]} aria-pressed={color === c} onClick={() => setColor(c)}
-            className="size-9 rounded-full border-2 border-white/40 aria-pressed:border-white aria-pressed:ring-2 aria-pressed:ring-white"
+            className="size-11 rounded-full border-2 border-white/40 aria-pressed:border-white aria-pressed:ring-2 aria-pressed:ring-white"
             style={{ backgroundColor: c }} />
         ))}
         <Button type="button" size="sm" variant="outline" className={BTN} aria-pressed={thick} onClick={() => setThick((v) => !v)}>
@@ -205,23 +233,24 @@ export function PhotoMarkup({ source, initial, saving, skipLabel = 'Skip', onSki
             onClick={() => { commit(marks.filter((_, i) => i !== selected)); setSelected(-1) }}>Delete</Button>
         )}
         {tool === 'text' && (
-          <Input className="h-10 w-full bg-white text-base text-neutral-900 sm:w-64" maxLength={MAX_TEXT} placeholder="Words, then tap the photo"
+          <Input className="h-11 w-full bg-white text-base text-neutral-900 sm:w-64" maxLength={MAX_TEXT} placeholder="Words, then tap the photo"
             aria-label="Text to place" value={words} onChange={(e) => setWords(e.target.value)} />
         )}
       </div>
       <div ref={areaRef} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         {img ? (
           <canvas ref={canvasRef} aria-label="Photo to mark up" className="touch-none select-none"
-            style={{ width: size.w, height: size.h, cursor: tool === 'select' ? 'pointer' : 'crosshair' }}
+            style={{ width: size.w, height: size.h, cursor: tool === 'select' ? 'pointer' : 'crosshair', transformOrigin: '0 0', transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k})` }}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         ) : <p className="text-sm text-white/70">Opening photo…</p>}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-white/15 p-2">
-        <span className="text-xs text-white/70">{marks.length} mark{marks.length === 1 ? '' : 's'}</span>
+        <span className="flex items-center gap-2 text-xs text-white/70">{marks.length} mark{marks.length === 1 ? '' : 's'}
+          {zoom.k > 1 && <Button type="button" size="sm" variant="outline" className={BTN} onClick={() => setZoom({ k: 1, x: 0, y: 0 })}>Fit</Button>}</span>
         <div className="flex gap-2">
           {onDiscard && <Button type="button" variant="outline" className={BTN} disabled={saving || busy} onClick={onDiscard}>Discard</Button>}
           <Button type="button" variant="outline" className={BTN} disabled={saving || busy} onClick={onSkip}>{skipLabel}</Button>
-          <Button type="button" className="h-10" disabled={!img || saving || busy} onClick={save}>{saving || busy ? 'Saving…' : 'Save'}</Button>
+          <Button type="button" className="h-11" disabled={!img || saving || busy} onClick={save}>{saving || busy ? 'Saving…' : 'Save'}</Button>
         </div>
       </div>
     </div>

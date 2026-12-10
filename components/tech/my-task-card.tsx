@@ -7,12 +7,14 @@ import { useState } from 'react'
 import { ReadButton } from '@/components/guide/read-button'
 import { photoCount, PhotoInput } from '@/components/tech/photo-input'
 import { RoadblockForm } from '@/components/tech/roadblock-form'
+import { SpecialInstructionBox } from '@/components/tech/special-instruction'
 import { TaskProgress } from '@/components/tech/ui/task-progress'
 import { Button } from '@/components/ui/button'
 import type { TaskGuide } from '@/lib/guides'
 import type { JobFile } from '@/lib/job-files'
 import type { Roadblock } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
+import { startsTask } from '@/lib/task-instructions'
 import { formatMaterialLine, type TaskLineItem } from '@/lib/task-scope'
 import { isOverdue, TASK_STATUSES, type TaskRow } from '@/lib/tasks'
 import { addTaskPhotos, canSendForReview, myJobKey, myJobsKey, setMyTaskStatus, type MyJob } from '@/lib/tech'
@@ -28,9 +30,10 @@ export type ProblemRef = { code: string; pinId: string }
 
 // `roadblocks` are the open ones on this task; `photos` the photos on it; `guides` the guides on it; `lineItems` the linked devices/materials.
 // `code` is the task's pin code (T-1) when it is pinned; `problemCodes` the pinned problems by roadblock id.
-export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, lineItems = [], code, problemCodes }: {
+// `onStart` runs Start through the special-instruction popup (`start` goes after OK, or at once when none is due).
+export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, lineItems = [], code, problemCodes, onStart }: {
   task: TaskRow; today: string; userId: string; roadblocks: Pick<Roadblock, 'id' | 'reason' | 'kind'>[]; photos: JobFile[]; guides: TaskGuide[]; lineItems?: TaskLineItem[]
-  code?: string; problemCodes?: Map<string, ProblemRef>
+  code?: string; problemCodes?: Map<string, ProblemRef>; onStart?: (start: () => void) => void
 }) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)   // Blocked asks why instead of saving a status
@@ -73,6 +76,7 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
         </p>
       )}
       {rest && <p className="break-words whitespace-pre-wrap text-ink-muted">{rest}</p>}
+      <SpecialInstructionBox text={task.special_instruction ?? ''} />
       {lineItems.length > 0 && (
         <div className="rounded-lg bg-muted/50 p-3 text-base">
           <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink-muted">
@@ -95,6 +99,7 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
         unit={task.progress_unit ?? ''}
         status={status}
         readOnly={blocked || status === 'done'}
+        beforeStart={onStart}
         onChange={(next) => {
           queryClient.setQueryData<MyJob | null>(myJobKey(task.job_id), (d) =>
             d
@@ -173,7 +178,7 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
               className="h-[52px] w-full gap-2 rounded-xl border-[1.5px] border-status-done bg-surface text-base font-bold text-status-done-ink hover:bg-status-done-50 aria-pressed:bg-status-done-50"
               disabled={save.isPending || !ready}
               aria-describedby={ready ? undefined : `${task.id}-photo-first`}
-              onClick={() => save.mutate('review')}
+              onClick={() => (onStart && startsTask(status, 'review') ? onStart(() => save.mutate('review')) : save.mutate('review'))}
             >
               <Check className="size-5" aria-hidden />
               Finished
@@ -182,7 +187,7 @@ export function MyTaskCard({ task, today, userId, roadblocks, photos, guides, li
           <div className="flex gap-2">
             <Button variant="secondary" aria-pressed={status === 'in_progress'} className={`${small} aria-pressed:bg-status-prog-50 aria-pressed:text-status-prog-ink`}
               disabled={save.isPending || blocked} aria-describedby={blocked ? `${task.id}-blocked` : undefined}
-              onClick={() => save.mutate('in_progress')}>{status === 'in_progress' && <Check className="size-4" aria-hidden />}Start</Button>
+              onClick={() => (onStart ? onStart(() => save.mutate('in_progress')) : save.mutate('in_progress'))}>{status === 'in_progress' && <Check className="size-4" aria-hidden />}Start</Button>
             <Button variant="secondary" aria-pressed={status === 'blocked'} className={`${small} aria-pressed:bg-status-block-50 aria-pressed:text-status-block-ink`}
               disabled={save.isPending} onClick={() => setAsking(true)}>Blocked</Button>
           </div>

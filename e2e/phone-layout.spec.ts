@@ -31,7 +31,7 @@ test.beforeAll(async () => {
   if (signed.error) throw signed.error
   const tech = ok(await db.from('profiles').select('id').eq('full_name', 'Dev Tech').single())
   ok(await db.from('customers').insert({ id: ids.customer, name: 'Riverside Property Management Group' }).select())
-  ok(await db.from('properties').insert({ id: ids.site, customer_id: ids.customer, street1: '1450 North Scottsdale Road, Building C', city: 'Scottsdale' }).select())
+  ok(await db.from('properties').insert({ id: ids.site, customer_id: ids.customer, street1: '1450 North Greenfield Road, Building C', city: 'Greenfield' }).select())
   const item = ok(await db.from('items').select('id').eq('name', 'Dome camera').single())
 
   // Two estimates with the same lines: one stays a draft, one is accepted into the job.

@@ -7,7 +7,10 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { LoadError } from '@/components/load-error'
 import { NewServiceCallButton } from '@/components/service/service-call-dialog'
+import { meQuery as meIdQuery } from '@/components/tech/check-in-card'
 import { OnSiteBanner } from '@/components/tech/on-site-banner'
+import { useViewAs } from '@/components/view-as/context'
+import { MyWalks } from '@/components/walk/my-walks'
 import { LargeTitle, todayEyebrow } from '@/components/tech/ui/large-title'
 import { WeatherStrip } from '@/components/field/weather-strip'
 import { Button } from '@/components/ui/button'
@@ -55,6 +58,10 @@ export function FieldHome() {
       return data?.full_name?.trim().split(/\s+/)[0] ?? ''
     },
   })
+  // My job walks: mine, or the supervisor's I am viewing as.
+  const viewAs = useViewAs()
+  const { data: signedIn } = useQuery(meIdQuery)
+  const who = viewAs?.id ?? signedIn
   const home = useOptimisticData<Home, Close>(fieldHomeKey, mutationKey, applyClose)
   const options = optimisticMutationOptions<Home, Close>({
     queryClient,
@@ -183,6 +190,8 @@ export function FieldHome() {
           })}
         </ol>
       </section>
+
+      <MyWalks userId={who} basePath="/field/walks" />
 
       {home.roadblocks.length > 0 && (
         <section className="flex flex-col gap-2">

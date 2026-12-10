@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import {
-  ChevronDown, ClipboardCheck, Ellipsis, Flag, HardHat, LogOut, Map as MapIcon, Menu, PanelLeftClose, PanelLeftOpen, Pin, PinOff, TrendingUp, X,
+  ClipboardCheck, Flag, HardHat, LogOut, Map as MapIcon, Menu, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, TrendingUp, X,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -15,11 +15,12 @@ import { SaveStatus } from '@/components/save-status'
 import { BrandMark, ShellHeader } from '@/components/shell-header'
 import { usePerms } from '@/components/perms'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { jobLabel } from '@/lib/job-common'
 import { JOB_GROUPS, jobSection } from '@/lib/job-sections'
 import {
-  goHref, isActive, isTypingTarget, navFor, openJobId, parsePins, PINS_KEY, splitNav, togglePin, type MainNavItem, type PinnedJob,
+  barItems, filterNav, goHref, isActive, isTypingTarget, navFor, openJobId, parsePins, PINS_KEY, shortcutLabel, togglePin, type NavItem, type PinnedJob,
 } from '@/lib/shell'
 import { fetchFromTheFieldCount, fromTheFieldCountKey } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
@@ -70,12 +71,15 @@ function writePins(pins: PinnedJob[]) {
   storeListeners.forEach((f) => f())
 }
 
+const noop = () => () => {}
+
 const JOB_ICONS: Record<string, typeof Flag> = { overview: Flag, 'plan-group': MapIcon, money: TrendingUp, field: HardHat, closeout: ClipboardCheck }
 const linkClass = (active: boolean, compact = false) =>
-  `relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-sm transition-colors lg:pointer-fine:min-h-[34px] ${
+  // pointer-coarse:h-11: globals.css's unlayered `nav a { min-height: 40px }` beats min-h-11 on a touch Surface
+  `relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-base transition-colors pointer-coarse:h-11 lg:text-sm lg:pointer-fine:min-h-8 ${
     compact ? 'justify-center px-0' : ''
   } ${active ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)]' : 'font-medium text-ink2 hover:bg-black/4'}`
-const labelClass = 'flex items-center gap-1.5 px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-[.06em] text-ink-muted uppercase'
+const labelClass = 'flex items-center gap-1.5 px-2.5 pt-4 pb-1 text-xs font-semibold tracking-[.06em] text-ink-muted uppercase lg:pt-3.5 lg:text-[11px]'
 
 /** The job open in the page: its number and title, a pin, and its groups of sections (the page's own tabs). */
 function JobSection({ id, pinned, onTogglePin, onNavigate }: {
@@ -133,23 +137,22 @@ function JobSection({ id, pinned, onTogglePin, onNavigate }: {
 
 export function Nav() {
   const perms = usePerms()
-  const { main: mainItems, more: moreGroups } = useMemo(() => splitNav(navFor(perms)), [perms])
+  const groups = useMemo(() => navFor(perms), [perms])
+  const bar = barItems(groups)
   const pathname = usePathname()
   const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  // The server can't know the platform, so it renders "Ctrl K" and a Mac swaps in "⌘K" after hydrating (as ShellHeader).
+  const keys = useSyncExternalStore(noop, () => shortcutLabel(navigator.platform), () => 'Ctrl K')
   const openSearch = () => setSearchOpen(true)
   const collapsed = useSyncExternalStore(subscribeStore, readCollapsed, () => false)
   const pinsRaw = useSyncExternalStore(subscribeStore, readPinsRaw, () => null)
   const pins = useMemo(() => parsePins(pinsRaw), [pinsRaw])
   const jobId = openJobId(pathname)
 
-  // "Other pages" starts closed, and opens by itself whenever you land on a page that lives in it.
-  const inMore = moreGroups.some((g) => g.items.some((i) => isActive(pathname, i)))
-  const [more, setMore] = useState({ open: inMore, path: pathname })
-  if (more.path !== pathname) setMore({ open: more.open || inMore, path: pathname })
-
-  // G then H / J / S / E jumps to a main page (the hints beside them). Not while typing or with a dialog open.
+  // G then H / J / S / E jumps to a page (the hints beside them). Not while typing or with a dialog open.
   useEffect(() => {
     let gAt = -Infinity
     function onKey(e: KeyboardEvent) {
@@ -184,12 +187,12 @@ export function Nav() {
     },
   })
 
-  // The drawer is modal: focus starts on Close, Tab stays inside, Escape closes, the page behind doesn't scroll,
-  // and focus goes back to Menu when it closes.
+  // The Menu sheet is modal: focus starts on Close (no keyboard popping up), Tab stays inside, Escape closes, the page
+  // behind doesn't scroll, and focus goes back to Menu when it closes.
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
-  // The drawer is lg:hidden but stays mounted; close it when the viewport grows to lg (iPad rotated) so it stops locking scroll and reading as an open dialog.
+  // The sheet is lg:hidden but stays mounted; close it when the viewport grows to lg (iPad rotated) so it stops locking scroll and reading as an open dialog.
   useEffect(() => {
     const m = matchMedia('(min-width: 1024px)')
     const f = () => m.matches && setDrawerOpen(false)
@@ -209,7 +212,7 @@ export function Nav() {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') setDrawerOpen(false)
       if (e.key !== 'Tab' || !drawer.current) return
-      const all = [...drawer.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')]
+      const all = [...drawer.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input')]
       const first = all[0]
       const last = all[all.length - 1]
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
@@ -237,10 +240,10 @@ export function Nav() {
 
   const fromFieldBadge = fieldCount.data ?? 0
 
-  function renderLink(item: MainNavItem, opts: { compact: boolean; onNavigate?: () => void }) {
+  function renderLink(item: NavItem, opts: { compact: boolean; onNavigate?: () => void; filter?: string }) {
     const Icon = item.icon
-    // on a job page the job section below holds the one current row, as in the mockup
-    const active = isActive(pathname, item) && !(jobId && !opts.compact && item.href === '/jobs')
+    // on a job page the job section holds the one current row, as in the mockup (it hides while the sheet filters)
+    const active = isActive(pathname, item) && !(jobId && !opts.compact && !opts.filter?.trim() && item.href === '/jobs')
     const count = item.badgeKey === 'field' ? fromFieldBadge : 0
     return (
       <Link
@@ -271,12 +274,23 @@ export function Nav() {
     )
   }
 
-  function renderNavList(opts: { compact: boolean; onNavigate?: () => void }) {
+  // Every page, grouped (no fold): Home, the open job and pins, the named groups, then Vault and Settings at the foot.
+  function renderNavList(opts: { compact: boolean; onNavigate?: () => void; filter?: string }) {
+    const filtering = !!opts.filter?.trim()
+    const shown = filterNav(groups, opts.filter ?? '')
+    const group = (g: (typeof shown)[number]) => (
+      <div key={g.id} className={`flex flex-col gap-px ${g.id === 'bottom' && !filtering ? 'mt-auto' : ''}`}>
+        {g.label && !opts.compact && <p className={labelClass}>{g.label}</p>}
+        {(opts.compact ? g.id !== 'top' : g.id === 'bottom' && !filtering) && <div aria-hidden className="mx-2 my-2 border-t border-line" />}
+        {g.items.map((item) => renderLink(item, opts))}
+      </div>
+    )
+    const top = shown.filter((g) => g.id === 'top')
     return (
-      <div className="flex flex-1 flex-col gap-px overflow-y-auto px-2 pt-2.5 pb-3">
-        {mainItems.map((item) => renderLink(item, opts))}
+      <div className="flex flex-1 flex-col gap-px overflow-y-auto px-2 pt-1 pb-3">
+        {top.map(group)}
 
-        {!opts.compact && jobId && (
+        {!opts.compact && !filtering && jobId && (
           <Suspense fallback={null}>
             <JobSection
               id={jobId}
@@ -287,7 +301,7 @@ export function Nav() {
           </Suspense>
         )}
 
-        {!opts.compact && pins.length > 0 && (
+        {!opts.compact && !filtering && pins.length > 0 && (
           <>
             <p className={labelClass}>Pinned</p>
             {pins.map((p) => {
@@ -302,36 +316,27 @@ export function Nav() {
           </>
         )}
 
-        {opts.compact && <div aria-hidden className="mx-2 my-2 border-t border-line" />}
-        {/* Not named "More": estimate pages have their own "More" menu button, and the two would clash. */}
-        <button
-          type="button"
-          aria-expanded={more.open}
-          title={opts.compact ? 'Other pages' : undefined}
-          onClick={() => setMore({ open: !more.open, path: pathname })}
-          className={`${linkClass(false, opts.compact)} ${opts.compact ? '' : 'mt-3'} w-full text-left`}
-        >
-          {opts.compact ? <Ellipsis className="size-4 shrink-0" aria-hidden /> : null}
-          <span className={opts.compact ? 'sr-only' : 'min-w-0 flex-1 truncate'}>Other pages</span>
-          {!opts.compact && <ChevronDown className={`size-4 shrink-0 text-ink-muted transition-transform ${more.open ? '' : '-rotate-90'}`} aria-hidden />}
-        </button>
-        {more.open && moreGroups.map((group) => (
-          <div key={group.id} className="flex flex-col gap-px">
-            {group.label && !opts.compact && <p className={labelClass}>{group.label}</p>}
-            {group.label && opts.compact && <div aria-hidden className="mx-2 my-2 border-t border-line" />}
-            {group.items.map((item) => renderLink(item, opts))}
-          </div>
-        ))}
+        {shown.filter((g) => g.id !== 'top').map(group)}
+        {filtering && shown.length === 0 && <p className="px-2.5 py-4 text-base text-ink-muted">No pages match.</p>}
       </div>
     )
   }
 
+  const closeSheet = () => setDrawerOpen(false)
+  // Nothing in the bar is current (Requests, Settings…): Menu holds the page, so it lights up instead.
+  const menuCurrent = !bar.some((i) => isActive(pathname, i))
+  const barClass = (active: boolean) =>
+    `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors ${
+      active ? 'text-navy' : 'text-ink-muted hover:text-ink'
+    }`
+  const barIcon = (active: boolean) => `flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-navy/10' : ''}`
+
   return (
     <>
       <QuickSearch open={searchOpen} onOpenChange={setSearchOpen} />
-      {/* Below 1024 px: navy top bar with the wordmark (Home), SaveStatus, Search, Bell, and Menu */}
+      {/* Below 1024 px: navy top bar with the wordmark (Home), SaveStatus, Search and Bell; pages are in the bottom bar */}
       <header className="sticky top-0 z-30 bg-navy-dd text-white lg:hidden">
-        <nav aria-label="Main navigation" className="flex h-14 items-center gap-2 px-3 sm:px-4">
+        <div className="flex h-14 items-center gap-2 px-3 sm:px-4">
           <Link href="/" aria-label="Home" className="mr-1 flex h-11 min-w-0 shrink items-center rounded-md">
             <BrandMark />
           </Link>
@@ -339,21 +344,50 @@ export function Nav() {
             <SaveStatus />
             <SearchButton onOpen={openSearch} />
             <NotificationBell area="office" />
-            <Button
-              ref={menuButton}
-              variant="ghost"
-              className="h-11 min-w-11 gap-1.5 border border-white/14 px-3"
-              aria-label="Menu"
-              aria-expanded={drawerOpen}
-              onClick={() => setDrawerOpen(true)}
-            >
-              <Menu className="size-4" aria-hidden />
-              {/* the word goes below 400 px so the search button fits beside the bell */}
-              <span className="hidden min-[400px]:inline">Menu</span>
-            </Button>
           </div>
-        </nav>
+        </div>
       </header>
+
+      {/* Below 1024 px: the bottom bar. --office-bar (globals.css) keeps page content, sticky bars and toasts above it. */}
+      <nav
+        aria-label="Main navigation"
+        data-office-bar
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      >
+        <div className="mx-auto flex max-w-xl">
+          {bar.map((item) => {
+            const Icon = item.icon
+            const active = isActive(pathname, item)
+            return (
+              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={barClass(active)}>
+                <span aria-hidden className={barIcon(active)}><Icon className={`size-5 ${active ? 'stroke-[2.25]' : ''}`} /></span>
+                <span className="max-w-full truncate">{item.label}</span>
+              </Link>
+            )
+          })}
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label="Menu"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            aria-describedby={fromFieldBadge > 0 ? 'office-menu-count' : undefined}
+            onClick={() => { setQuery(''); setDrawerOpen(true) }}
+            className={barClass(menuCurrent)}
+          >
+            <span aria-hidden className={`relative ${barIcon(menuCurrent)}`}>
+              <Menu className="size-5" />
+              {fromFieldBadge > 0 && (
+                <span className="absolute -top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-red)] px-1 text-[10px] font-semibold text-white">
+                  {fromFieldBadge}
+                </span>
+              )}
+            </span>
+            {fromFieldBadge > 0 && <span id="office-menu-count" className="sr-only">{fromFieldBadge} from the field</span>}
+            <span>Menu</span>
+          </button>
+        </div>
+      </nav>
 
       <ShellHeader onOpenSearch={openSearch} name={me.data?.name ?? ''} role={me.data?.role ?? 'office'} onSignOut={signOut} />
 
@@ -362,6 +396,22 @@ export function Nav() {
         {/* The header scrolls away (estimate pages keep their own sticky bars at top 0), so the nav sticks at the
             top, as tall as the first screen under the header. */}
         <nav aria-label="Main navigation" className="sticky top-0 flex h-[calc(100dvh-3rem)] flex-col">
+          {/* Opens the ⌘K palette: pages, and records (jobs, customers, estimates) by name */}
+          <div className="shrink-0 px-2 pt-2.5 pb-1.5">
+            <button
+              type="button"
+              aria-label="Search pages, jobs, customers"
+              title={`Search (${keys})`}
+              onClick={openSearch}
+              className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-[7px] border border-line bg-surface text-[13px] text-ink-muted shadow-[var(--shadow-card)] hover:text-ink pointer-coarse:h-11 ${
+                collapsed ? 'justify-center' : 'pr-1.5 pl-2.5'
+              }`}
+            >
+              <Search className="size-4 shrink-0" aria-hidden />
+              {!collapsed && <span className="min-w-0 flex-1 truncate text-left">Search pages, jobs, customers…</span>}
+              {!collapsed && <Kbd>{keys}</Kbd>}
+            </button>
+          </div>
           {renderNavList({ compact: collapsed })}
 
           <div className="mt-auto flex flex-col gap-1.5 border-t border-line p-2.5">
@@ -395,43 +445,63 @@ export function Nav() {
         </nav>
       </aside>
 
-      {/* Mobile / tablet full-height Menu sheet */}
+      {/* Below 1024 px: the full-screen Menu sheet. Its search narrows the page list; Enter opens the first match. */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-          <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
-            onClick={() => setDrawerOpen(false)}
-            aria-hidden
-          />
-          <div ref={drawer} className="fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col bg-sunken shadow-[var(--shadow-pop)]">
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
-              <span className="text-sm font-semibold text-navy">LVE Menu</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11"
-                aria-label="Close menu"
-                onClick={() => setDrawerOpen(false)}
-              >
-                <X className="size-5" aria-hidden />
-              </Button>
+        <div
+          ref={drawer}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="fixed inset-0 z-50 flex flex-col bg-sunken pt-[env(safe-area-inset-top)] lg:hidden"
+        >
+          <form
+            role="search"
+            className="flex h-16 shrink-0 items-center gap-2 border-b border-line px-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const first = filterNav(groups, query)[0]?.items[0]
+              if (!first) return
+              closeSheet()
+              router.push(first.href)
+            }}
+          >
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+              <Input
+                type="search"
+                aria-label="Search pages"
+                placeholder="Search pages"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="h-11 bg-surface pl-9 text-base md:text-base"
+              />
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label="Close menu"
+              onClick={closeSheet}
+            >
+              <X className="size-5" aria-hidden />
+            </Button>
+          </form>
 
-            {renderNavList({ compact: false, onNavigate: () => setDrawerOpen(false) })}
+          {renderNavList({ compact: false, onNavigate: closeSheet, filter: query })}
 
-            <div className="border-t border-line p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-              {me.data?.name && (
-                <div className="mb-2 px-1 text-xs">
-                  <p className="truncate font-medium text-ink">{me.data.name}</p>
-                  <p className="capitalize text-ink-muted">{me.data.role}</p>
-                </div>
-              )}
-              <ModeSwitch to="field" className="mb-2 w-full justify-center font-semibold border-transparent bg-brand-red text-white hover:bg-brand-red/90 hover:text-white" />
-              <Button variant="outline" className="h-11 w-full justify-start gap-2.5 bg-surface" onClick={signOut}>
-                <LogOut className="size-4" aria-hidden />
-                Sign out
-              </Button>
-            </div>
+          <div className="border-t border-line p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {me.data?.name && (
+              <div className="mb-2 px-1 text-xs">
+                <p className="truncate font-medium text-ink">{me.data.name}</p>
+                <p className="capitalize text-ink-muted">{me.data.role}</p>
+              </div>
+            )}
+            <ModeSwitch to="field" className="mb-2 w-full justify-center font-semibold border-transparent bg-brand-red text-white hover:bg-brand-red/90 hover:text-white" />
+            <Button variant="outline" className="h-11 w-full justify-start gap-2.5 bg-surface" onClick={signOut}>
+              <LogOut className="size-4" aria-hidden />
+              Sign out
+            </Button>
           </div>
         </div>
       )}

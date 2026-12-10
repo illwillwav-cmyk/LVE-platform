@@ -381,7 +381,7 @@ export interface ScheduledWalk {
   customer_name: string
   visit_starts_at: string
   visit_ends_at: string
-  visit_assignee_id: string | null
+  assignee_ids: string[]   // everyone on the walk: it shows in each of their lanes
 }
 
 export const walkChipLabel = (w: Pick<ScheduledWalk, 'site_address' | 'customer_name' | 'title'>): string =>
@@ -389,10 +389,10 @@ export const walkChipLabel = (w: Pick<ScheduledWalk, 'site_address' | 'customer_
 
 export async function fetchScheduledWalks(db: SupabaseClient<Database>, fromKey: string, toKey: string): Promise<ScheduledWalk[]> {
   const { data, error } = await db.from('job_walks')
-    .select('id, title, site_address, customer_name, visit_starts_at, visit_ends_at, visit_assignee_id')
+    .select('id, title, site_address, customer_name, visit_starts_at, visit_ends_at, on:job_walk_assignees(user_id)')
     .lt('visit_starts_at', azMidnight(addDaysKey(toKey, 1)).toISOString())
     .gt('visit_ends_at', azMidnight(fromKey).toISOString())
     .order('visit_starts_at')
   if (error) throw error
-  return data as ScheduledWalk[]
+  return data.map(({ on, ...w }) => ({ ...w, assignee_ids: on.map((a) => a.user_id) })) as ScheduledWalk[]
 }

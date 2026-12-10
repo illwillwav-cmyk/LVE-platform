@@ -14,7 +14,7 @@ select '{"tile":1024,"levels":[{"scale":0.59259259,"width":2048,"height":1536}]}
 
 -- the bucket, as postgres
 select results_eq($$select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'drawings'$$,
-                  $$values (false, 5242880::bigint, '{image/webp,image/png}'::text[])$$, 'drawings bucket is private, 5 MB a file, images only');
+                  $$values (false, 5242880::bigint, '{image/webp,image/png,image/jpeg}'::text[])$$, 'drawings bucket is private, 5 MB a file, images only');
 
 -- as O
 set local role authenticated;
