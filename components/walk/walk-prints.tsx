@@ -22,7 +22,7 @@ import type { Pt, Rotation } from '@/lib/takeoff/geometry'
 import { pageDrawer, storeTiles } from '@/lib/takeoff/import'
 import { useWalkPrintsLive } from './use-walk-prints-live'
 import { geomOf, importPlan, type SheetImages } from '@/lib/takeoff/render-plan'
-import { imageSigner } from '@/lib/takeoff/sheet-images'
+import { imageSigner, removeImages, sheetPaths } from '@/lib/takeoff/sheet-images'
 import { MARK_COLORS } from '@/lib/walk-markup'
 import {
   addMark, cableFeet, cameraItemsKey, deleteMark, deletePrint, deviceCodes, fetchCameraItems, fetchWalkPrints, imagePage, LIVE,
@@ -195,7 +195,16 @@ export function WalkPrints({ walkId, readOnly }: { walkId: string; readOnly: boo
       id: sheet.id, walk_id: walkId, file_name: file.name, size_bytes: file.size, page_count: pageCount, page_no: sheet.pageNo,
       name: sheet.name, page_box: sheet.geom.view, page_rotate: sheet.geom.rotate, user_unit: sheet.geom.userUnit, images: images as unknown as NonNullable<Json>,
     })
-    if (error && error.code !== '23505') throw new Error(`${sheet.name} could not be recorded: ${error.message}`)   // 23505: a retry already did
+    if (!error) return sheet.id
+    if (error.code !== '23505') throw new Error(`${sheet.name} could not be recorded: ${error.message}`)
+    // 23505: a retry of ours already recorded it, or someone else added this page of the same file at the same moment;
+    // then theirs stands, our tiles go, and we show theirs.
+    const { data: theirs } = await db.from('job_walk_prints').select('id').eq('walk_id', walkId).eq('file_name', file.name)
+      .eq('size_bytes', file.size).eq('page_no', sheet.pageNo).maybeSingle()
+    if (theirs && theirs.id !== sheet.id) {
+      await removeImages(db, sheetPaths(prefix, sheet.id, images)).catch(() => {})
+      return theirs.id
+    }
     return sheet.id
   }
   async function addPhotoPrint(file: File) {

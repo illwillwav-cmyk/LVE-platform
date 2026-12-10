@@ -4,7 +4,7 @@ import { sheetSource } from '@/lib/plans'
 import { tilePrefix } from '@/lib/takeoff/sheet-images'
 import {
   arrowPath, cableFeet, cloudPath, coneAngle, coneFromHandle, coneTip, defaultFov, defaultRange, deviceCodes, feetOf, imageGeom,
-  lensToAngle, thinPoints, wedgePath,
+  lensPatch, lensToAngle, thinPoints, wedgePath,
 } from '@/lib/walk-prints'
 
 const close = (a: number, b: number, d = 0.01) => expect(Math.abs(a - b)).toBeLessThan(d)
@@ -36,6 +36,11 @@ describe('camera cones', () => {
     close(lensToAngle(4)!, 70, 0.1)
     expect(lensToAngle(12)).toBeLessThan(30)
     expect(lensToAngle(0)).toBeNull()
+  })
+  it("a typed lens keeps the camera model's datasheet angle (3 mm Hanwha stays 99°), and sets one only without a model angle", () => {
+    expect(lensPatch(3, 99)).toEqual({ lens_mm: 3 })
+    expect(lensPatch(2.8, null)).toEqual({ lens_mm: 2.8, fov_angle: lensToAngle(2.8) })
+    expect(lensPatch(null, 99)).toEqual({ lens_mm: null })
   })
   it('a 90° wedge facing +x: from the camera to the two edges at the range', () => {
     const p = wedgePath([10, 20], 0, 90, 100)

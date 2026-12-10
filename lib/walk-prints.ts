@@ -90,6 +90,10 @@ export const coneAngle = (pin: { fov_angle: number | null }, itemHfov: number | 
   pin.fov_angle ?? itemHfov ?? defaultFov(style)
 // Horizontal angle of a lens on a 1/2.8" sensor (5.6 mm wide), the usual security camera: 2.8 mm is about 90°.
 export const lensToAngle = (mm: number): number | null => (mm > 0 ? roundToScale((2 * Math.atan(5.6 / (2 * mm)) * 180) / Math.PI, 1) : null)
+// A typed lens sets the pin's angle only when its camera model has none: a model's datasheet angle (Hanwha's 3 mm at 99°)
+// beats the sensor-size guess (86° for 3 mm).
+export const lensPatch = (mm: number | null, modelHfov: number | null | undefined): MarkPatch =>
+  mm === null ? { lens_mm: null } : modelHfov ? { lens_mm: mm } : { lens_mm: mm, fov_angle: lensToAngle(mm) }
 // 50 ft on a scaled sheet, else an eighth of the page's diagonal: something to drag from.
 export function defaultRange(ftPerPt: number | null | undefined, box: number[]): number {
   const diag = Math.hypot(box[2] - box[0], box[3] - box[1])

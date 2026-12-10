@@ -76,8 +76,18 @@ export function useInstructionGate({ jobId, tasks, me, enabled, pop = true }: {
   jobId?: string; tasks: GateTask[]; me: string | undefined; enabled: boolean; pop?: boolean
 }) {
   const queryClient = useQueryClient()
-  const [today] = useState(phoenixToday)
-  const [seen, setSeen] = useState(() => loadSeen(today))
+  // A page left open overnight moves to the new day: checked each minute and on coming back to the app (a sleeping
+  // phone's timers stop). The same day sets the same string, so nothing redraws.
+  const [today, setToday] = useState(phoenixToday)
+  useEffect(() => {
+    const check = () => setToday(phoenixToday())
+    const t = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', check) }
+  }, [])
+  const [seenDay, setSeenDay] = useState(() => ({ day: today, keys: loadSeen(today) }))
+  const seen = seenDay.day === today ? seenDay.keys : loadSeen(today)
+  const setSeen = (f: (s: Set<string>) => Set<string>) => setSeenDay({ day: today, keys: f(seen) })
   // Starts waiting for an OK (a Start before the reads arrive waits too); the boxes due on their own come after them.
   const [queue, setQueue] = useState<{ taskId: string; then: () => void }[]>([])
   const on = enabled && !!me

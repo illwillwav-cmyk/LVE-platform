@@ -204,3 +204,34 @@ test('Dev Tech has the job open when the office adds an instruction: the box pop
   await box.getByRole('button', { name: 'OK' }).click()
   await expect(box).toHaveCount(0)
 })
+
+test('a job page left open overnight pops the box again the next morning', async ({ browser }) => {
+  const db = await office()
+  const { data: tech } = await db.from('profiles').select('id').eq('full_name', 'Dev Tech').single()
+  const title = `Swap the NVR drive ${run}`
+  const { data: task, error } = await db.from('tasks').insert({ job_id: jobId, title, special_instruction: `Pull the old drive last (${run}).` }).select('id').single()
+  expect(error).toBeNull()
+  expect((await db.from('task_assignees').insert({ task_id: task!.id, job_id: jobId, user_id: tech!.id })).error).toBeNull()
+
+  // 11:57 pm last night in Phoenix (UTC-7, no daylight saving): always in the past, so the login stays good.
+  const phoenixToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Phoenix' }).format(new Date())
+  const page = await techPage(browser)
+  await page.clock.install({ time: new Date(`${phoenixToday}T06:57:00Z`) })
+  await page.goto(`/my/jobs/${jobId}`)
+  const box = page.getByRole('alertdialog', { name: 'Special instruction' })
+  // "Last night" every instruction on the job is unread: OK each one.
+  await expect(box).toBeVisible()
+  for (let i = 0; i < 6 && await box.isVisible(); i++) {
+    await page.clock.runFor(6000)
+    await box.getByRole('button', { name: 'OK' }).click()
+    await page.waitForTimeout(300)
+  }
+  await expect(box).toHaveCount(0)
+
+  // The phone sleeps with the page open past midnight; then the app comes back to the front.
+  await page.clock.fastForward('05:00')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+  await expect(box).toBeVisible({ timeout: 15_000 })
+  await expect(box).toContainText(title)
+  await page.context().close()
+})

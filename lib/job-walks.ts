@@ -4,6 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import type { PinTone } from '@/lib/plans'
 import { fetchAll } from '@/lib/paging'
+import { removeImages, sheetPaths } from '@/lib/takeoff/sheet-images'
+import type { SheetImages } from '@/lib/takeoff/render-plan'
 import type { Mark } from '@/lib/walk-markup'
 
 export type JobWalkRow = Database['public']['Tables']['job_walks']['Row']
@@ -146,8 +148,16 @@ export async function updateJobWalk(
 
 export async function deleteJobWalk(db: SupabaseClient<Database>, id: string): Promise<void> {
   const { data: photos } = await db.from('job_walk_photos').select('storage_path, original_path').eq('walk_id', id)
+  const { data: prints } = await db.from('job_walk_prints').select('id, images').eq('walk_id', id)
+  const { data: sheets } = prints?.length ? await db.from('takeoff_sheets').select('id').in('id', prints.map((p) => p.id)) : { data: [] }
+  const converted = new Set((sheets ?? []).map((s) => s.id))
   const { error } = await db.from('job_walks').delete().eq('id', id)
   if (error) throw error
+  // Its prints' tiles too (drawings/walks/<walk>/…, lib/walk-prints). A converted walk's prints are the estimate's
+  // takeoff sheets now, so their tiles stay.
+  const tiles = (prints ?? []).filter((p) => !converted.has(p.id))
+    .flatMap((p) => sheetPaths(`walks/${id}`, p.id, p.images as unknown as SheetImages))
+  if (tiles.length) await removeImages(db, tiles).catch(() => {})
   const paths = (photos ?? []).flatMap((p) => (p.original_path ? [p.storage_path, p.original_path] : [p.storage_path]))
   if (paths.length) await db.storage.from('job-walk-photos').remove(paths)   // the rows cascaded; their files go too
 }

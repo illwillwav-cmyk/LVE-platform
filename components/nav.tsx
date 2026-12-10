@@ -159,7 +159,7 @@ export function Nav() {
       if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       if (e.key.toLowerCase() === 'g') { gAt = e.timeStamp; return }
-      const href = e.timeStamp - gAt < 1000 ? goHref(e.key) : undefined
+      const href = e.timeStamp - gAt < 1000 ? goHref(e.key, groups) : undefined
       gAt = -Infinity
       if (!href) return
       e.preventDefault()
@@ -167,7 +167,7 @@ export function Nav() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [router])
+  }, [router, groups])
 
   const fieldCount = useQuery({
     queryKey: fromTheFieldCountKey,

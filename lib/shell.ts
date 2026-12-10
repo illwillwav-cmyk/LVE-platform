@@ -110,8 +110,9 @@ export function barItems(groups: NavGroup[] = navGroups): NavItem[] {
 }
 
 /** Where G then this key goes, if anywhere. */
-export function goHref(key: string): string | undefined {
-  return navGroups.flatMap((g) => g.items).find((i) => i.goKey === key.toUpperCase())?.href
+// `groups`: the nav this person sees (navFor), so a key never opens a page their permissions hide.
+export function goHref(key: string, groups: NavGroup[] = navGroups): string | undefined {
+  return groups.flatMap((g) => g.items).find((i) => i.goKey === key.toUpperCase())?.href
 }
 
 /** The job open in the office app (/jobs/<id>, any sub-path), or null. */

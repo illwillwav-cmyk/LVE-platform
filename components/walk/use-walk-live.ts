@@ -35,6 +35,10 @@ export function useWalkLive(walkId: string) {
     }
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'job_walk_items' }, onDelete)
     ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'job_walk_photos' }, onDelete)
+    // Someone taken off a walk (the list holds no row ids to match, and removals are rare: reload), or this walk deleted.
+    // A person no longer on it, or a deleted walk, then loads as not found.
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'job_walk_assignees' }, reload)
+    ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'job_walks' }, (p: { old: { id?: string } }) => { if (p.old.id === walkId) reload() })
     let subscribedBefore = false
     ch.subscribe((status) => {
       if (status !== 'SUBSCRIBED') return

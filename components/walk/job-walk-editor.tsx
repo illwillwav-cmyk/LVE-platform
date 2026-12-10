@@ -456,7 +456,8 @@ export function JobWalkEditor({
 
       {!tech && <WalkBooking key={`${walk.visit_starts_at}-${walk.visit_ends_at}`} walk={walk} assigneeIds={load.data.assigneeIds ?? []} onSaved={invalidate} />}
 
-      <WalkPrints walkId={walkId} readOnly={walk.status === 'converted'} />
+      {/* the database's rule (walk_open): once made into an estimate, even if the status is set back by hand */}
+      <WalkPrints walkId={walkId} readOnly={walk.status === 'converted' || !!walk.converted_estimate_id} />
 
       {/* Camera & Site Photos Section */}
       {/* CARD_FRAME, not StudioCard: the region keeps its own name while the title carries the count. */}

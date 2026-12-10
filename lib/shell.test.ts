@@ -126,6 +126,10 @@ describe('goHref', () => {
     expect(goHref('e')).toBe('/estimates')
     expect(goHref('x')).toBeUndefined()
   })
+  it('never opens a page the person cannot see (G E without the money permissions)', () => {
+    expect(goHref('e', navFor(new Set()))).toBeUndefined()
+    expect(goHref('j', navFor(new Set()))).toBe('/jobs')
+  })
 })
 
 describe('openJobId', () => {

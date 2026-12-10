@@ -17,7 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import { polylineLength } from '@/lib/takeoff/quantity'
 import { MARK_COLORS, parseMarkup, type Mark } from '@/lib/walk-markup'
 import {
-  addMarkPhoto, cableFeet, coneAngle, defaultFov, defaultRange, feetOf, lensToAngle, type CameraItem, type MarkPatch, type WalkMark,
+  addMarkPhoto, cableFeet, coneAngle, defaultFov, defaultRange, feetOf, lensPatch, type CameraItem, type MarkPatch, type WalkMark,
 } from '@/lib/walk-prints'
 import { KIND_WORD } from './walk-prints-layer'
 
@@ -91,7 +91,12 @@ export function WalkMarkCard({ mark, code, walkId, ftPerPt, pageBox, cameras, ph
           <div className="flex flex-col gap-1">
             <Label htmlFor={`item-${mark.id}`} className="max-sm:text-base">Camera model</Label>
             <select id={`item-${mark.id}`} className="h-11 rounded-md border border-line bg-surface px-2 text-base" value={mark.item_id ?? ''}
-              onChange={(e) => save('item_id', e.target.value || null)}>
+              onChange={(e) => {
+                const id = e.target.value || null
+                // a model with a datasheet angle replaces an angle guessed from the lens
+                if (id && mark.lens_mm != null && mark.fov_angle != null && cameras.find((c) => c.id === id)?.hfov_deg) onPatch({ item_id: id, fov_angle: null })
+                else save('item_id', id)
+              }}>
               <option value="">Not set</option>
               {cameras.map((c) => <option key={c.id} value={c.id}>{c.name}{c.hfov_deg ? ` (${Number(c.hfov_deg)}°)` : ''}</option>)}
             </select>
@@ -116,7 +121,7 @@ export function WalkMarkCard({ mark, code, walkId, ftPerPt, pageBox, cameras, ph
                 onBlur={(e) => {
                   const mm = num(e.target.value)
                   if (mm === mark.lens_mm || (mm !== null && !(mm > 0))) return
-                  onPatch(mm === null ? { lens_mm: null } : { lens_mm: mm, fov_angle: lensToAngle(mm) })
+                  onPatch(lensPatch(mm, item?.hfov_deg))
                 }} />
             </div>
             <div className="flex flex-col gap-1">
