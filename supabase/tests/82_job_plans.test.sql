@@ -266,7 +266,8 @@ select is_empty(format('select * from site_other_jobs(%L)', :'ja'), 'a tech on n
 -- drift guard: private.sees_job writes out jobs_select for definer callers; if this changes, change private.sees_job too
 reset role;
 select is((select qual from pg_policies where schemaname = 'public' and tablename = 'jobs' and policyname = 'jobs_select'),
-          '(private.is_office() OR ((status = ''active''::job_status) AND private.is_supervisor()) OR ((status <> ''cancelled''::job_status) AND private.is_on_job(id)))',
+          -- 20261209100000 wrapped the checks in (select ...) for speed; same rule
+          '(( SELECT private.is_office() AS is_office) OR ((status = ''active''::job_status) AND ( SELECT private.is_supervisor() AS is_supervisor)) OR ((status <> ''cancelled''::job_status) AND private.is_on_job(id)))',
           'jobs_select is the rule private.sees_job copies');
 
 select * from finish();
