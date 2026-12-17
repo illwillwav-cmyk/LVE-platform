@@ -10,6 +10,7 @@ import { Settings2 } from 'lucide-react'
 import { memo, useState } from 'react'
 import { toast } from 'sonner'
 import { KpiTiles } from '@/components/home/kpi-tiles'
+import { ActionsWidget } from '@/components/home/widgets/actions'
 import { BacklogWidget } from '@/components/home/widgets/backlog'
 import { HoursWidget } from '@/components/home/widgets/hours'
 import { LaborWidget } from '@/components/home/widgets/labor'
@@ -34,6 +35,7 @@ import { useIsPhone } from '@/lib/use-is-phone'
 
 // Memoized: a drag re-renders the tiles, never the widgets inside them.
 const BODY: Record<WidgetId, React.ComponentType<{ withoutProblems?: boolean }>> = {
+  actions: memo(ActionsWidget),
   problems: memo(ProblemsWidget), risk: memo(RiskWidget), backlog: memo(BacklogWidget),
   todo: memo(TodoWidget), onsite: memo(OnSiteWidget), week: memo(WeekWidget), labor: memo(LaborWidget),
   schedule: memo(ScheduleWidget), hours: memo(HoursWidget), money: memo(MoneyWidget),

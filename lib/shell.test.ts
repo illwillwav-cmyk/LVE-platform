@@ -84,9 +84,9 @@ describe('isTypingTarget', () => {
 describe('navGroups (the approved order)', () => {
   it('every page in its group, in order; Vault and Settings last', () => {
     expect(navGroups.map((g) => [g.label ?? g.id, g.items.map((i) => i.label)])).toEqual([
-      ['top', ['Home']],
+      ['top', ['Home', 'Meeting reports']],
       ['Sales', ['Requests', 'Estimates', 'Customers', 'Sites']],
-      ['Jobs', ['Jobs', 'Schedule', 'Service calls', 'Tasks', 'Meeting reports', 'From the field']],
+      ['Jobs', ['Jobs', 'Schedule', 'Service calls', 'Tasks', 'From the field']],
       ['Money & supplies', ['Purchasing', 'Inventory', 'Time', 'Job costs']],
       ['Catalog', ['Items', 'Assemblies', 'Field guide']],
       ['bottom', ['Vault', 'Settings']],

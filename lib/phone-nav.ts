@@ -71,12 +71,12 @@ export function moreLinks(app: PhoneApp): MoreLink[] {
     ]
   }
   return [
+    { href: '/field/meetings', label: 'Meetings' },
     { href: '/field/tasks', label: 'Tasks' },
     { href: '/field/roadblocks', label: 'Problems', badge: 'problems' },
     { href: '/field#review', label: 'Review', badge: 'review' },
     { href: '/field/schedule', label: 'Schedule' },
     { href: '/field/walks', label: 'Job walks' },
-    { href: '/field/meetings', label: 'Meetings' },
     { href: '/field/inventory', label: 'Inventory' },
     { href: '/guides', label: 'Field guide' },
     { href: '/field/settings', label: 'Company standards' },

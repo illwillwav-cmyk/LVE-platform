@@ -84,12 +84,12 @@ describe('keepParams', () => {
 describe('moreLinks', () => {
   it('field keeps the drawer links plus the tabs that left the bar', () => {
     expect(moreLinks('field')).toEqual([
+      { href: '/field/meetings', label: 'Meetings' },
       { href: '/field/tasks', label: 'Tasks' },
       { href: '/field/roadblocks', label: 'Problems', badge: 'problems' },
       { href: '/field#review', label: 'Review', badge: 'review' },
       { href: '/field/schedule', label: 'Schedule' },
       { href: '/field/walks', label: 'Job walks' },
-      { href: '/field/meetings', label: 'Meetings' },
       { href: '/field/inventory', label: 'Inventory' },
       { href: '/guides', label: 'Field guide' },
       { href: '/field/settings', label: 'Company standards' },

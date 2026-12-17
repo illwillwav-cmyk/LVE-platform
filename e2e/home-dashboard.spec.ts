@@ -30,7 +30,7 @@ const az = (dayOffset: number, hhmm: string) => {
 const wednesday = new Date(az(2, '12:00')).toISOString().slice(0, 10)
 
 const order = (page: Page) => page.locator('[data-widget]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-widget')}:${e.getAttribute('data-size')}`))
-const DEFAULT = ['problems:l', 'todo:s', 'risk:l', 'onsite:s', 'labor:l', 'backlog:s', 'hours:m', 'money:m', 'margins:m', 'week:m', 'schedule:f']
+const DEFAULT = ['actions:f', 'problems:l', 'todo:s', 'risk:l', 'onsite:s', 'labor:l', 'backlog:s', 'hours:m', 'money:m', 'margins:m', 'week:m', 'schedule:f']
 
 test.beforeAll(async () => {
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { autoRefreshToken: false, persistSession: false } })
@@ -135,7 +135,7 @@ test('an office person moves, sizes and removes widgets, saves, and sees it agai
   // the sensor starts listening for arrows a moment after the lift; a person never presses that fast, a test can
   await expect(async () => {
     await page.keyboard.press('ArrowUp')
-    await expect(page.getByText('Team schedule is over Today’s problems.')).toBeAttached({ timeout: 500 })
+    await expect(page.getByText('Team schedule is over My action items.')).toBeAttached({ timeout: 500 })
   }).toPass()
   await page.keyboard.press('Space')
   await expect(page.getByText('Team schedule dropped at position 1.')).toBeAttached()

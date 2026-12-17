@@ -18,10 +18,11 @@ type Props = {
   withTeam: boolean
   reportBase: '/meetings' | '/field/meetings' | null
   readOnly?: boolean   // viewing as someone: the ticks render, disabled
+  showEmpty?: boolean  // the office dashboard card: stays put with a short line when nothing is open
   className?: string
 }
 
-export function MyActionItems({ userId, withTeam, reportBase, readOnly, className }: Props) {
+export function MyActionItems({ userId, withTeam, reportBase, readOnly, showEmpty, className }: Props) {
   const queryClient = useQueryClient()
   const key = myActionItemsKey(userId ?? '')
   const load = useQuery({ queryKey: key, queryFn: () => fetchMyActionItems(createClient(), userId!), enabled: !!userId, staleTime: 30_000 })
@@ -48,10 +49,17 @@ export function MyActionItems({ userId, withTeam, reportBase, readOnly, classNam
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['action-items'] }),
   })
 
-  if (!userId || !load.data) return null
+  const allLink = reportBase && (
+    <Link href={`${reportBase}/items`} className="inline-flex min-h-11 items-center rounded px-1.5 text-navy underline-offset-2 hover:underline">All action items</Link>
+  )
+  const empty = (text: string) => showEmpty ? (
+    <div className={className}><StudioCard title="My action items" actions={allLink}><p className="px-4 py-3 text-sm text-ink-muted">{text}</p></StudioCard></div>
+  ) : null
+  if (load.isError) return empty('Couldn’t load your action items.')
+  if (!userId || !load.data) return empty('Loading…')
   const today = localToday()
   const { mine, team } = myActionList(load.data, userId, today, withTeam)
-  if (!mine.length && !team.length) return null
+  if (!mine.length && !team.length) return empty('Nothing open. Items from meeting reports land here.')
 
   const row = (i: ActionItem) => {
     const due = dueLabel(i, today)
@@ -76,7 +84,7 @@ export function MyActionItems({ userId, withTeam, reportBase, readOnly, classNam
 
   return (
     <div className={className}>
-      <StudioCard title="My action items" count={mine.length + team.length}>
+      <StudioCard title="My action items" count={mine.length + team.length} actions={showEmpty ? allLink : undefined}>
         <ul className={CARD_ROWS}>{mine.map(row)}</ul>
         {team.length > 0 && (
           <>

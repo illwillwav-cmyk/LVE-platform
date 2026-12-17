@@ -27,6 +27,7 @@ export const navGroups: NavGroup[] = [
     id: 'top',
     items: [
       { href: '/', label: 'Home', exact: true, matchPrefixes: ['/'], icon: Home, goKey: 'H' },
+      { href: '/meetings', label: 'Meeting reports', matchPrefixes: ['/meetings'], icon: ClipboardList },
     ],
   },
   {
@@ -48,7 +49,6 @@ export const navGroups: NavGroup[] = [
       { href: '/schedule', label: 'Schedule', matchPrefixes: ['/schedule'], icon: CalendarDays, goKey: 'S' },
       { href: '/service', label: 'Service calls', matchPrefixes: ['/service'], icon: Wrench },
       { href: '/tasks?assignee=me', label: 'Tasks', matchPrefixes: ['/tasks'], icon: CheckSquare },
-      { href: '/meetings', label: 'Meeting reports', matchPrefixes: ['/meetings'], icon: ClipboardList },
       { href: '/roadblocks', label: 'From the field', matchPrefixes: ['/roadblocks'], icon: AlertTriangle, badgeKey: 'field' },
     ],
   },

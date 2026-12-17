@@ -50,7 +50,7 @@ it('dashboard: four number tiles, then the mockup cards in order; problems leave
   expect(html).toContain('$18.3K')
   expect(html).toMatch(/role="slider" aria-label="Crew hours by week/)
   expect(html.match(/data-widget="(\w+)"/g)!.slice(0, 6)).toEqual(
-    ['problems', 'todo', 'risk', 'onsite', 'labor', 'backlog'].map((w) => `data-widget="${w}"`))
+    ['actions', 'problems', 'todo', 'risk', 'onsite', 'labor'].map((w) => `data-widget="${w}"`))
   // the problem is on its own card (whose name still says it needs you today), not twice
   expect(html.match(/No power at gate pedestal/g)).toHaveLength(1)
   expect(html).toContain('needs you today</span>')
