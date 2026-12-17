@@ -1,5 +1,6 @@
 'use client'
 
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -80,6 +81,7 @@ export default function SitePage({ params, searchParams }: {
           <NewJobButton customerId={customer.id} propertyId={site.id} />
           <NewServiceCallButton area="office" customerId={customer.id} propertyId={site.id} className="h-8 text-sm" />
           {isLocal(site) && <EditSiteDialog site={site} />}
+          <DeleteRecordButton kind="site" id={site.id} name={siteAddress(site) || 'this site'} inJobber={!isLocal(site)} backTo={`/customers/${customer.id}`} />
         </>}
         meta={<SiteJobberDetails site={site} />}
       />

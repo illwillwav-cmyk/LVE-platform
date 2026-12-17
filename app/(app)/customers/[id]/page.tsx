@@ -1,5 +1,6 @@
 'use client'
 
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import Link from 'next/link'
@@ -56,6 +57,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
         </>}
         actions={<>
           {isLocal(c) && <EditCustomerDialog customer={c} />}
+          <DeleteRecordButton kind="customer" id={c.id} name={c.name || c.company_name || 'this customer'} inJobber={!isLocal(c)} />
         </>}
       />
 

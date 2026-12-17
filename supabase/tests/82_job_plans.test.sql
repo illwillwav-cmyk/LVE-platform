@@ -266,8 +266,9 @@ select is_empty(format('select * from site_other_jobs(%L)', :'ja'), 'a tech on n
 -- drift guard: private.sees_job writes out jobs_select for definer callers; if this changes, change private.sees_job too
 reset role;
 select is((select qual from pg_policies where schemaname = 'public' and tablename = 'jobs' and policyname = 'jobs_select'),
-          -- 20261209100000 wrapped the checks in (select ...) for speed; same rule
-          '(( SELECT private.is_office() AS is_office) OR ((status = ''active''::job_status) AND ( SELECT private.is_supervisor() AS is_supervisor)) OR ((status <> ''cancelled''::job_status) AND private.is_on_job(id)))',
+          -- 20261209100000 wrapped the checks in (select ...) for speed; 20261209120000 added the Trash filters (sees_job
+          -- checks the job's own; its customer, estimate and site can't be in the Trash while the job is not)
+          '((( SELECT private.is_office() AS is_office) OR ((status = ''active''::job_status) AND ( SELECT private.is_supervisor() AS is_supervisor)) OR ((status <> ''cancelled''::job_status) AND private.is_on_job(id))) AND ((customer_id IS NULL) OR (NOT (customer_id IN ( SELECT private.trashed(''customer''::text) AS trashed)))) AND ((estimate_id IS NULL) OR (NOT (estimate_id IN ( SELECT private.trashed(''estimate''::text) AS trashed)))) AND ((project_estimate_id IS NULL) OR (NOT (project_estimate_id IN ( SELECT private.trashed(''estimate''::text) AS trashed)))) AND ((property_id IS NULL) OR (NOT (property_id IN ( SELECT private.trashed(''site''::text) AS trashed)))) AND ((warranty_of_job_id IS NULL) OR (NOT (warranty_of_job_id IN ( SELECT private.trashed(''job''::text) AS trashed)))) AND (NOT (id IN ( SELECT private.trashed(''job''::text) AS trashed))))',
           'jobs_select is the rule private.sees_job copies');
 
 select * from finish();

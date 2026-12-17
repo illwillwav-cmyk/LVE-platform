@@ -201,7 +201,8 @@ select is_empty($$select p.proname::text from pg_proc p join pg_namespace n on n
                           'has_perm','can_for','can','effective_permissions','save_role','delete_role','set_role_permissions',
                           'set_person_permissions','set_person_role','add_person_profile','record_access_change','audit_field_rules',
                           'record_access_event','audit_profile_name','is_walk_assignee','walk_camera_items','takeoff_sheet_exists',
-                          'import_meeting_report','set_action_item_done','link_my_action_items','owns_action_item','link_action_owners')$$,
+                          'import_meeting_report','set_action_item_done','link_my_action_items','owns_action_item','link_action_owners',
+                          'trashed','trash_record','restore_record','trash_list')$$,
   'no security-definer function beyond the named allow-list');
 select is_empty($$select relname::text from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v','m')$$, 'still no views');
 

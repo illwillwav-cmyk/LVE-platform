@@ -1,6 +1,7 @@
 'use client'
 
 // Office and supervisors: one meeting report: its PDF and its items, grouped by who has each.
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Upload } from 'lucide-react'
 import { useRef } from 'react'
@@ -56,7 +57,8 @@ export function ReportPage({ base, id }: { base: Base; id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Head base={base} title={reportName(report.report) || report.file_base} eyebrow={`${reportDay(report.report_date)} · ${open} open / ${items.length}`}
-        back={{ href: base, label: 'Meeting reports' }} actions={pdf} />
+        back={{ href: base, label: 'Meeting reports' }}
+        actions={base === '/meetings' ? <>{pdf}<DeleteRecordButton kind="meeting_report" id={report.id} name={reportName(report.report) || report.file_base} /></> : pdf} />
       {[...groups].map(([who, rows]) => (
         <StudioCard key={who} title={who} count={rows.filter((r) => r.status === 'open').length}>
           <ul className={CARD_ROWS}>{rows.map((i) => <ItemRow key={i.id} item={i} showOwner={false} />)}</ul>

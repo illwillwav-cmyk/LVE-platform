@@ -1,5 +1,6 @@
 'use client'
 
+import { confirmText, restoreRecord, trashRecord } from '@/lib/trash'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Download, Mail, MoreHorizontal, Send, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import {
-  deletePurchaseOrder, fetchJobPurchaseOrders, generateJobPosFromBom, generatePosForNewMaterial, jobPosKey,
+  fetchJobPurchaseOrders, generateJobPosFromBom, generatePosForNewMaterial, jobPosKey,
   poLogistics, poStatusMeta, poStepChoices, purchasingQueueKey, updatePoItemReceived, updatePurchaseOrder,
   type FulfillmentMethod, type PoStatus, type PoWithItems,
 } from '@/lib/purchasing'
@@ -102,12 +103,14 @@ export function PoCard({
   })
 
   const removePo = useMutation({
-    mutationFn: () => deletePurchaseOrder(createClient(), po.id),
+    // to the Trash, so Settings → Trash (or Undo) brings it back
+    mutationFn: () => trashRecord(createClient(), 'purchase_order', po.id),
     onSuccess: () => {
       invalidate()
-      toast.success(`Removed ${po.vendor_name} PO`)
+      toast(`Moved the ${po.vendor_name || ''} PO to Trash`.replace('  ', ' '), { duration: 8000, action: { label: 'Undo',
+        onClick: () => void restoreRecord(createClient(), 'purchase_order', po.id).then(invalidate, (e: Error) => toast.error(e.message)) } })
     },
-    onError: () => toast.error('Couldn’t delete purchase order'),
+    onError: (e: Error) => toast.error(e.message),
   })
 
   const receivedCount = po.items.filter((i) => Number(i.quantity_received) >= Number(i.quantity_ordered) && Number(i.quantity_ordered) > 0).length
@@ -195,7 +198,7 @@ export function PoCard({
                   className="min-h-11!"
                   variant="destructive"
                   disabled={removePo.isPending}
-                  onClick={() => confirm(`Delete the ${po.vendor_name} PO?`) && removePo.mutate()}
+                  onClick={() => confirm(confirmText('purchase_order', `${po.vendor_name || 'this'} PO`, false)) && removePo.mutate()}
                 >
                   <Trash2 className="h-4 w-4" />
                   Remove

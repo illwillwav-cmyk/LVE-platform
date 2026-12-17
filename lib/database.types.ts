@@ -3627,6 +3627,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"restore_record":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
+                           },
 "revise_estimate":
 { Args: { "p_estimate_id": string }; Returns: string
                            },
@@ -3694,6 +3697,14 @@ isOneToOne: false
                            },
 "start_guide_revision":
 { Args: { "p_guide_id": string }; Returns: string
+                           },
+"trash_list":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "deleted_at": string,"deleted_by": string,"deleted_by_name": string,"kind": string,"label": string,"record_id": string
+            }[]
+                           },
+"trash_record":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
                            },
 "unmark_materials_ordered":
 { Args: { "p_ids": (string)[] }; Returns: number

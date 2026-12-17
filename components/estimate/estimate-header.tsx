@@ -1,5 +1,6 @@
 'use client'
 
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CreateJobBanner, StatusMenu } from '@/components/estimate/accept-dialog'
@@ -166,6 +167,10 @@ export function EstimateHeader(props: {
             )}
           </DropdownMenuContent>
         </DropdownMenu>}
+        {!est.is_template && (
+          <DeleteRecordButton kind="estimate" id={est.id} name={[est.estimate_number && `E-${est.estimate_number}`, est.title].filter(Boolean).join(' · ')}
+            inJobber={!!est.jobber_quote_id} />
+        )}
       </header>
 
       {version.locked_at && (

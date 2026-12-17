@@ -19,6 +19,9 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     { href: '/settings/integrations', label: 'Integrations', hint: 'Jobber, email, Microsoft 365' },
     { href: '/settings/security', label: 'Security', hint: 'Vault activity, someone leaving' },
   ] },
+  { label: 'Records', sections: [
+    { href: '/settings/trash', label: 'Trash', hint: 'Deleted estimates, jobs and more; restore them' },
+  ] },
 ]
 
 // Bookmarks and old links: /settings?tab=<x>

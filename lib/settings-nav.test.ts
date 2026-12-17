@@ -23,7 +23,8 @@ describe('visibleGroups', () => {
   it('hides People and Roles without Manage people', () => {
     expect(hrefs(false)).not.toContain('/settings/people')
     expect(hrefs(false)).not.toContain('/settings/roles')
-    expect(visibleGroups(false).map((g) => g.label)).toEqual(['Company', 'Field', 'Connections'])
+    expect(visibleGroups(false).map((g) => g.label)).toEqual(['Company', 'Field', 'Connections', 'Records'])
   })
   it('shows them with it', () => expect(hrefs(true)).toEqual(expect.arrayContaining(['/settings/people', '/settings/roles'])))
+  it('ends with the Trash, for everyone in the office', () => expect(hrefs(false).at(-1)).toBe('/settings/trash'))
 })

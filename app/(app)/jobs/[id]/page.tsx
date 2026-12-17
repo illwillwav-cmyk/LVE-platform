@@ -1,5 +1,6 @@
 'use client'
 
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar, FileText, Map as MapIcon, MapPin, Smartphone } from 'lucide-react'
 import Link from 'next/link'
@@ -215,7 +216,7 @@ export default function JobPage({ params, searchParams }: {
           eyebrow={<><MonoId>{jobLabel(job.job_number, job.phase_no)}</MonoId><span className="min-w-0 break-words">{job.customer_name}</span></>}
           title={job.title}
           compact={plans}
-          actions={actions.length > 0 && (
+          actions={<>{actions.length > 0 && (
             // A row of equal buttons on a phone, the icon over the label; beside the title from 640 px.
             <div className={`grid w-full gap-2 sm:flex sm:w-auto ${actions.length === 3 ? 'grid-cols-3' : actions.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {actions.map((a) => (
@@ -226,6 +227,8 @@ export default function JobPage({ params, searchParams }: {
               ))}
             </div>
           )}
+          {!plans && <DeleteRecordButton kind="job" id={job.id} name={`${jobLabel(job.job_number, job.phase_no)} · ${job.title}`}
+            inJobber={!!job.jobber_job_id} backTo={job.kind === 'service' ? '/service' : '/jobs'} />}</>}
           meta={!plans && (
             <>
               {job.site_address && <span className="inline-flex min-w-0 items-center gap-1 break-words max-sm:text-base"><MapPin aria-hidden className="size-3.5 shrink-0" />{job.site_address}</span>}

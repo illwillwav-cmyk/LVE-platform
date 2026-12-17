@@ -1,5 +1,6 @@
 'use client'
 
+import { DeleteRecordButton } from '@/components/trash/delete-record-button'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, ChevronLeft, MapPin, PenLine, Plus, Trash2, Upload } from 'lucide-react'
 import Link from 'next/link'
@@ -321,7 +322,9 @@ export function JobWalkEditor({
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       <WalkStatusChip status={walk.status} className="max-sm:h-8 max-sm:text-base" />
-      {!tech && <Button
+      {/* the office app moves it to the Trash (restorable); supervisors in the field app still delete it outright */}
+      {basePath === '/walks' && <DeleteRecordButton kind="walk" id={walk.id} name={walk.title || 'this job walk'} className="max-lg:min-h-11!" />}
+      {!tech && basePath !== '/walks' && <Button
         size="sm"
         variant="ghost"
         className="max-lg:min-h-11! max-sm:text-base"
