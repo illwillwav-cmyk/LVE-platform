@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { dropPushSubscription } from '@/lib/push-client'
 import { createClient } from '@/lib/supabase/client'
 import { lockVault } from '@/lib/vault'
 import { choosePassword } from './actions'
@@ -39,6 +40,7 @@ export default function SetPasswordPage() {
 
   async function signOut() {
     await lockVault()
+    await dropPushSubscription()
     await createClient().auth.signOut()
     router.replace('/login')
   }

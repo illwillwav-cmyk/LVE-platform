@@ -229,8 +229,8 @@ export function buildColumns(classes: LabourClassRow[]): GridColumn<GridRow>[] {
     { colId: 'labour_sell', headerName: 'Labor sell', kind: 'money', width: 110, editable: false, valueGetter: (p) => p.data?.t.labourSellCents },
     { headerName: 'Gross margin', kind: 'percent', width: 110, editable: false, valueGetter: (p) => p.data?.t.grossMarginBp },
     { headerName: 'Net margin', kind: 'percent', width: 100, editable: false, valueGetter: (p) => p.data?.t.marginBp },
-    // 232: an assembly's Contents button and three 40px touch-sized icon buttons, inside the cell's padding.
-    { headerName: '', width: 232, editable: false, cellRenderer: RowActions },
+    // 244: an assembly's Contents button and three 44px touch-sized icon buttons, inside the cell's padding.
+    { headerName: '', width: 244, editable: false, cellRenderer: RowActions },
   ]
   // A part row shows only its own cells and edits only qty per, cost and labour; the rest are the line's.
   return columns.map((c) => {

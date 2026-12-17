@@ -14,6 +14,7 @@ import { MoreMenu } from '@/components/tech/ui/more-menu'
 import { PhoneTabBar } from '@/components/tech/ui/phone-tab-bar'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { dropPushSubscription } from '@/lib/push-client'
 import { moreLinks } from '@/lib/phone-nav'
 import { fetchMyName, initialsOf, myNameKey } from '@/lib/tech'
 import { lockVault } from '@/lib/vault'
@@ -51,6 +52,7 @@ export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
   async function signOut() {
     clearOfflineCache()
     await lockVault()
+    await dropPushSubscription()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

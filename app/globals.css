@@ -213,14 +213,16 @@ a, button, input, select, textarea, label, summary, [role='tab'], [role='menuite
     font-size: 16px;
   }
 }
-/* Fingers need a taller target than a mouse does. */
+/* Fingers need a taller target than a mouse does: 44px, the Phone rule (Dec 16). */
 @media (pointer: coarse) {
   [data-slot='button'], [data-slot='input'], [data-slot='tabs-trigger'], [data-slot='dropdown-menu-item'],
-  [data-slot='command-item'], select, nav a {
-    min-height: 40px;
+  [data-slot='command-item'], select, nav a,
+  /* a Button that opens a menu, popover, dialog or list takes the trigger's slot name instead of 'button' */
+  button:is([data-slot='dropdown-menu-trigger'], [data-slot='popover-trigger'], [data-slot='dialog-trigger'], [data-slot='select-trigger']) {
+    min-height: 44px;
   }
   [data-slot='button'][data-size^='icon'] {
-    min-width: 40px;
+    min-width: 44px;
   }
   [data-slot='tabs-list'] {
     height: auto;

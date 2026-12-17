@@ -174,7 +174,9 @@ describe('setAccess', () => {
     expect(sessionRpc).toHaveBeenLastCalledWith('record_access_change', { p_user: 'u2', p_removed: true })
     expect(admin.auth.admin.updateUserById).toHaveBeenCalledWith('u2', { ban_duration: '876000h' })
     expect(admin.from).toHaveBeenCalledWith('task_assignees')
-    expect(admin.from).toHaveBeenCalledTimes(1) // time entries, notes and reports stay
+    expect(admin.from).toHaveBeenCalledWith('push_subscriptions') // their devices stop getting notices
+    expect(admin.from).toHaveBeenCalledTimes(2) // time entries, notes and reports stay
+    expect(assigneesDelete).toHaveBeenCalledTimes(2)
     expect(assigneesDelete).toHaveBeenCalledWith('user_id', 'u2')
     expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled()
   })
@@ -188,6 +190,12 @@ describe('setAccess', () => {
   it('reports a failed task removal and does not ban', async () => {
     assigneesDelete.mockResolvedValue({ error: { message: 'nope' } })
     expect(await setAccess('u2', false)).toEqual({ ok: false, message: 'nope' })
+    expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed device removal and does not ban', async () => {
+    assigneesDelete.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: 'nope2' } })
+    expect(await setAccess('u2', false)).toEqual({ ok: false, message: 'nope2' })
     expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled()
   })
 

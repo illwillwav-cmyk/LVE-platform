@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/components/load-error'
+import { PushToggle } from '@/components/push-toggle'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { fetchNotices, fetchUnreadCount, markRead, noticeLine, notificationsKey, unreadBadge, unreadKey, unreadLabel, type Area }
@@ -76,6 +77,7 @@ export function NotificationBell({ area, variant = 'icon' }: { area: Area; varia
           <span className="font-medium">Notifications</span>
           <Button variant="outline" className="h-11 text-base" onClick={() => mark.mutate(null)}>Mark all read</Button>
         </div>
+        <PushToggle />
         {list.data ? (
           list.data.length === 0 ? <p className="text-ink-muted">Nothing yet.</p> : (
             <ul className="flex flex-col">

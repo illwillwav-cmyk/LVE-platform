@@ -16,6 +16,7 @@ import { ViewAsPicker } from '@/components/view-as/picker'
 import { fetchSupervisorBadges, supervisorBadgesKey } from '@/lib/field'
 import { clearOfflineCache } from '@/lib/offline-cache'
 import { createClient } from '@/lib/supabase/client'
+import { dropPushSubscription } from '@/lib/push-client'
 import { moreLinks } from '@/lib/phone-nav'
 import { lockVault } from '@/lib/vault'
 
@@ -60,6 +61,7 @@ export function FieldHeader({ isOffice = false, viewingAs = false }: { isOffice?
     setDrawerOpen(false)
     clearOfflineCache()
     await lockVault()
+    await dropPushSubscription()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

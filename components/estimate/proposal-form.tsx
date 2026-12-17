@@ -436,7 +436,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                             disabled={!show!.sectionTotals}
                             aria-pressed={show!.sectionTotalsPosition === pos}
                             onClick={() => save({ options: { ...options, sectionTotalsPosition: pos } })}
-                            className={`rounded px-2 py-0.5 text-xs capitalize transition-colors disabled:opacity-50 ${
+                            className={`rounded px-2 py-0.5 text-xs capitalize transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:px-3 ${
                               show!.sectionTotalsPosition === pos ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
                             }`}
                           >

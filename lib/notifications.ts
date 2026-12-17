@@ -29,6 +29,9 @@ export type NoticeRow = Notification & {
   actionItem?: { id: string; title: string; report_id: string; report: { report: string } | null } | null
 }
 
+// The columns and linked rows a notice line is written from; the sender reads the same set.
+export const noticeSelect = '*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), rfi:rfis(id, number, answered_name), walk:job_walks(id, title, site_address, customer_name), actionItem:meeting_action_items(id, title, report_id, report:meeting_reports(report))'
+
 export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<number> {
   const { data, error } = await db.rpc('unread_notification_count')
   if (error) throw error
@@ -40,7 +43,7 @@ export async function fetchUnreadCount(db: SupabaseClient<Database>): Promise<nu
 export async function fetchNotices(db: SupabaseClient<Database>, limit = 50): Promise<(NoticeRow & { read: boolean })[]> {
   const me = (await db.auth.getClaims()).data?.claims.sub ?? ''
   const { data, error } = await db.from('notifications')
-    .select('*, job:jobs(id, job_number, phase_no), roadblock:roadblocks(reason, task:tasks(title)), request:material_requests(description, status_note), revision:guide_revisions(title, decision_note), review:guide_reviews(reason, reply, status), signature:proposal_signatures(signer_name, proposal_number, proposal:proposals(version:estimate_versions(estimate_id))), followUp:proposal_emails(estimate_id, to_email, estimate:estimates(title)), rfi:rfis(id, number, answered_name), walk:job_walks(id, title, site_address, customer_name), actionItem:meeting_action_items(id, title, report_id, report:meeting_reports(report)), reads:notification_reads(user_id)')
+    .select(`${noticeSelect}, reads:notification_reads(user_id)`)
     .or(`actor_id.is.null,actor_id.neq.${me}`).order('created_at', { ascending: false }).order('id').limit(limit)
   if (error) throw error
   return data.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }))
@@ -53,7 +56,7 @@ export async function markRead(db: SupabaseClient<Database>, ids: string[] | nul
 
 export type Area = 'office' | 'field' | 'tech'
 
-const gone = { text: 'No longer available', href: null }
+export const gone = { text: 'No longer available', href: null }
 
 const decided: Record<string, string> = { published: 'was published', sent_back: 'was sent back', declined: 'was declined' }
 

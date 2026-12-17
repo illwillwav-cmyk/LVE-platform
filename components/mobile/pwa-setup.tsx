@@ -1,10 +1,13 @@
 'use client'
 
 // Crew-safe PWA installer + Camera / GPS / Notification permission controls for iPhone & Android.
-import { Bell, Camera, CheckCircle2, Download, MapPin, Smartphone } from 'lucide-react'
+import { Camera, CheckCircle2, Download, MapPin, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
+import { PushToggle } from '@/components/push-toggle'
+import { pushIsOn } from '@/lib/push-client'
+import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 
 interface BeforeInstallPromptEvent extends Event {
@@ -20,6 +23,15 @@ export function PwaRegistrar() {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
       // ignore SW registration failure in restricted environments
     })
+    // A subscription left on this browser by someone else is dropped once a user is signed in (see pushIsOn).
+    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return
+    const supabase = createClient()
+    supabase.auth.getSession().then(({ data }) => data.session && pushIsOn()).catch(() => {})
+    // login on a shared device is a client navigation, so this stays mounted: check again for the new user
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) pushIsOn().catch(() => {})
+    })
+    return () => data.subscription.unsubscribe()
   }, [])
   return null
 }
@@ -32,7 +44,7 @@ export function MobilePermissionsCard({ compact = false }: { compact?: boolean }
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   })
   const [isIos] = useState(() => (typeof window !== 'undefined' ? /iPad|iPhone|iPod/.test(window.navigator.userAgent) : false))
-  const [notif, setNotif] = useState<PermState>(() => {
+  const [notif] = useState<PermState>(() => {
     if (typeof window === 'undefined') return 'prompt'
     if (!('Notification' in window)) return 'unsupported'
     return Notification.permission === 'default' ? 'prompt' : (Notification.permission as PermState)
@@ -68,21 +80,6 @@ export function MobilePermissionsCard({ compact = false }: { compact?: boolean }
       window.removeEventListener('appinstalled', onInstalled)
     }
   }, [])
-
-  async function requestNotifications() {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      toast.error('Notifications are not supported in this browser (on iPhone, add LVE to Home Screen first).')
-      return
-    }
-    try {
-      const res = await Notification.requestPermission()
-      setNotif(res === 'default' ? 'prompt' : (res as PermState))
-      if (res === 'granted') toast.success('Notifications enabled')
-      else toast.error('Notifications blocked — enable in phone Settings')
-    } catch {
-      toast.error('Couldn’t request notification permission')
-    }
-  }
 
   async function requestCamera() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -176,15 +173,7 @@ export function MobilePermissionsCard({ compact = false }: { compact?: boolean }
           )}
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Button
-              type="button"
-              variant={notif === 'granted' ? 'secondary' : 'outline'}
-              className="h-11 justify-start gap-2 text-base"
-              onClick={requestNotifications}
-            >
-              {notif === 'granted' ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Bell className="h-4 w-4" />}
-              <span className="truncate">Notifications: {notif === 'granted' ? 'On' : notif === 'denied' ? 'Blocked' : 'Allow'}</span>
-            </Button>
+            <PushToggle />
 
             <Button
               type="button"

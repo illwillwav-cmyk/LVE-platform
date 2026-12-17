@@ -24,6 +24,7 @@ import {
 } from '@/lib/shell'
 import { fetchFromTheFieldCount, fromTheFieldCountKey } from '@/lib/roadblocks'
 import { createClient } from '@/lib/supabase/client'
+import { dropPushSubscription } from '@/lib/push-client'
 import { lockVault } from '@/lib/vault'
 
 const SIDEBAR_KEY = 'lve.sidebar'
@@ -75,7 +76,7 @@ const noop = () => () => {}
 
 const JOB_ICONS: Record<string, typeof Flag> = { overview: Flag, 'plan-group': MapIcon, money: TrendingUp, field: HardHat, closeout: ClipboardCheck }
 const linkClass = (active: boolean, compact = false) =>
-  // pointer-coarse:h-11: globals.css's unlayered `nav a { min-height: 40px }` beats min-h-11 on a touch Surface
+  // pointer-coarse:h-11: globals.css's unlayered `nav a { min-height: 44px }` beats min-h-11 on a touch Surface
   `relative flex min-h-11 items-center gap-2.5 rounded-[7px] px-2.5 text-base transition-colors pointer-coarse:h-11 lg:text-sm lg:pointer-fine:min-h-8 ${
     compact ? 'justify-center px-0' : ''
   } ${active ? 'bg-surface font-semibold text-ink shadow-[var(--shadow-card)]' : 'font-medium text-ink2 hover:bg-black/4'}`
@@ -233,6 +234,7 @@ export function Nav() {
     setDrawerOpen(false)
     clearOfflineCache()
     await lockVault()
+    await dropPushSubscription()
     await createClient().auth.signOut()
     router.replace('/login')
     router.refresh()

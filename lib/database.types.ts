@@ -2521,6 +2521,40 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"push_cursor": {
+                  Row: {
+                    "id": boolean,"last_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: boolean,"last_at": string
+                  }
+                  Update: {
+                    "id"?: boolean,"last_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"p256dh": string,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rfi_templates": {
                   Row: {
                     "background": string,"created_at": string,"created_by": string | null,"id": string,"name": string,"responsibility": string,"sections": NonNullable<Json>
@@ -3567,6 +3601,11 @@ isOneToOne: false
 "publish_proposal":
 { Args: { "p_snapshot": Json,"p_token": string,"p_version_id": string }; Returns: undefined
                            },
+"push_audience":
+{ Args: { "p_roadblocks": (string)[] }; Returns: {
+              "created_at": string,"id": string,"roadblocks": (string)[],"role": Database["public"]['Enums']["user_role"],"sees_bids": boolean
+            }[]
+                           },
 "quick_search":
 { Args: { "q": string }; Returns: {
               "detail": string,"id": string,"kind": string,"label": string
@@ -3638,6 +3677,9 @@ isOneToOne: false
                            },
 "save_lines_as_assembly":
 { Args: { "p_category": string,"p_description": string,"p_name": string,"p_parts": Json,"p_tags": (string)[] }; Returns: string
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
 "save_role":
 { Args: { "p_base"?: Database["public"]['Enums']["user_role"],"p_copy_from"?: string,"p_id"?: string,"p_name"?: string }; Returns: string

@@ -105,6 +105,9 @@ export async function setAccess(userId: string, restore: boolean): Promise<Resul
   if (!restore) {
     const { error: unassignError } = await admin.from('task_assignees').delete().eq('user_id', userId)
     if (unassignError) return { ok: false, message: unassignError.message }
+    // A removed person's devices stop getting notices.
+    const { error: pushError } = await admin.from('push_subscriptions').delete().eq('user_id', userId)
+    if (pushError) return { ok: false, message: pushError.message }
   }
   const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: restore ? 'none' : '876000h' })
   if (error) return { ok: false, message: error.message }
