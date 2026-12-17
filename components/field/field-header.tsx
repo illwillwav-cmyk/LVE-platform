@@ -59,7 +59,7 @@ export function FieldHeader({ isOffice = false, viewingAs = false }: { isOffice?
     setDrawerOpen(false)
     clearOfflineCache()
     await lockVault()
-    await createClient().auth.signOut()
+    await createClient().auth.signOut({ scope: 'local' })
     router.replace('/login')
     router.refresh()
   }
