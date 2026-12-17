@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildJobberQuotePayload, jobberShow } from '@/lib/jobber/quote'
+import { buildJobberQuotePayload, jobberShow, JobberQuoteUpdateUnsupported, pushMessage, pushQuote } from '@/lib/jobber/quote'
 import { showFor, type ProposalSnapshot } from '@/lib/proposal'
 
 const baseSnapshot: ProposalSnapshot = {
@@ -95,4 +95,47 @@ describe('buildJobberQuotePayload', () => {
     expect(jobberShow({ tax: true, inclusions: false, separateLabour: false, alternates: 'priced' }))
       .toMatchObject({ tax: true, inclusions: false, separateLabour: true, linePrices: true, partNumbers: true, alternates: 'hidden' })
   })
+})
+
+describe('pushQuote (Dec 16: update the quote already in Jobber)', () => {
+  const input = { clientId: 'c1', title: 'Gate', lineItems: [] }
+  const q = (n: string) => ({ id: `q${n}`, quoteNumber: n, webUri: '', title: 'Gate' })
+  const client = (update: () => Promise<unknown>) => {
+    const calls: string[] = []
+    return { calls, c: {
+      createDraftQuote: async () => { calls.push('create'); return q('921') },
+      updateDraftQuote: async (id: string) => { calls.push(`update ${id}`); return update() as never },
+    } }
+  }
+  it('makes a new draft when the estimate has none', async () => {
+    const { c, calls } = client(async () => q('918'))
+    expect(await pushQuote(c, null, null, input)).toEqual({ quote: q('921'), mode: 'created' })
+    expect(calls).toEqual(['create'])
+  })
+  it('rewrites the draft it made before', async () => {
+    const { c, calls } = client(async () => q('918'))
+    expect(await pushQuote(c, 'q918', '918', input)).toEqual({ quote: q('918'), mode: 'updated' })
+    expect(calls).toEqual(['update q918'])
+  })
+  it('makes a fresh draft when that quote was already sent, and says which it replaced', async () => {
+    const { c, calls } = client(async () => null)
+    expect(await pushQuote(c, 'q918', '918', input)).toEqual({ quote: q('921'), mode: 'replaced', previous: '918' })
+    expect(calls).toEqual(['update q918', 'create'])
+  })
+  it('makes a fresh draft when Jobber cannot edit quotes from here', async () => {
+    const { c } = client(async () => { throw new JobberQuoteUpdateUnsupported('no quoteCreateLineItems') })
+    expect((await pushQuote(c, 'q918', '918', input)).mode).toBe('replaced')
+  })
+  it('passes any other failure on, making nothing', async () => {
+    const { c, calls } = client(async () => { throw new Error('Jobber is down') })
+    await expect(pushQuote(c, 'q918', '918', input)).rejects.toThrow('Jobber is down')
+    expect(calls).toEqual(['update q918'])
+  })
+})
+
+it('pushMessage says what happened in Jobber', () => {
+  expect(pushMessage({ quote: { id: 'q', quoteNumber: '921', webUri: '', title: '' }, mode: 'created' })).toBe('Pushed Draft Quote #921 to Jobber')
+  expect(pushMessage({ quote: { id: 'q', quoteNumber: '918', webUri: '', title: '' }, mode: 'updated' })).toBe('Updated Jobber Quote #918 to match')
+  expect(pushMessage({ quote: { id: 'q', quoteNumber: '921', webUri: '', title: '' }, mode: 'replaced', previous: '918' }))
+    .toBe('Quote #918 was already sent, so made Draft Quote #921')
 })

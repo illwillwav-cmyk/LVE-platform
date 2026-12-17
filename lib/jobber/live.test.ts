@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLiveJobberClient, DETAILS_PAGE_SIZE } from './live'
+import { JobberQuoteUpdateUnsupported } from './quote'
 
 // Canned replies follow the GraphQL shapes in live.ts, which are UNVERIFIED until Task 18.
 const cost = { requestedQueryCost: 100, throttleStatus: { currentlyAvailable: 9000, restoreRate: 500 } }
@@ -381,5 +382,63 @@ describe('live Jobber client', () => {
       const sent = await push([])
       expect(sent.message).toBe('Scope of Work:\nReplace the camera.\n\nTerms:\nNet 30')
     })
+  })
+})
+
+describe('updateDraftQuote (Dec 16)', () => {
+  type T = { name: string | null; kind: string; ofType?: T | null }
+  const named = (name: string): T => ({ name: null, kind: 'NON_NULL', ofType: { name, kind: 'INPUT_OBJECT' } })
+  const list = (name: string): T => ({ name: null, kind: 'NON_NULL', ofType: { name: null, kind: 'LIST', ofType: { name: null, kind: 'NON_NULL', ofType: { name, kind: 'INPUT_OBJECT' } } } })
+  const id: T = { name: null, kind: 'NON_NULL', ofType: { name: 'EncodedId', kind: 'SCALAR' } }
+  const MUTATIONS = [
+    { name: 'quoteEdit', args: [{ name: 'quoteId', type: id }, { name: 'attributes', type: named('QuoteEditAttributes') }] },
+    { name: 'quoteCreateLineItems', args: [{ name: 'quoteId', type: id }, { name: 'lineItems', type: list('QuoteCreateLineItemAttributes') }] },
+    { name: 'quoteDeleteLineItems', args: [{ name: 'quoteId', type: id }, { name: 'lineItemIds', type: { name: null, kind: 'NON_NULL', ofType: { name: null, kind: 'LIST', ofType: id } } }] },
+  ]
+  function jobber(status: string, mutations = MUTATIONS) {
+    const sent: { op: string; vars: Record<string, unknown> }[] = []
+    const http = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> }
+      const op = body.query.match(/(query|mutation) (\w+)/)?.[2] ?? ''
+      if (op === 'MutationMeta') return reply({ __type: { fields: mutations } })
+      if (op === 'InputMeta') return reply({ __type: { inputFields: ['title', 'message', 'customFields'].map((name) => ({ name, type: { name: 'String', kind: 'SCALAR' } })) } })
+      if (op === 'LineMeta') return reply({ __type: { inputFields: ['name', 'description', 'quantity', 'unitPrice', 'taxable', 'saveToProductsAndServices'].map((name) => ({ name })) } })
+      if (op === 'QuoteState') return reply({ quote: { id: 'q918', quoteNumber: '918', quoteStatus: status, title: 'Old', jobberWebUri: 'https://j/918', lineItems: { nodes: [{ id: 'L1' }, { id: 'L2' }] } } })
+      sent.push({ op, vars: body.variables })
+      if (op === 'QuoteCreateLines') return reply({ quoteCreateLineItems: { userErrors: [] } })
+      if (op === 'QuoteDeleteLines') return reply({ quoteDeleteLineItems: { userErrors: [] } })
+      return reply({ quoteEdit: { quote: { id: 'q918', quoteNumber: '918', title: 'Gate', jobberWebUri: 'https://j/918' }, userErrors: [] } })
+    })
+    return { sent, c: createLiveJobberClient(vi.fn(async () => 'a1'), http, vi.fn(async () => {})) }
+  }
+  const input = { clientId: 'c1', title: 'Gate', message: 'Terms', lineItems: [{ name: 'Dome', description: '', quantity: 2, unitPrice: 300, taxable: true }] }
+
+  it('adds the new lines, then removes the old ones, then sets the title and message, on a draft', async () => {
+    const { c, sent } = jobber('draft')
+    expect(await c.updateDraftQuote('q918', input)).toEqual({ id: 'q918', quoteNumber: '918', webUri: 'https://j/918', title: 'Gate' })
+    expect(sent.map((s) => s.op)).toEqual(['QuoteCreateLines', 'QuoteDeleteLines', 'QuoteEdit'])
+    expect(sent[0].vars).toEqual({ quoteId: 'q918', lines: [{ name: 'Dome', description: '', quantity: 2, unitPrice: 300, taxable: true, saveToProductsAndServices: false }] })
+    expect(sent[1].vars).toEqual({ quoteId: 'q918', ids: ['L1', 'L2'] })
+    expect(sent[2].vars).toEqual({ quoteId: 'q918', payload: { title: 'Gate', message: 'Terms' } })
+  })
+  it('changes nothing and returns null once the quote was sent', async () => {
+    const { c, sent } = jobber('awaiting_response')
+    expect(await c.updateDraftQuote('q918', input)).toBeNull()
+    expect(sent).toEqual([])
+  })
+  it('says so, changing nothing, when Jobber will not tell a quote\'s status', async () => {
+    const http = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { query: string }
+      if (body.query.includes('MutationMeta')) return reply({ __type: { fields: MUTATIONS } })
+      return Response.json({ errors: [{ message: "Field 'quoteStatus' doesn't exist on type 'Quote'" }] })
+    })
+    const c = createLiveJobberClient(vi.fn(async () => 'a1'), http, vi.fn(async () => {}))
+    await expect(c.updateDraftQuote('q918', input)).rejects.toThrow(JobberQuoteUpdateUnsupported)
+    expect(http).toHaveBeenCalledTimes(2)
+  })
+  it('says so, changing nothing, when Jobber has no way to edit quote lines', async () => {
+    const { c, sent } = jobber('draft', MUTATIONS.filter((m) => m.name !== 'quoteCreateLineItems'))
+    await expect(c.updateDraftQuote('q918', input)).rejects.toThrow(JobberQuoteUpdateUnsupported)
+    expect(sent).toEqual([])
   })
 })

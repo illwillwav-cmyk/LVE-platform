@@ -3,7 +3,7 @@ import { ForbiddenError, requireOffice } from '@/lib/auth'
 import { phoenixToday } from '@/lib/az-clock'
 import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
 import { getJobberClient } from '@/lib/jobber'
-import { buildJobberQuotePayload, jobberShow } from '@/lib/jobber/quote'
+import { buildJobberQuotePayload, jobberShow, pushMessage, pushQuote } from '@/lib/jobber/quote'
 import { isLocal } from '@/lib/customers'
 import { jobLabel } from '@/lib/job-common'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
@@ -104,7 +104,10 @@ export async function POST(request: Request) {
   )
 
   try {
-    const created = await getJobberClient().createDraftQuote(payload)
+    // Dec 16: a second push rewrites the quote already in Jobber; a sent one gets a fresh draft instead.
+    const est = data.estimate as { jobber_quote_id?: string | null; jobber_quote_number?: string | null }
+    const pushed = await pushQuote(getJobberClient(), est.jobber_quote_id ?? null, est.jobber_quote_number ?? null, payload)
+    const created = pushed.quote
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const untyped = supabase as any
     await untyped
@@ -117,7 +120,7 @@ export async function POST(request: Request) {
       })
       .eq('id', estimateId)
 
-    return NextResponse.json(created)
+    return NextResponse.json({ ...created, mode: pushed.mode, message: pushMessage(pushed) })
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Could not push quote to Jobber'
     return NextResponse.json(

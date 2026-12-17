@@ -121,16 +121,12 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
       })
       const json = await res.json().catch(() => null)
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`)
-      return json as { id: string; quoteNumber: string; webUri: string; title: string }
+      return json as { id: string; quoteNumber: string; webUri: string; title: string; message: string }
     },
     onSuccess: (created) => {
       setPushedQuote({ quoteNumber: created.quoteNumber, webUri: created.webUri })
       queryClient.invalidateQueries({ queryKey: ['estimate', data.estimate.id] })
-      toast.success(
-        created.quoteNumber
-          ? `Pushed Draft Quote #${created.quoteNumber} to Jobber`
-          : 'Pushed Draft Quote to Jobber',
-      )
+      toast.success(created.message)
     },
     onError: (err: Error) => {
       toast.error(err.message)
@@ -280,13 +276,13 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Creates a Draft quote in Jobber using your current proposal layout (never auto-sent).
+              {jobberQuoteUrl ? 'Rewrites the Jobber quote to match this estimate; if it was already sent, makes a new Draft instead (never auto-sent).' : 'Creates a Draft quote in Jobber using your current proposal layout (never auto-sent).'}
             </p>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="self-start"
+              className="self-start max-md:min-h-11"
               disabled={pushToJobber.isPending}
               onClick={() => pushToJobber.mutate()}
             >
@@ -294,7 +290,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
               {pushToJobber.isPending
                 ? 'Pushing to Jobber…'
                 : jobberQuoteUrl
-                  ? 'Push new Draft to Jobber'
+                  ? 'Update Jobber quote'
                   : 'Push Draft to Jobber'}
             </Button>
           </section>

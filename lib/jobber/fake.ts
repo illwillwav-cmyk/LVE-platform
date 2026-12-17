@@ -70,5 +70,9 @@ export function createFakeJobberClient(opts: { pageSize?: number; failOnCustomer
       webUri: 'https://secure.getjobber.com/quotes/fake-999',
       title: input.title,
     }),
+    // A pushed fake quote is always still a draft.
+    updateDraftQuote: async (quoteId: string, input: JobberQuoteInput): Promise<JobberQuoteResult | null> => ({
+      id: quoteId, quoteNumber: '999', webUri: 'https://secure.getjobber.com/quotes/fake-999', title: input.title,
+    }),
   }
 }

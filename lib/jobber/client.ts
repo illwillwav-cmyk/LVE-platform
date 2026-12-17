@@ -123,6 +123,9 @@ export interface JobberClient {
   listProducts(after: string | null): Promise<Page<JobberProduct>>
   listCustomers(after: string | null): Promise<Page<JobberCustomer>>
   createDraftQuote(input: JobberQuoteInput): Promise<JobberQuoteResult>
+  // Rewrite a draft quote's title, message, introduction and lines to match input. null: the quote is no longer a draft
+  // (Jobber edits only drafts). Throws JobberQuoteUpdateUnsupported when Jobber's schema lacks the edit mutations.
+  updateDraftQuote(quoteId: string, input: JobberQuoteInput): Promise<JobberQuoteResult | null>
   listHistory(clientId: string): Promise<JobberHistoryItem[]>
   // 10 jobs a page (Jobber's per-query cost limit). clientNotes: the customer notes of each distinct client on the page, by Jobber client id.
   // skipped: the note kinds Jobber's schema did not offer, or whose fetch failed on this page.
@@ -133,3 +136,6 @@ export interface JobberClient {
   // Set by listCustomers when the detail fields had to be dropped; the sync records it.
   detailsWarning?: string
 }
+
+/** Jobber's schema has no way to edit a quote's lines from here: push makes a fresh draft instead. */
+export class JobberQuoteUpdateUnsupported extends Error {}

@@ -1,4 +1,4 @@
-import type { JobberClient, JobberCustomer, JobberJob, JobberJobDetails, JobberNote, JobberProduct, JobberProperty, JobberQuoteInput, JobberQuoteResult, Page } from './client'
+import { JobberQuoteUpdateUnsupported, type JobberClient, type JobberCustomer, type JobberJob, type JobberJobDetails, type JobberNote, type JobberProduct, type JobberProperty, type JobberQuoteInput, type JobberQuoteLineInput, type JobberQuoteResult, type Page } from './client'
 import { clientDetailSelection, historySelection, jobDetailsQuery, jobDetailsSelection, parseJobDetails, jobsSelection, parseClientDetails, parseHistory, parseJobs, parseNotes, parsePropertyDetails, propertyDetailSelection,
   toTypeInfo, TYPE_QUERY, type TypeInfo } from './details'
 
@@ -184,6 +184,75 @@ export function createLiveJobberClient(
     }
   }
 
+
+  type IntrospectType = { name: string | null; kind: string; ofType?: IntrospectType | null }
+  // Null when the reply was cut short: never guess another type's name (that sent every line empty).
+  const unwrap = (t: IntrospectType | null | undefined): string | null => (!t ? null : t.name ?? unwrap(t.ofType))
+  // Deep enough for [X!]! (NON_NULL → LIST → NON_NULL → X) with room to spare.
+  const TYPE = 'type { name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } } }'
+
+  function lineRow(lineFields: Set<string>, li: JobberQuoteLineInput): Record<string, unknown> {
+    const row: Record<string, unknown> = {}
+    if (lineFields.has('name')) row.name = li.name
+    if (lineFields.has('description')) row.description = li.description
+    if (lineFields.has('quantity')) row.quantity = li.quantity
+    if (lineFields.has('unitPrice')) row.unitPrice = li.unitPrice
+    if (lineFields.has('saveToProductsAndServices')) row.saveToProductsAndServices = li.saveToProductsAndServices ?? false
+    if (lineFields.has('taxable') && li.taxable !== undefined) row.taxable = li.taxable
+    if (lineFields.has('textOnly') && li.textOnly) row.textOnly = true
+    return row
+  }
+
+  // The fields a line item input type takes; only a type that really is a line item (it takes a name) is trusted.
+  async function lineFieldsOf(typeName: string | null): Promise<Set<string>> {
+    let lineFields = new Set(['name', 'description', 'quantity', 'unitPrice', 'saveToProductsAndServices', 'taxable'])
+    if (typeName) {
+      const lineMeta = await gql<{ __type: { inputFields: { name: string }[] } | null }>(
+        `query LineMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: typeName })
+      const found = new Set((lineMeta.__type?.inputFields ?? []).map((f) => f.name))
+      if (found.has('name')) lineFields = found
+    }
+    return lineFields
+  }
+
+  // A quote's title, Introduction and message, for a create or edit input type with these fields.
+  async function quoteText(fields: { name: string; type: IntrospectType }[], input: JobberQuoteInput): Promise<Record<string, unknown>> {
+    const topFields = new Set(fields.map((f) => f.name))
+    const payload: Record<string, unknown> = {}
+    if (topFields.has('title')) payload.title = input.title
+      // Jobber's API names for the quote Introduction aren't documented, so find them: any input field named like
+    // "intro…". A text field named like a title takes the title, any other the body; an input object is filled by
+    // its own title-like and body-like fields.
+    let introPlaced = false
+    const intro = input.introduction
+    if (intro?.body.trim()) {
+      const leaf = (t: IntrospectType | null | undefined): IntrospectType | null => (!t ? null : t.name ? t : leaf(t.ofType))
+      for (const f of fields.filter((x) => /intro/i.test(x.name))) {
+        const t = leaf(f.type)
+        if (t?.kind === 'INPUT_OBJECT' && t.name) {
+          const sub = await gql<{ __type: { inputFields: { name: string }[] } | null }>(
+            `query IntroMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: t.name })
+          const names = (sub.__type?.inputFields ?? []).map((x) => x.name)
+          const tf = names.find((n) => /title|heading/i.test(n))
+          const bf = names.find((n) => n !== tf && /body|text|content|description|message/i.test(n))
+          const obj: Record<string, string> = {}
+          if (tf) obj[tf] = intro.title
+          if (bf) { obj[bf] = intro.body; introPlaced = true }
+          if (Object.keys(obj).length) payload[f.name] = obj
+        } else if (/title|heading/i.test(f.name)) {
+          payload[f.name] = intro.title
+        } else {
+          payload[f.name] = intro.body
+          introPlaced = true
+        }
+      }
+    }
+    const message = [!introPlaced && intro?.body.trim() ? `Scope of Work:\n${intro.body.trim()}` : '', input.message ?? '']
+      .filter(Boolean).join('\n\n')
+    if (message && topFields.has('message')) payload.message = message
+    return payload
+  }
+
   return {
     async getAccount() {
       const { account } = await gql<{ account: { id: string; name: string } }>(ACCOUNT_QUERY)
@@ -292,11 +361,6 @@ export function createLiveJobberClient(
     },
     async createDraftQuote(input: JobberQuoteInput): Promise<JobberQuoteResult> {
       // Introspect quoteCreate's exact argument & input type so schema version differences never break push.
-      type IntrospectType = { name: string | null; kind: string; ofType?: IntrospectType | null }
-      // Null when the reply was cut short: never guess another type's name (that sent every line empty).
-      const unwrap = (t: IntrospectType | null | undefined): string | null => (!t ? null : t.name ?? unwrap(t.ofType))
-      // Deep enough for [X!]! (NON_NULL → LIST → NON_NULL → X) with room to spare.
-      const TYPE = 'type { name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } } }'
       const meta = await gql<{
         __type: {
           fields: {
@@ -329,62 +393,14 @@ export function createLiveJobberClient(
       const lineItemsField = inputMeta.__type?.inputFields.find((f) => f.name === 'lineItems')
       const lineItemTypeName = lineItemsField ? unwrap(lineItemsField.type) : null
 
-      let lineFields = new Set(['name', 'description', 'quantity', 'unitPrice', 'saveToProductsAndServices', 'taxable'])
-      if (lineItemTypeName) {
-        const lineMeta = await gql<{
-          __type: { inputFields: { name: string }[] } | null
-        }>(`query LineMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: lineItemTypeName })
-        const found = new Set((lineMeta.__type?.inputFields ?? []).map((f) => f.name))
-        // Only trust a type that is really a line item: it must take a name.
-        if (found.has('name')) lineFields = found
-      }
+      const lineFields = await lineFieldsOf(lineItemTypeName)
 
       const payload: Record<string, unknown> = {}
       if (topFields.has('clientId')) payload.clientId = input.clientId
       if (input.propertyId && topFields.has('propertyId')) payload.propertyId = input.propertyId
-      if (topFields.has('title')) payload.title = input.title
-      // Jobber's API names for the quote Introduction aren't documented, so find them: any input field named like
-      // "intro…". A text field named like a title takes the title, any other the body; an input object is filled by
-      // its own title-like and body-like fields.
-      let introPlaced = false
-      const intro = input.introduction
-      if (intro?.body.trim()) {
-        const leaf = (t: IntrospectType | null | undefined): IntrospectType | null => (!t ? null : t.name ? t : leaf(t.ofType))
-        for (const f of (inputMeta.__type?.inputFields ?? []).filter((x) => /intro/i.test(x.name))) {
-          const t = leaf(f.type)
-          if (t?.kind === 'INPUT_OBJECT' && t.name) {
-            const sub = await gql<{ __type: { inputFields: { name: string }[] } | null }>(
-              `query IntroMeta($name: String!) { __type(name: $name) { inputFields { name } } }`, { name: t.name })
-            const names = (sub.__type?.inputFields ?? []).map((x) => x.name)
-            const tf = names.find((n) => /title|heading/i.test(n))
-            const bf = names.find((n) => n !== tf && /body|text|content|description|message/i.test(n))
-            const obj: Record<string, string> = {}
-            if (tf) obj[tf] = intro.title
-            if (bf) { obj[bf] = intro.body; introPlaced = true }
-            if (Object.keys(obj).length) payload[f.name] = obj
-          } else if (/title|heading/i.test(f.name)) {
-            payload[f.name] = intro.title
-          } else {
-            payload[f.name] = intro.body
-            introPlaced = true
-          }
-        }
-      }
-      const message = [!introPlaced && intro?.body.trim() ? `Scope of Work:\n${intro.body.trim()}` : '', input.message ?? '']
-        .filter(Boolean).join('\n\n')
-      if (message && topFields.has('message')) payload.message = message
+      Object.assign(payload, await quoteText(inputMeta.__type?.inputFields ?? [], input))
       if (topFields.has('lineItems')) {
-        payload.lineItems = input.lineItems.map((li) => {
-          const row: Record<string, unknown> = {}
-          if (lineFields.has('name')) row.name = li.name
-          if (lineFields.has('description')) row.description = li.description
-          if (lineFields.has('quantity')) row.quantity = li.quantity
-          if (lineFields.has('unitPrice')) row.unitPrice = li.unitPrice
-          if (lineFields.has('saveToProductsAndServices')) row.saveToProductsAndServices = li.saveToProductsAndServices ?? false
-          if (lineFields.has('taxable') && li.taxable !== undefined) row.taxable = li.taxable
-          if (lineFields.has('textOnly') && li.textOnly) row.textOnly = true
-          return row
-        })
+        payload.lineItems = input.lineItems.map((li) => lineRow(lineFields, li))
       }
 
       const mutation = `mutation CreateDraftQuote($payload: ${inputTypeName}!) {
@@ -410,6 +426,67 @@ export function createLiveJobberClient(
         webUri: q.jobberWebUri ?? '',
         title: q.title ?? input.title,
       }
+    },
+    // Dec 16: rewrite the quote an estimate already pushed. New lines go in before the old ones come out, so a
+    // failure part way never leaves the quote empty; the title and message follow.
+    async updateDraftQuote(quoteId: string, input: JobberQuoteInput): Promise<JobberQuoteResult | null> {
+      type Arg = { name: string; type: IntrospectType }
+      const meta = await gql<{ __type: { fields: { name: string; args: Arg[] }[] } | null }>(`query MutationMeta {
+        __type(name: "Mutation") { fields { name args { name ${TYPE} } } }
+      }`)
+      const field = (name: string) => meta.__type?.fields.find((f) => f.name === name)
+      const edit = field('quoteEdit'), add = field('quoteCreateLineItems'), remove = field('quoteDeleteLineItems')
+      if (!edit || !add || !remove) throw new JobberQuoteUpdateUnsupported('Jobber cannot edit quote lines from LVE')
+      const idArg = (f: { args: Arg[] }) => f.args.find((a) => /^(quote)?id$/i.test(a.name))?.name ?? 'quoteId'
+      const otherArg = (f: { args: Arg[] }) => f.args.find((a) => !/^(quote)?id$/i.test(a.name))
+      const editInput = otherArg(edit), addInput = otherArg(add), removeIds = otherArg(remove)
+      if (!editInput || !addInput || !removeIds) throw new JobberQuoteUpdateUnsupported('Jobber quote edit takes unknown arguments')
+      const editType = unwrap(editInput.type) ?? 'QuoteEditAttributes'
+      const lineType = unwrap(addInput.type) ?? 'QuoteCreateLineItemAttributes'
+      const idType = unwrap(removeIds.type) ?? 'EncodedId'
+
+      type State = { quote: { id: string; quoteNumber: string | null; quoteStatus: string | null; lineItems: { nodes: { id: string }[] } } | null }
+      let state: State
+      try {
+        state = await gql<State>(
+          `query QuoteState($id: EncodedId!) { quote(id: $id) { id quoteNumber quoteStatus lineItems { nodes { id } } } }`, { id: quoteId })
+      } catch (e) {
+        // Jobber's schema names the status otherwise: nothing written yet, so a fresh draft is safe.
+        if (e instanceof JobberGraphqlError) throw new JobberQuoteUpdateUnsupported(e.message)
+        throw e
+      }
+      if (!state.quote) return null   // gone from Jobber: a fresh draft takes its place
+      if (String(state.quote.quoteStatus ?? '').toLowerCase() !== 'draft') return null
+
+      const fail = (what: string, r: { userErrors?: { message: string }[] } | undefined) => {
+        const errs = r?.userErrors ?? []
+        if (errs.length) throw new Error(`Jobber rejected the ${what}: ${errs.map((e) => e.message).join('; ')}`)
+      }
+      const lineFields = await lineFieldsOf(lineType)
+      if (input.lineItems.length) {
+        const r = await gql<{ quoteCreateLineItems: { userErrors: { message: string }[] } }>(
+          `mutation QuoteCreateLines($quoteId: EncodedId!, $lines: [${lineType}!]!) {
+            quoteCreateLineItems(${idArg(add)}: $quoteId, ${addInput.name}: $lines) { userErrors { message } }
+          }`, { quoteId, lines: input.lineItems.map((li) => lineRow(lineFields, li)) })
+        fail('new lines', r.quoteCreateLineItems)
+      }
+      const old = state.quote.lineItems.nodes.map((n) => n.id)
+      if (old.length) {
+        const r = await gql<{ quoteDeleteLineItems: { userErrors: { message: string }[] } }>(
+          `mutation QuoteDeleteLines($quoteId: EncodedId!, $ids: [${idType}!]!) {
+            quoteDeleteLineItems(${idArg(remove)}: $quoteId, ${removeIds.name}: $ids) { userErrors { message } }
+          }`, { quoteId, ids: old })
+        fail('removal of the old lines', r.quoteDeleteLineItems)
+      }
+      const inputMeta = await gql<{ __type: { inputFields: { name: string; type: IntrospectType }[] } | null }>(
+        `query InputMeta($name: String!) { __type(name: $name) { inputFields { name ${TYPE} } } }`, { name: editType })
+      const r = await gql<{ quoteEdit: { quote: { id: string; quoteNumber: string | null; title: string | null; jobberWebUri: string | null } | null; userErrors: { message: string }[] } }>(
+        `mutation QuoteEdit($quoteId: EncodedId!, $payload: ${editType}!) {
+          quoteEdit(${idArg(edit)}: $quoteId, ${editInput.name}: $payload) { quote { id quoteNumber title jobberWebUri } userErrors { message } }
+        }`, { quoteId, payload: await quoteText(inputMeta.__type?.inputFields ?? [], input) })
+      fail('quote text', r.quoteEdit)
+      const q = r.quoteEdit.quote
+      return { id: q?.id ?? quoteId, quoteNumber: q?.quoteNumber ?? state.quote.quoteNumber ?? '', webUri: q?.jobberWebUri ?? '', title: q?.title ?? input.title }
     },
   }
 }

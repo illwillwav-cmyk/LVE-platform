@@ -1,4 +1,4 @@
-import type { JobberQuoteInput, JobberQuoteLineInput } from '@/lib/jobber/client'
+import { JobberQuoteUpdateUnsupported, type JobberClient, type JobberQuoteInput, type JobberQuoteLineInput, type JobberQuoteResult } from '@/lib/jobber/client'
 import { showOf, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
 
 // Jobber multiplies quantity × unit price itself; four decimals keep its line total on LVE's cents.
@@ -77,4 +77,37 @@ export function buildJobberQuotePayload(
     ...(snapshot.scope.trim() && { introduction: { title: (snapshot.title || 'Scope of Work').slice(0, 250), body: snapshot.scope.trim() } }),
     lineItems,
   }
+}
+
+export { JobberQuoteUpdateUnsupported }
+
+export type PushResult =
+  | { quote: JobberQuoteResult; mode: 'created' | 'updated' }
+  | { quote: JobberQuoteResult; mode: 'replaced'; previous: string }
+
+/**
+ * Push an estimate to Jobber (Dec 16): the first time a new draft; after that, rewrite that same quote. Jobber
+ * edits only drafts, so once it was sent (or Jobber can't edit it from here) a fresh draft takes its place.
+ */
+export async function pushQuote(
+  client: Pick<JobberClient, 'createDraftQuote' | 'updateDraftQuote'>,
+  quoteId: string | null, quoteNumber: string | null, input: JobberQuoteInput,
+): Promise<PushResult> {
+  if (!quoteId) return { quote: await client.createDraftQuote(input), mode: 'created' }
+  let updated: JobberQuoteResult | null
+  try {
+    updated = await client.updateDraftQuote(quoteId, input)
+  } catch (e) {
+    if (!(e instanceof JobberQuoteUpdateUnsupported)) throw e
+    updated = null
+  }
+  if (updated) return { quote: updated, mode: 'updated' }
+  return { quote: await client.createDraftQuote(input), mode: 'replaced', previous: quoteNumber ?? '' }
+}
+
+export function pushMessage(r: PushResult): string {
+  const n = r.quote.quoteNumber ? ` #${r.quote.quoteNumber}` : ''
+  if (r.mode === 'updated') return `Updated Jobber Quote${n} to match`
+  if (r.mode === 'replaced') return `Quote${r.previous ? ` #${r.previous}` : ''} was already sent, so made Draft Quote${n}`
+  return `Pushed Draft Quote${n} to Jobber`
 }
