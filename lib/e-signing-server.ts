@@ -53,6 +53,14 @@ export type SigningState = {
   closed: null | 'signed' | 'revised' | 'not_open' | 'project'
 }
 
+// get_proposal_by_token shows nothing once the estimate is hidden (in the Trash, or under something that is);
+// the secret key skips the row rules, so this is the check for it.
+async function linkLive(db: Db, token: string) {
+  const { data, error } = await db.rpc('get_proposal_by_token', { p_token: token })
+  if (error) throw error
+  return data != null
+}
+
 // The page's and the route's first look. sign_proposal checks all of it again under the estimate's row lock.
 export async function signingState(token: string): Promise<SigningState | null> {
   const db = createAdminClient()
@@ -60,7 +68,7 @@ export async function signingState(token: string): Promise<SigningState | null> 
     .select('id, version_id, snapshot, text:snapshot::text, version:estimate_versions!inner(locked_at), signature:proposal_signatures(signer_name, signed_at)')
     .eq('token', token).not('sent_at', 'is', null).not('version.locked_at', 'is', null).maybeSingle()
   if (error) throw error
-  if (!p) return null
+  if (!p || !(await linkLive(db, token))) return null
   const { data: est, error: e2 } = await db.from('estimates').select('status, is_project').eq('current_version_id', p.version_id).maybeSingle()
   if (e2) throw e2
   const closed = p.signature ? 'signed' : !est ? 'revised' : est.is_project ? 'project' : !['sent', 'viewed'].includes(est.status) ? 'not_open' : null
@@ -74,11 +82,11 @@ export async function signingState(token: string): Promise<SigningState | null> 
 export async function loadSignedPdf(db: Db, match: { token: string } | { versionId: string }):
   Promise<{ pdf: Blob; number: string; estimateId: string } | null> {
   const q = db.from('proposals')
-    .select('version:estimate_versions!inner(locked_at, estimate_id), signature:proposal_signatures!inner(proposal_number, signed_pdf_path)')
+    .select('token, version:estimate_versions!inner(locked_at, estimate_id), signature:proposal_signatures!inner(proposal_number, signed_pdf_path)')
     .not('sent_at', 'is', null).not('version.locked_at', 'is', null)
   const { data, error } = await ('token' in match ? q.eq('token', match.token) : q.eq('version_id', match.versionId)).maybeSingle()
   if (error) throw error
-  if (!data?.signature) return null
+  if (!data?.signature || !data.token || !(await linkLive(db, data.token))) return null
   const file = await db.storage.from(SIGNATURES_BUCKET).download(data.signature.signed_pdf_path)
   if (file.error) throw file.error
   return { pdf: file.data, number: data.signature.proposal_number, estimateId: data.version.estimate_id }

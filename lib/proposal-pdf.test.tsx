@@ -48,7 +48,7 @@ describe('proposal pdf', () => {
     const order = ['Proposal E-1001 v1', 'Scope of work', 'Description', 'Total', 'Alternates (priced', 'Inclusions', 'Exclusions', 'Terms', 'Acceptance'].map(at)
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
-    expect(all).toEqual(expect.arrayContaining(['Unit price', '$382.36', '$1.34356', 'Labor hours: 18 · Material $3,251.82 · Labor $1,336.50']))
+    expect(all).toEqual(expect.arrayContaining(['Unit price', '$382.36', '$1.03351', 'Labor hours: 18 · Material $3,251.82 · Labor $1,336.50']))
     // sell figures only, even with everything on
     const joined = all.join('\n')
     expect(joined).not.toMatch(/cost|margin|markup|overhead|\brates?\b/i)

@@ -36,16 +36,23 @@ export async function runProposalReminders(db: Db, send: SendEmail, opts: { now:
   if (emails.error) throw emails.error
   const versionIds = [...new Set(emails.data.map((m) => m.version_id))]
   if (!versionIds.length) return { sent: 0, failed: 0 }
-  const [ests, props, sigs] = await Promise.all([
-    db.from('estimates').select('id, title, status, current_version_id, reminders_on, change_order_job_id').in('id', [...new Set(emails.data.map((m) => m.estimate_id))]),
+  const [ests, props, sigs, trash] = await Promise.all([
+    db.from('estimates').select('id, title, status, current_version_id, reminders_on, change_order_job_id, customer_id, property_id, parent_estimate_id').in('id', [...new Set(emails.data.map((m) => m.estimate_id))]),
     db.from('proposals').select('id, version_id, token, snapshot->number').in('version_id', versionIds),
     db.from('proposal_signatures').select('proposal:proposals!inner(version_id)').in('proposal.version_id', versionIds),
+    db.rpc('trash_list'),   // the secret key skips the row rules, so a hidden estimate must be dropped here
   ])
   if (ests.error) throw ests.error
   if (props.error) throw props.error
   if (sigs.error) throw sigs.error
+  if (trash.error) throw trash.error
+  const trashed = new Set(trash.data.map((t) => `${t.kind}:${t.record_id}`))
+  // as estimates_select hides it: in the Trash, or under a customer, site, project or (a CO's) job that is
+  const hidden = (e: (typeof ests.data)[number]) =>
+    [['estimate', e.id], ['customer', e.customer_id], ['site', e.property_id], ['estimate', e.parent_estimate_id], ['job', e.change_order_job_id]]
+      .some(([k, id]) => id && trashed.has(`${k}:${id}`))
   const signed = new Set(sigs.data.map((s) => s.proposal.version_id))
-  const estById = new Map(ests.data.map((e) => [e.id, e]))
+  const estById = new Map(ests.data.filter((e) => !hidden(e)).map((e) => [e.id, e]))
   const cands: ReminderCandidate[] = versionIds.flatMap((v) => {
     const mine = emails.data.filter((m) => m.version_id === v)
     const estimate = estById.get(mine[0].estimate_id)

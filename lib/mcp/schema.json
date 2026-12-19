@@ -1,0 +1,1745 @@
+{
+ "tables": {
+  "assemblies": [
+   "category",
+   "created_at",
+   "description",
+   "device_type",
+   "id",
+   "is_active",
+   "name",
+   "tags"
+  ],
+  "assembly_items": [
+   "assembly_id",
+   "created_at",
+   "id",
+   "item_id",
+   "quantity",
+   "sort_order"
+  ],
+  "check_dismissals": [
+   "created_at",
+   "created_by",
+   "estimate_id",
+   "id",
+   "part",
+   "rule_id",
+   "section_id",
+   "shortfall"
+  ],
+  "check_rule_changes": [
+   "action",
+   "changed_by",
+   "changed_by_name",
+   "created_at",
+   "id",
+   "new_row",
+   "old_row",
+   "rule_id"
+  ],
+  "check_rules": [
+   "enabled",
+   "id",
+   "needs_qty",
+   "needs_type",
+   "params",
+   "scope",
+   "severity",
+   "starter_no",
+   "when_type"
+  ],
+  "closeout_signoffs": [
+   "author_id",
+   "author_name",
+   "created_at",
+   "id",
+   "job_id",
+   "kind",
+   "not_needed",
+   "note",
+   "signature_path",
+   "signer_name"
+  ],
+  "company_settings": [
+   "address",
+   "cable_ft_per_camera",
+   "cable_ft_per_drop",
+   "cable_ft_per_reader",
+   "cable_ft_per_wap",
+   "company_name",
+   "created_at",
+   "default_cable_waste_bp",
+   "default_exclusions",
+   "default_inclusions",
+   "default_labour_class_id",
+   "default_labour_markup_bp",
+   "default_material_markup_bp",
+   "default_material_waste_bp",
+   "default_overhead_bp",
+   "default_tax_bp",
+   "default_tax_labour",
+   "default_terms",
+   "email",
+   "id",
+   "margin_floor_bp",
+   "phone",
+   "price_check_days",
+   "proposal_email_message",
+   "service_loop_ft",
+   "vault_allow_password",
+   "vault_reveal_scope"
+  ],
+  "customer_item_costs": [
+   "created_at",
+   "customer_id",
+   "expires_on",
+   "item_id",
+   "note",
+   "supplier_id",
+   "unit_cost_cents",
+   "updated_at"
+  ],
+  "customer_requests": [
+   "contact_email",
+   "contact_name",
+   "contact_phone",
+   "created_at",
+   "created_by",
+   "customer_id",
+   "estimate_id",
+   "estimator_id",
+   "id",
+   "notes",
+   "property_id",
+   "request_number",
+   "site_address",
+   "source",
+   "status",
+   "updated_at",
+   "walk_id",
+   "what_for"
+  ],
+  "customers": [
+   "billing_city",
+   "billing_country",
+   "billing_postal_code",
+   "billing_province",
+   "billing_street1",
+   "billing_street2",
+   "company_name",
+   "created_at",
+   "custom_fields",
+   "email",
+   "emails",
+   "first_name",
+   "id",
+   "is_archived",
+   "is_company",
+   "is_lead",
+   "jobber_id",
+   "jobber_updated_at",
+   "jobber_url",
+   "last_name",
+   "lead_source",
+   "name",
+   "phone",
+   "phones",
+   "rfi_code",
+   "tags"
+  ],
+  "daily_reports": [
+   "author_id",
+   "author_name",
+   "created_at",
+   "hours",
+   "id",
+   "job_id",
+   "report_date",
+   "team_note",
+   "work_done"
+  ],
+  "device_events": [
+   "author_id",
+   "author_name",
+   "body",
+   "created_at",
+   "device_id",
+   "happened_on",
+   "id",
+   "job_id",
+   "kind"
+  ],
+  "device_slots": [
+   "created_at",
+   "device_type",
+   "id",
+   "job_id",
+   "job_material_id",
+   "label",
+   "location",
+   "sort_order",
+   "takeoff_mark_id"
+  ],
+  "devices": [
+   "cable_id",
+   "closet",
+   "config_notes",
+   "controller_id",
+   "created_at",
+   "device_type",
+   "door",
+   "firmware",
+   "gateway",
+   "hostname",
+   "id",
+   "installed_by",
+   "installed_on",
+   "ip",
+   "item_id",
+   "job_id",
+   "job_material_id",
+   "label",
+   "lens",
+   "location",
+   "login_ref",
+   "mac",
+   "manufacturer",
+   "model",
+   "mount_height",
+   "notes",
+   "nvr_channel",
+   "nvr_id",
+   "panel_port",
+   "patch_panel",
+   "poe",
+   "property_id",
+   "reader_port",
+   "replaces_id",
+   "serial",
+   "slot_id",
+   "status",
+   "switch_id",
+   "switch_port",
+   "vlan",
+   "warranty_ends"
+  ],
+  "estimate_labour_rates": [
+   "cost_rate_cents",
+   "labour_class_id",
+   "version_id"
+  ],
+  "estimate_line_components": [
+   "cable_kind",
+   "created_at",
+   "description",
+   "device_type",
+   "id",
+   "item_id",
+   "labour_class_id",
+   "labour_hours_per_unit",
+   "line_id",
+   "quantity_per",
+   "sort_order",
+   "unit",
+   "unit_cost_cents"
+  ],
+  "estimate_lines": [
+   "assembly_id",
+   "cable_kind",
+   "created_at",
+   "description",
+   "device_style",
+   "device_type",
+   "drop_per_run",
+   "id",
+   "item_id",
+   "labour_class_id",
+   "labour_difficulty",
+   "labour_hours_per_unit",
+   "labour_markup_bp",
+   "labour_rate_cents",
+   "material_markup_bp",
+   "measure",
+   "quantity",
+   "run_count",
+   "section_id",
+   "sort_order",
+   "takeoff_item_id",
+   "takeoff_style",
+   "unit",
+   "unit_cost_cents",
+   "version_id",
+   "waste_bp"
+  ],
+  "estimate_sections": [
+   "created_at",
+   "door_hardware_by_others",
+   "id",
+   "is_alternate",
+   "kind",
+   "name",
+   "sort_order",
+   "uses_existing_cabling",
+   "version_id"
+  ],
+  "estimate_versions": [
+   "cable_waste_bp",
+   "created_at",
+   "default_labour_class_id",
+   "estimate_id",
+   "id",
+   "labour_difficulty",
+   "labour_markup_bp",
+   "locked_at",
+   "material_markup_bp",
+   "material_waste_bp",
+   "overhead_bp",
+   "tax_bp",
+   "tax_labour",
+   "version_no"
+  ],
+  "estimates": [
+   "accepted_alternate_ids",
+   "accepted_at",
+   "bid_due_date",
+   "change_order_job_id",
+   "change_order_no",
+   "co_approval_method",
+   "co_approval_note",
+   "co_approved_at",
+   "co_approved_by",
+   "co_recorded_by",
+   "copied_from",
+   "created_at",
+   "current_version_id",
+   "customer_id",
+   "estimate_number",
+   "estimator_id",
+   "id",
+   "is_project",
+   "is_template",
+   "jobber_pushed_at",
+   "jobber_quote_id",
+   "jobber_quote_number",
+   "jobber_quote_url",
+   "parent_estimate_id",
+   "phase_no",
+   "property_id",
+   "reminders_on",
+   "status",
+   "title",
+   "value_cents"
+  ],
+  "field_rules": [
+   "checkin_flag_ft",
+   "id",
+   "new_jobs_gc_daily_logs",
+   "overtime_after_hours",
+   "updated_at",
+   "workday_ends",
+   "workday_starts"
+  ],
+  "guide_comments": [
+   "author_id",
+   "author_name",
+   "body",
+   "created_at",
+   "edited_at",
+   "guide_id",
+   "hidden_at",
+   "hidden_by_name",
+   "id",
+   "parent_id",
+   "promoted_at",
+   "promoted_by_name",
+   "step_key"
+  ],
+  "guide_feedback": [
+   "created_at",
+   "guide_id",
+   "helpful",
+   "revision_id",
+   "user_id"
+  ],
+  "guide_files": [
+   "caption",
+   "comment_id",
+   "created_at",
+   "file_name",
+   "guide_id",
+   "id",
+   "kind",
+   "mime_type",
+   "review_id",
+   "revision_id",
+   "size_bytes",
+   "step_id",
+   "storage_path",
+   "uploaded_by"
+  ],
+  "guide_links": [
+   "assembly_id",
+   "created_at",
+   "created_by",
+   "guide_id",
+   "id",
+   "item_id"
+  ],
+  "guide_queue": [
+   "added_by",
+   "added_by_name",
+   "created_at",
+   "daily_report_id",
+   "decided_at",
+   "guide_comment_id",
+   "guide_id",
+   "id",
+   "job_file_id",
+   "job_note_id",
+   "roadblock_id",
+   "source",
+   "status"
+  ],
+  "guide_reads": [
+   "guide_id",
+   "read_at",
+   "revision_id",
+   "user_id"
+  ],
+  "guide_reviews": [
+   "author_id",
+   "author_name",
+   "body",
+   "closed_at",
+   "closed_by_name",
+   "created_at",
+   "guide_id",
+   "id",
+   "reason",
+   "reply",
+   "status"
+  ],
+  "guide_revisions": [
+   "author_id",
+   "author_name",
+   "base_revision_id",
+   "category",
+   "created_at",
+   "decided_at",
+   "decided_by_name",
+   "decision_note",
+   "done_looks_like",
+   "folder",
+   "guide_id",
+   "id",
+   "published_at",
+   "status",
+   "submitted_at",
+   "summary",
+   "tags",
+   "title",
+   "tools"
+  ],
+  "guide_step_photos": [
+   "added_by",
+   "added_by_name",
+   "created_at",
+   "decided_at",
+   "decided_by_name",
+   "file_id",
+   "file_name",
+   "guide_id",
+   "id",
+   "mime_type",
+   "size_bytes",
+   "status",
+   "step_key",
+   "storage_path"
+  ],
+  "guide_steps": [
+   "body",
+   "created_at",
+   "id",
+   "revision_id",
+   "sort_order",
+   "step_key"
+  ],
+  "guides": [
+   "created_at",
+   "created_by",
+   "id",
+   "published_revision_id"
+  ],
+  "home_layouts": [
+   "updated_at",
+   "user_id",
+   "widgets"
+  ],
+  "house_standard_changes": [
+   "changed_by",
+   "changed_by_name",
+   "created_at",
+   "field",
+   "id",
+   "new_value",
+   "office_only",
+   "old_value"
+  ],
+  "inventory_locations": [
+   "created_at",
+   "id",
+   "is_active",
+   "job_id",
+   "location_type",
+   "name",
+   "notes",
+   "profile_id"
+  ],
+  "inventory_stock": [
+   "bin_location",
+   "id",
+   "item_id",
+   "location_id",
+   "min_quantity",
+   "quantity",
+   "updated_at"
+  ],
+  "inventory_transactions": [
+   "created_at",
+   "from_location_id",
+   "id",
+   "item_id",
+   "job_id",
+   "note",
+   "performed_by",
+   "performed_by_name",
+   "quantity",
+   "request_id",
+   "to_location_id",
+   "transaction_type"
+  ],
+  "item_vendor_prices": [
+   "item_id",
+   "price_requested_at",
+   "supplier_id",
+   "unit_cost_cents",
+   "updated_at",
+   "vendor_part_number"
+  ],
+  "items": [
+   "amps",
+   "cable_kind",
+   "category",
+   "channels",
+   "cost_updated_at",
+   "created_at",
+   "description",
+   "device_style",
+   "device_type",
+   "device_type_confirmed",
+   "doors",
+   "hardware_kit",
+   "hfov_deg",
+   "id",
+   "includes_storage",
+   "is_active",
+   "jobber_id",
+   "labour_class_id",
+   "labour_hours_per_unit",
+   "manufacturer",
+   "measure",
+   "msrp_cents",
+   "name",
+   "outputs",
+   "package_feet",
+   "part_number",
+   "poe_draw_w",
+   "poe_watts",
+   "ports",
+   "price_check_days",
+   "self_powered",
+   "supplier_id",
+   "unit",
+   "unit_cost_cents",
+   "warranty_months"
+  ],
+  "job_baseline": [
+   "change_order_id",
+   "created_at",
+   "id",
+   "is_alternate",
+   "job_id",
+   "labour_cost_cents",
+   "labour_hours",
+   "labour_material_cost_cents",
+   "labour_material_sell_cents",
+   "labour_sell_cents",
+   "material_cost_cents",
+   "material_sell_cents",
+   "overhead_cents",
+   "section_id",
+   "section_name",
+   "sell_cents",
+   "sort_order"
+  ],
+  "job_billed": [
+   "as_of",
+   "billed_cents",
+   "job_id",
+   "updated_at",
+   "updated_by"
+  ],
+  "job_files": [
+   "as_built",
+   "created_at",
+   "daily_report_id",
+   "file_name",
+   "id",
+   "job_id",
+   "job_note_id",
+   "kind",
+   "material_request_id",
+   "mime_type",
+   "plan_pin_id",
+   "roadblock_id",
+   "size_bytes",
+   "storage_path",
+   "task_id",
+   "uploaded_by"
+  ],
+  "job_materials": [
+   "cable_kind",
+   "created_at",
+   "description",
+   "device_type",
+   "id",
+   "item_id",
+   "job_id",
+   "manufacturer",
+   "ordered_at",
+   "ordered_by",
+   "ordered_by_name",
+   "ordered_note",
+   "part_number",
+   "quantity",
+   "sort_order",
+   "task_id",
+   "unit"
+  ],
+  "job_milestones": [
+   "created_at",
+   "due_date",
+   "id",
+   "job_id",
+   "reached_on",
+   "sort_order",
+   "target_end",
+   "target_start",
+   "title"
+  ],
+  "job_notes": [
+   "author_id",
+   "author_name",
+   "body",
+   "created_at",
+   "id",
+   "job_id"
+  ],
+  "job_plan_uploads": [
+   "created_at",
+   "file_name",
+   "id",
+   "job_id",
+   "page_count",
+   "size_bytes"
+  ],
+  "job_purchase_order_item_costs": [
+   "po_item_id",
+   "unit_cost_cents",
+   "updated_at"
+  ],
+  "job_purchase_order_items": [
+   "created_at",
+   "description",
+   "id",
+   "item_id",
+   "job_id",
+   "manufacturer",
+   "part_number",
+   "po_id",
+   "quantity_ordered",
+   "quantity_received",
+   "quantity_stocked",
+   "sort_order",
+   "unit"
+  ],
+  "job_purchase_orders": [
+   "carrier",
+   "created_at",
+   "expected_date",
+   "fulfillment_method",
+   "id",
+   "job_id",
+   "notes",
+   "picked_up_at",
+   "picked_up_by",
+   "pickup_location",
+   "pickup_ready_at",
+   "pickup_ref",
+   "po_number",
+   "receive_location_id",
+   "sent_by_name",
+   "sent_how",
+   "sent_on",
+   "staging_location",
+   "status",
+   "supplier_id",
+   "tracking_number",
+   "updated_at",
+   "vendor_name",
+   "verified_on_site_at",
+   "verified_on_site_by"
+  ],
+  "job_schedule_assignees": [
+   "created_at",
+   "job_id",
+   "schedule_id",
+   "user_id"
+  ],
+  "job_schedule_tasks": [
+   "created_at",
+   "job_id",
+   "schedule_id",
+   "task_id"
+  ],
+  "job_schedules": [
+   "all_day",
+   "created_at",
+   "created_by",
+   "ends_at",
+   "id",
+   "job_id",
+   "notes",
+   "starts_at",
+   "status",
+   "title"
+  ],
+  "job_sheets": [
+   "archived",
+   "created_at",
+   "id",
+   "images",
+   "job_id",
+   "page_box",
+   "page_no",
+   "page_rotate",
+   "rotation",
+   "sheet_number",
+   "sort_order",
+   "supersedes",
+   "takeoff_sheet_id",
+   "title",
+   "upload_id",
+   "user_unit",
+   "version"
+  ],
+  "job_walk_assignees": [
+   "assigned_by",
+   "created_at",
+   "id",
+   "user_id",
+   "walk_id"
+  ],
+  "job_walk_items": [
+   "cable_run_ft",
+   "category",
+   "created_at",
+   "description",
+   "est_hours",
+   "id",
+   "item_id",
+   "location_label",
+   "manufacturer",
+   "mount_notes",
+   "notes",
+   "part_number",
+   "quantity",
+   "sort_order",
+   "unit",
+   "walk_id"
+  ],
+  "job_walk_photos": [
+   "caption",
+   "created_at",
+   "file_name",
+   "id",
+   "location_label",
+   "markup",
+   "original_path",
+   "print_mark_id",
+   "storage_path",
+   "taken_by",
+   "walk_id",
+   "walk_item_id"
+  ],
+  "job_walk_print_marks": [
+   "color",
+   "created_at",
+   "created_by",
+   "device_style",
+   "device_type",
+   "fov_angle",
+   "fov_dir",
+   "fov_range",
+   "id",
+   "item_id",
+   "kind",
+   "label",
+   "lens_mm",
+   "mount_height_ft",
+   "note",
+   "points",
+   "print_id",
+   "updated_at",
+   "walk_id"
+  ],
+  "job_walk_prints": [
+   "created_at",
+   "created_by",
+   "file_name",
+   "ft_per_pt",
+   "id",
+   "images",
+   "name",
+   "page_box",
+   "page_count",
+   "page_no",
+   "page_rotate",
+   "size_bytes",
+   "sort_order",
+   "user_unit",
+   "walk_id"
+  ],
+  "job_walks": [
+   "converted_estimate_id",
+   "created_at",
+   "created_by",
+   "customer_id",
+   "customer_name",
+   "id",
+   "lat",
+   "lng",
+   "property_id",
+   "scope_notes",
+   "site_address",
+   "site_conditions",
+   "site_contact",
+   "status",
+   "title",
+   "updated_at",
+   "visit_assignee_id",
+   "visit_ends_at",
+   "visit_starts_at",
+   "walk_date"
+  ],
+  "jobber_expenses": [
+   "description",
+   "entered_by",
+   "expense_date",
+   "id",
+   "jobber_id",
+   "jobber_job_id",
+   "title",
+   "total_cents"
+  ],
+  "jobber_jobs": [
+   "completed_at",
+   "customer_id",
+   "details_partial",
+   "end_at",
+   "id",
+   "instructions",
+   "job_number",
+   "jobber_id",
+   "jobber_updated_at",
+   "jobber_url",
+   "property_id",
+   "start_at",
+   "status",
+   "title",
+   "total_cents"
+  ],
+  "jobber_line_items": [
+   "description",
+   "id",
+   "jobber_id",
+   "jobber_job_id",
+   "name",
+   "quantity",
+   "sort_order",
+   "taxable",
+   "total_cents",
+   "unit_price_cents"
+  ],
+  "jobber_notes": [
+   "author_name",
+   "body",
+   "created_at",
+   "customer_id",
+   "id",
+   "job_number",
+   "jobber_id",
+   "jobber_job_id",
+   "jobber_url",
+   "kind",
+   "property_id"
+  ],
+  "jobber_time_entries": [
+   "duration_minutes",
+   "end_at",
+   "id",
+   "jobber_id",
+   "jobber_job_id",
+   "note",
+   "start_at",
+   "user_name",
+   "visit_jobber_id"
+  ],
+  "jobber_visits": [
+   "assigned_names",
+   "completed_at",
+   "end_at",
+   "id",
+   "jobber_id",
+   "jobber_job_id",
+   "start_at",
+   "status",
+   "title"
+  ],
+  "jobs": [
+   "baseline_version_id",
+   "completed_at",
+   "completed_by",
+   "created_at",
+   "customer_id",
+   "customer_name",
+   "details",
+   "device_id",
+   "estimate_id",
+   "gc_daily_logs",
+   "id",
+   "job_number",
+   "jobber_job_id",
+   "kind",
+   "phase_no",
+   "pm_id",
+   "project_estimate_id",
+   "project_key",
+   "property_id",
+   "scope_of_work",
+   "service_billing",
+   "setup_hidden",
+   "site_address",
+   "site_contact",
+   "status",
+   "title",
+   "warranty_months",
+   "warranty_of_job_id",
+   "warranty_start"
+  ],
+  "labour_classes": [
+   "cost_rate_cents",
+   "created_at",
+   "id",
+   "is_active",
+   "name",
+   "sort_order"
+  ],
+  "material_requests": [
+   "author_id",
+   "author_name",
+   "created_at",
+   "description",
+   "id",
+   "job_id",
+   "job_material_id",
+   "needed_by",
+   "note",
+   "quantity",
+   "status",
+   "status_changed_at",
+   "status_changed_by_name",
+   "status_note",
+   "unit"
+  ],
+  "meeting_action_items": [
+   "client",
+   "done_at",
+   "done_by",
+   "due",
+   "due_text",
+   "id",
+   "position",
+   "priority",
+   "report_id",
+   "site",
+   "status",
+   "title"
+  ],
+  "meeting_action_owners": [
+   "email",
+   "item_id",
+   "name",
+   "org",
+   "position",
+   "user_id"
+  ],
+  "meeting_reports": [
+   "file_base",
+   "generated_at",
+   "id",
+   "pdf_path",
+   "report",
+   "report_date",
+   "report_type",
+   "uploaded_at",
+   "uploaded_by"
+  ],
+  "notification_reads": [
+   "notification_id",
+   "read_at",
+   "user_id"
+  ],
+  "notifications": [
+   "action_item_id",
+   "actor_id",
+   "actor_name",
+   "created_at",
+   "detail",
+   "guide_id",
+   "guide_review_id",
+   "guide_revision_id",
+   "id",
+   "job_id",
+   "kind",
+   "material_request_id",
+   "proposal_email_id",
+   "proposal_signature_id",
+   "recipient_id",
+   "rfi_id",
+   "roadblock_id",
+   "to_leads",
+   "walk_id"
+  ],
+  "person_permissions": [
+   "allowed",
+   "perm",
+   "user_id"
+  ],
+  "plan_pins": [
+   "created_at",
+   "created_by",
+   "device_style",
+   "device_type",
+   "id",
+   "job_file_id",
+   "job_id",
+   "kind",
+   "label",
+   "note",
+   "rfi_id",
+   "roadblock_id",
+   "sheet_id",
+   "task_id",
+   "x",
+   "y"
+  ],
+  "profiles": [
+   "created_at",
+   "full_name",
+   "id",
+   "role",
+   "role_id"
+  ],
+  "properties": [
+   "city",
+   "country",
+   "created_at",
+   "custom_fields",
+   "customer_id",
+   "id",
+   "is_archived",
+   "is_billing",
+   "jobber_id",
+   "jobber_url",
+   "name",
+   "postal_code",
+   "province",
+   "street1",
+   "street2"
+  ],
+  "proposal_emails": [
+   "cc",
+   "error",
+   "estimate_id",
+   "id",
+   "kind",
+   "provider_id",
+   "sent_at",
+   "sent_by",
+   "subject",
+   "to_email",
+   "version_id"
+  ],
+  "proposal_signatures": [
+   "accepted_alternate_ids",
+   "id",
+   "ip",
+   "proposal_id",
+   "proposal_number",
+   "signature_path",
+   "signed_at",
+   "signed_pdf_path",
+   "signer_company",
+   "signer_name",
+   "signer_title",
+   "snapshot_sha256",
+   "typed",
+   "user_agent"
+  ],
+  "proposals": [
+   "created_at",
+   "exclusions",
+   "first_viewed_at",
+   "id",
+   "inclusions",
+   "options",
+   "phase_ids",
+   "price_display",
+   "scope",
+   "sent_at",
+   "snapshot",
+   "terms",
+   "token",
+   "version_id",
+   "view_count"
+  ],
+  "push_cursor": [
+   "id",
+   "last_at"
+  ],
+  "rfi_templates": [
+   "background",
+   "created_at",
+   "created_by",
+   "id",
+   "name",
+   "responsibility",
+   "sections"
+  ],
+  "rfis": [
+   "answered_at",
+   "answered_email",
+   "answered_ip",
+   "answered_name",
+   "answered_user_agent",
+   "answers",
+   "background",
+   "contact_text",
+   "cost_impact",
+   "created_at",
+   "created_by",
+   "customer_id",
+   "estimate_id",
+   "first_viewed_at",
+   "from_text",
+   "id",
+   "job_id",
+   "job_no_text",
+   "number",
+   "project_text",
+   "response_needed_by",
+   "responsibility",
+   "schedule_impact",
+   "sections",
+   "sent_at",
+   "seq",
+   "site_text",
+   "snapshot",
+   "status",
+   "subject",
+   "to_text",
+   "token",
+   "view_count"
+  ],
+  "roadblocks": [
+   "author_id",
+   "author_name",
+   "category",
+   "created_at",
+   "guide_id",
+   "id",
+   "job_id",
+   "kind",
+   "material_request_id",
+   "reason",
+   "resolution_note",
+   "resolved_at",
+   "resolved_by_name",
+   "status",
+   "task_id",
+   "task_status_before"
+  ],
+  "role_permissions": [
+   "perm",
+   "role_id"
+  ],
+  "roles": [
+   "base",
+   "built_in",
+   "created_at",
+   "id",
+   "name"
+  ],
+  "settings_audit": [
+   "actor_id",
+   "actor_name",
+   "area",
+   "created_at",
+   "id",
+   "new",
+   "old",
+   "perm",
+   "role_id",
+   "user_id"
+  ],
+  "site_file_texts": [
+   "body",
+   "extracted_at",
+   "file_id"
+  ],
+  "site_files": [
+   "created_at",
+   "device_id",
+   "file_name",
+   "id",
+   "kind",
+   "mime_type",
+   "property_id",
+   "size_bytes",
+   "storage_path",
+   "uploaded_by"
+  ],
+  "site_notes": [
+   "author_id",
+   "author_name",
+   "body",
+   "created_at",
+   "id",
+   "property_id"
+  ],
+  "suppliers": [
+   "created_at",
+   "email",
+   "id",
+   "name"
+  ],
+  "takeoff_drawings": [
+   "created_at",
+   "estimate_id",
+   "file_name",
+   "id",
+   "page_count",
+   "size_bytes"
+  ],
+  "takeoff_marks": [
+   "created_at",
+   "id",
+   "line_id",
+   "points",
+   "sheet_id",
+   "version_id"
+  ],
+  "takeoff_sheet_states": [
+   "ft_per_pt",
+   "is_done",
+   "sheet_id",
+   "version_id"
+  ],
+  "takeoff_sheets": [
+   "created_at",
+   "drawing_id",
+   "id",
+   "images",
+   "name",
+   "page_box",
+   "page_no",
+   "page_rotate",
+   "rotation",
+   "user_unit"
+  ],
+  "task_assignees": [
+   "created_at",
+   "job_id",
+   "task_id",
+   "user_id"
+  ],
+  "task_guides": [
+   "added_by",
+   "created_at",
+   "guide_id",
+   "job_id",
+   "must_read",
+   "task_id"
+  ],
+  "task_instruction_reads": [
+   "id",
+   "instruction_hash",
+   "job_id",
+   "read_at",
+   "recorded_at",
+   "task_id",
+   "user_id"
+  ],
+  "task_line_items": [
+   "created_at",
+   "job_id",
+   "job_material_id",
+   "quantity",
+   "task_id"
+  ],
+  "tasks": [
+   "created_at",
+   "created_by",
+   "description",
+   "due_date",
+   "id",
+   "job_id",
+   "milestone_id",
+   "priority",
+   "progress_done",
+   "progress_total",
+   "progress_unit",
+   "punch",
+   "requires_photo",
+   "section_id",
+   "sort_order",
+   "special_instruction",
+   "status",
+   "title"
+  ],
+  "time_entries": [
+   "checkin_accuracy_m",
+   "checkin_lat",
+   "checkin_lng",
+   "checkin_location_status",
+   "checkout_accuracy_m",
+   "checkout_lat",
+   "checkout_lng",
+   "corrected_at",
+   "correction_note",
+   "created_at",
+   "end_was_entered",
+   "ended_at",
+   "id",
+   "job_id",
+   "note",
+   "started_at",
+   "task_id",
+   "user_id",
+   "user_name"
+  ],
+  "time_entry_changes": [
+   "action",
+   "changed_by",
+   "changed_by_name",
+   "created_at",
+   "id",
+   "job_id",
+   "new_row",
+   "old_row",
+   "time_entry_id"
+  ]
+ },
+ "functions": {
+  "add_assembly_line": [
+   "p_components",
+   "p_line"
+  ],
+  "add_change_order": [
+   "p_job_id",
+   "p_source_estimate_id",
+   "p_title"
+  ],
+  "add_job_sheet": [
+   "p_job",
+   "p_meta",
+   "p_page_no",
+   "p_sheet_id",
+   "p_upload"
+  ],
+  "add_person_profile": [
+   "p_id",
+   "p_name",
+   "p_role"
+  ],
+  "add_phase": [
+   "p_project_id",
+   "p_source_estimate_id",
+   "p_title"
+  ],
+  "add_sheet": [
+   "p_estimate_id",
+   "p_file_name",
+   "p_id",
+   "p_images",
+   "p_name",
+   "p_page_box",
+   "p_page_count",
+   "p_page_no",
+   "p_page_rotate",
+   "p_size_bytes",
+   "p_user_unit"
+  ],
+  "apply_customer_sync": [
+   "p_customers",
+   "p_properties"
+  ],
+  "apply_look_ahead_move": [
+   "p_add_people",
+   "p_add_tasks",
+   "p_ends_at",
+   "p_remove_people",
+   "p_remove_tasks",
+   "p_starts_at",
+   "p_visit_id"
+  ],
+  "approve_step_photo": [
+   "p_id"
+  ],
+  "check_out": [
+   "p_accuracy_m",
+   "p_entry_id",
+   "p_lat",
+   "p_left_at",
+   "p_lng"
+  ],
+  "clock_in_by_job_number": [
+   "p_accuracy_m",
+   "p_entry_id",
+   "p_job_input",
+   "p_lat",
+   "p_lng",
+   "p_location_status"
+  ],
+  "confirm_material_fulfillment": [
+   "p_action",
+   "p_po_id"
+  ],
+  "convert_job_walk_to_estimate": [
+   "p_walk_id"
+  ],
+  "copy_estimate": [
+   "p_customer_id",
+   "p_estimate_id",
+   "p_property_id",
+   "p_title"
+  ],
+  "create_estimate": [
+   "p_customer_id",
+   "p_is_template",
+   "p_property_id",
+   "p_source_estimate_id",
+   "p_title"
+  ],
+  "create_job_from_site": [
+   "p_customer_id",
+   "p_details",
+   "p_job_number",
+   "p_jobber_job_id",
+   "p_property_id",
+   "p_title"
+  ],
+  "create_pinned_device": [
+   "p_job",
+   "p_label",
+   "p_note",
+   "p_sheet",
+   "p_style",
+   "p_type",
+   "p_x",
+   "p_y"
+  ],
+  "create_pinned_photo": [
+   "p_job",
+   "p_mime",
+   "p_sheet",
+   "p_size",
+   "p_storage_path",
+   "p_x",
+   "p_y"
+  ],
+  "create_pinned_problem": [
+   "p_job",
+   "p_kind",
+   "p_reason",
+   "p_sheet",
+   "p_task",
+   "p_x",
+   "p_y"
+  ],
+  "create_pinned_task": [
+   "p_description",
+   "p_due",
+   "p_job",
+   "p_priority",
+   "p_sheet",
+   "p_title",
+   "p_x",
+   "p_y"
+  ],
+  "create_project": [
+   "p_customer_id",
+   "p_property_id",
+   "p_title"
+  ],
+  "create_service_call": [
+   "p_customer_id",
+   "p_details",
+   "p_device_id",
+   "p_property_id",
+   "p_title",
+   "p_warranty",
+   "p_warranty_of_job_id"
+  ],
+  "delete_drawing": [
+   "p_id"
+  ],
+  "delete_pin": [
+   "p_pin"
+  ],
+  "delete_role": [
+   "p_id"
+  ],
+  "effective_permissions": [
+   "p_user"
+  ],
+  "generate_job_pos_for_new_material": [
+   "p_job_id"
+  ],
+  "generate_job_pos_from_bom": [
+   "p_job_id"
+  ],
+  "house_standards": [],
+  "import_jobber_items": [
+   "p_items"
+  ],
+  "import_jobber_job_details": [
+   "p_expenses",
+   "p_job_ids",
+   "p_line_items",
+   "p_partial",
+   "p_time_entries",
+   "p_visits"
+  ],
+  "import_jobber_jobs": [
+   "p_jobs",
+   "p_notes"
+  ],
+  "import_meeting_report": [
+   "p"
+  ],
+  "job_bom": [
+   "p_estimate_id"
+  ],
+  "job_budget": [
+   "p_job_id"
+  ],
+  "job_device_marks": [
+   "p_job"
+  ],
+  "job_flow_counts": [
+   "p_job_id"
+  ],
+  "job_hours_used": [
+   "p_job_ids"
+  ],
+  "job_last_checkout": [
+   "p_job_ids"
+  ],
+  "job_material_actuals": [
+   "p_job_ids"
+  ],
+  "job_package_feet": [
+   "p_job_id"
+  ],
+  "job_rfi_pins": [
+   "p_job"
+  ],
+  "link_my_action_items": [],
+  "list_crew_catalog_items": [],
+  "mark_materials_ordered": [
+   "p_ids",
+   "p_note"
+  ],
+  "mark_notifications_read": [
+   "p_ids"
+  ],
+  "mark_po_sent": [
+   "p_carrier",
+   "p_expected",
+   "p_how",
+   "p_notes",
+   "p_pickup_location",
+   "p_pickup_ready_at",
+   "p_pickup_ref",
+   "p_po_id",
+   "p_po_number",
+   "p_sent_on",
+   "p_tracking"
+  ],
+  "move_pin": [
+   "p_pin",
+   "p_x",
+   "p_y"
+  ],
+  "my_permissions": [],
+  "next_job_number": [],
+  "pin_rfi": [
+   "p_job",
+   "p_rfi",
+   "p_sheet",
+   "p_x",
+   "p_y"
+  ],
+  "publish_guide_revision": [
+   "p_over_newer",
+   "p_revision_id"
+  ],
+  "push_audience": [
+   "p_roadblocks"
+  ],
+  "quick_search": [
+   "q"
+  ],
+  "receive_inventory": [
+   "p_lines",
+   "p_location"
+  ],
+  "record_access_change": [
+   "p_check_only",
+   "p_removed",
+   "p_user"
+  ],
+  "record_access_event": [
+   "p_event",
+   "p_user"
+  ],
+  "record_inventory_transaction": [
+   "p_bin_location",
+   "p_from_location_id",
+   "p_item_id",
+   "p_job_id",
+   "p_min_quantity",
+   "p_note",
+   "p_quantity",
+   "p_request_id",
+   "p_to_location_id",
+   "p_type"
+  ],
+  "report_roadblock": [
+   "p_id",
+   "p_job_id",
+   "p_material_request_id",
+   "p_reason",
+   "p_task_id"
+  ],
+  "restore_record": [
+   "p_id",
+   "p_kind"
+  ],
+  "revise_estimate": [
+   "p_estimate_id"
+  ],
+  "save_house_standards": [
+   "p"
+  ],
+  "save_lines_as_assembly": [
+   "p_category",
+   "p_description",
+   "p_name",
+   "p_parts",
+   "p_tags"
+  ],
+  "save_role": [
+   "p_base",
+   "p_copy_from",
+   "p_id",
+   "p_name"
+  ],
+  "search_guides": [
+   "p_query"
+  ],
+  "search_site": [
+   "p_customer_id",
+   "p_property_id",
+   "p_query"
+  ],
+  "search_sites": [
+   "q"
+  ],
+  "seed_job_sheets": [
+   "p_job"
+  ],
+  "service_call_site": [
+   "p_property_id"
+  ],
+  "set_action_item_done": [
+   "p_done",
+   "p_id"
+  ],
+  "set_check_rule_param": [
+   "p_id",
+   "p_key",
+   "p_value"
+  ],
+  "set_person_permissions": [
+   "p_allow",
+   "p_deny",
+   "p_user"
+  ],
+  "set_person_role": [
+   "p_role",
+   "p_user"
+  ],
+  "set_role_permissions": [
+   "p_perms",
+   "p_role"
+  ],
+  "site_other_jobs": [
+   "p_job_id"
+  ],
+  "site_summaries": [],
+  "start_guide": [
+   "p_category",
+   "p_title"
+  ],
+  "start_guide_revision": [
+   "p_guide_id"
+  ],
+  "trash_list": [],
+  "trash_record": [
+   "p_id",
+   "p_kind"
+  ],
+  "unmark_materials_ordered": [
+   "p_ids"
+  ],
+  "unread_notification_count": [],
+  "visit_crew": [
+   "p_schedule_ids"
+  ],
+  "walk_camera_items": []
+ }
+}

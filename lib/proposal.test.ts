@@ -28,7 +28,7 @@ const every: Partial<ProposalShow>[] = [
 describe('proposal snapshot', () => {
   it('lump sum shows scope and quantities but only one price', () => {
     const s = build('lump_sum'); expect(s.sections[0].priceCents).toBeNull()
-    expect(s.sections[0].lines.map((l) => [l.quantity, l.priceCents])).toEqual([[12, null], [1000, null]])
+    expect(s.sections[0].lines.map((l) => [l.quantity, l.priceCents])).toEqual([[12, null], [1300, null]])   // the cable's priced feet: 1000 + 20 runs x 15 ft
     expect([s.subtotalCents, s.taxCents, s.totalCents]).toEqual([593188, 29949, 623137])
   })
   it('by section prices sections, not lines', () => {
@@ -75,7 +75,7 @@ describe('proposal snapshot', () => {
     expect(build('itemised').sections[0].lines[0]).toMatchObject({ quantity: 12, unit: 'ea' })
   })
   it('unit prices: the sell per unit, only when switched on', () => {
-    expect(build('lump_sum', { unitPrices: true }).sections[0].lines.map((l) => [l.unitPriceCents, l.priceCents])).toEqual([[38236, null], [134.356, null]])
+    expect(build('lump_sum', { unitPrices: true }).sections[0].lines.map((l) => [l.unitPriceCents, l.priceCents])).toEqual([[38236, null], [103.351, null]])
     expect(JSON.stringify(build('itemised'))).not.toContain('unitPriceCents')
   })
   it('line prices', () => {
@@ -187,9 +187,16 @@ describe('proposal snapshot', () => {
     const priced = priceEstimate(sections, settings)
     expect(priced.sections.flatMap((x) => x.lines).find((l) => l.id === 'l1')).toMatchObject({ materialQty: 12.6, labourHours: 22.5 }) // the waste and difficulty are in the price
     const s = buildProposalSnapshot(hard, priced, { priceDisplay: 'itemised', ...wording }, company, '2026-11-13')
-    expect(s.sections[0].lines.map((l) => l.quantity)).toEqual([12, 1000])
+    expect(s.sections[0].lines.map((l) => l.quantity)).toEqual([12, 1300])
     expect(s.alternates[0].lines[0].quantity).toBe(4)
     expect(JSON.stringify(s)).not.toMatch(/12\.6|4\.2|1\.25|22\.5|waste|difficulty/i)
+  })
+  it('an assembly line priced on its plain quantity shows it, even with stale runs and drops', () => {
+    // pricing.ts priceLine only adds runs x drop for lines without components
+    const stale: EstimateData = { ...d, lines: d.lines.map((l) => (l.id === 'l3' ? { ...l, measure: 'length', run_count: 5, drop_per_run: 10 } : l)) }
+    const { sections, settings } = toPricingInput(stale)
+    const s = buildProposalSnapshot(stale, priceEstimate(sections, settings), { priceDisplay: 'itemised', ...wording }, company, '2026-11-13')
+    expect(s.alternates[0].lines[0].quantity).toBe(4)
   })
   it('numbers the proposal with estimate and version', () => expect(build('lump_sum').number).toBe('E-1001 v1'))
   it('carries the wording, customer and date', () =>

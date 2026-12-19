@@ -1,8 +1,8 @@
 import { JobberQuoteUpdateUnsupported, type JobberClient, type JobberQuoteInput, type JobberQuoteLineInput, type JobberQuoteResult } from '@/lib/jobber/client'
-import { showOf, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
+import { showOf, unitPriceCents, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
 
-// Jobber multiplies quantity × unit price itself; four decimals keep its line total on LVE's cents.
-const round4 = (n: number) => Math.round(n * 10000) / 10000
+// Jobber multiplies quantity × unit price itself, so send unitPriceCents' full precision (up to 1e-8 cent); this only clears float noise.
+const dollars = (cents: number) => Math.round(cents * 1e8) / 1e10
 
 /**
  * The proposal switches a Jobber quote is always built with, whatever the proposal itself shows: one priced line per
@@ -32,9 +32,7 @@ export function buildJobberQuotePayload(
       // A labor-only line (no material) is priced inside the Labor line, so it has no line of its own.
       if (line.priceCents === null || line.priceCents === undefined) continue
       const qty = line.quantity ?? 1
-      const unitPrice = line.unitPriceCents !== undefined
-        ? round4(line.unitPriceCents / 100)
-        : qty > 0 ? round4(line.priceCents / 100 / qty) : round4(line.priceCents / 100)
+      const unitPrice = dollars(line.unitPriceCents ?? (qty > 0 ? unitPriceCents(line.priceCents, qty) : line.priceCents))
       lineItems.push(isLabour ? {
         name: 'Labor',
         description: `Installation and labor (${qty} hours total)`,

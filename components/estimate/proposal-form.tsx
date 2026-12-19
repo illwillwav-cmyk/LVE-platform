@@ -113,6 +113,8 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   const jobberQuoteNumber = pushedQuote?.quoteNumber || estJobber.jobber_quote_number || null
 
   const pushToJobber = useMutation({
+    // Same queue as the estimate's own edits, so the push reads the quote only after every pending save lands.
+    scope: { id: JSON.stringify(['estimate-edit', data.estimate.id]) },
     mutationFn: async () => {
       const res = await fetch('/api/jobber/push-quote', {
         method: 'POST',

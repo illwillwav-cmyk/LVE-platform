@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bomDataFromRead, buildBom, type BomPart, type BomRead } from './bom'
 import type { EstimateData } from './estimate-data'
-import { example, line } from './estimate-fixture'
+import { comp, example, line } from './estimate-fixture'
 
 const items: Record<string, BomPart> = {
   cam: { manufacturer: 'Axis', part_number: 'P3265', name: 'Dome camera', unit: 'ea' },
@@ -78,6 +78,21 @@ describe('buildBom', () => {
     expect(bom.rows.map((r) => r.description).sort()).toEqual(['2MP Pinhole Height Strip Camera Kit', 'SMART1500LCD TRIPPLITE'])
     expect(bom.totalCents).toBe(70000)
     expect(bom.estimateMaterialCents).toBe(70000)
+  })
+
+  it('never lists a Programming/labour line or component, like job_bom, and leaves its cost out of the estimate figure', () => {
+    const d = flat([
+      l('a', { description: 'Access control programming', unit: 'ea', quantity: 1, unit_cost_cents: 120000, device_type: 'programming_labour' }),
+      l('b', { description: 'Reader', unit: 'ea', quantity: 2, unit_cost_cents: 30000 }),
+      l('c', { description: 'Door kit', unit: 'ea', quantity: 1, unit_cost_cents: 0 }),
+    ])
+    const bom = buildBom({ ...d, components: [
+      comp('k1', 1, 1, 5000, 0, null, { line_id: 'c', description: 'Strike' }),
+      comp('k2', 2, 1, 40000, 0, null, { line_id: 'c', description: 'Door programming', device_type: 'programming_labour' }),
+    ] }, {})
+    expect(bom.rows.map((r) => r.description).sort()).toEqual(['Reader', 'Strike'])
+    expect(bom.totalCents).toBe(65000)
+    expect(bom.estimateMaterialCents).toBe(65000)
   })
 
   it('never lists the $0 hours in the Additional Labor section (either spelling); a $0 part elsewhere, or a priced part there, stays', () => {

@@ -139,3 +139,12 @@ it('pushMessage says what happened in Jobber', () => {
   expect(pushMessage({ quote: { id: 'q', quoteNumber: '921', webUri: '', title: '' }, mode: 'replaced', previous: '918' }))
     .toBe('Quote #918 was already sent, so made Draft Quote #921')
 })
+
+it('api-1: keeps enough unit price decimals that quantity x unit price is the LVE line total to the cent', () => {
+  const snap: ProposalSnapshot = { ...baseSnapshot, sections: [{ id: 's', name: 'Cable', priceCents: 134356, lines: [
+    { description: 'Cat6', quantity: 1000, unit: 'ft', priceCents: 134356, unitPriceCents: 134.356 },
+    { description: 'Cat6 no unit', quantity: 4999, unit: 'ft', priceCents: 987654 },
+  ] }] }
+  for (const l of buildJobberQuotePayload(snap, 'c', null).lineItems.filter((x) => !x.textOnly))
+    expect(Math.round(l.quantity * l.unitPrice * 100)).toBe(l.quantity === 1000 ? 134356 : 987654)
+})

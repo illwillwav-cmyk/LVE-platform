@@ -5,14 +5,17 @@ import { use, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { safeNext } from '@/lib/safe-next'
 import { createClient } from '@/lib/supabase/client'
 
 // /auth/confirm sends a failed invite or reset link here with ?error=invite.
 const LINK_FAILED = 'That link has expired or was already used. Ask the office to reset your password.'
 
-export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string | string[] }> }) {
   const router = useRouter()
-  const [error, setError] = useState<string | null>(use(searchParams).error === 'invite' ? LINK_FAILED : null)
+  const params = use(searchParams)
+  const next = safeNext(params.next)
+  const [error, setError] = useState<string | null>(params.error === 'invite' ? LINK_FAILED : null)
   const [pending, setPending] = useState(false)
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -29,7 +32,7 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ er
       setPending(false)
       return
     }
-    router.replace('/')
+    router.replace(next ?? '/')
   }
 
   return (

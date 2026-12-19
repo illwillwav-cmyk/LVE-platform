@@ -16,7 +16,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     { href: '/settings/field-rules', label: 'Field rules', hint: 'Work day, overtime, check-ins, daily logs' },
   ] },
   { label: 'Connections', sections: [
-    { href: '/settings/integrations', label: 'Integrations', hint: 'Jobber, email, Microsoft 365' },
+    { href: '/settings/integrations', label: 'Integrations', hint: 'Jobber, email, Microsoft 365, AI apps' },
     { href: '/settings/security', label: 'Security', hint: 'Vault activity, someone leaving' },
   ] },
   { label: 'Records', sections: [

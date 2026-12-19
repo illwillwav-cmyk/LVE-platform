@@ -12,7 +12,10 @@ import { SlideTime } from '@/components/tech/checkout/slide-time'
 import { TechSheet } from '@/components/tech/ui/sheet'
 import { Button } from '@/components/ui/button'
 import {
+  checkoutSendPlan,
+  checkoutTimeProblem,
   clearDraft,
+  leavingNowAt,
   liveAnswers,
   loadDraft,
   photosMissing,
@@ -34,7 +37,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { TaskRow } from '@/lib/tasks'
 import { markStaleAfterSave } from '@/lib/offline-cache'
 import { addTaskPhotos, localToday, myJobKey, myJobsKey, setMyTaskStatus, setTaskProgress, type MyJob } from '@/lib/tech'
-import { captureLocation, checkOut, checkOutTap, leftAtProblem, myOpenEntryKey, myTimeKey, type TimeEntry } from '@/lib/time'
+import { captureLocation, checkOut, checkOutTap, myOpenEntryKey, myTimeKey, type TimeEntry } from '@/lib/time'
 
 // tasks, photos, problems, notes, time, devices today, send
 const LAST_STEP = 7
@@ -157,9 +160,12 @@ export function CheckoutFlow({
     [combinedTaskPhotos, draft.answers, tasks],
   )
 
+  // Step 5 and Send judge "Leaving now" at the same moment: the first Send's on a retry, else now.
+  const leaveNow = useMemo(() => leavingNowAt(draft.sentAt, now), [draft.sentAt, now])
+
   const leaveDate = useMemo(
-    () => (draft.leftAt ? fromPhoenixInput(draft.leftAt) : now),
-    [draft.leftAt, now],
+    () => (draft.leftAt ? fromPhoenixInput(draft.leftAt) : leaveNow),
+    [draft.leftAt, leaveNow],
   )
 
   const computedHours = useMemo(
@@ -167,10 +173,10 @@ export function CheckoutFlow({
     [leaveDate, openEntry],
   )
 
-  const timeProblem = useMemo(() => {
-    if (!openEntry || !draft.leftAt) return null
-    return leftAtProblem(openEntry, fromPhoenixInput(draft.leftAt), now)
-  }, [draft.leftAt, now, openEntry])
+  const timeProblem = useMemo(
+    () => (openEntry ? checkoutTimeProblem(openEntry, draft.leftAt, leaveNow) : null),
+    [draft.leftAt, leaveNow, openEntry],
+  )
 
   function setAnswer(next: TaskAnswer) {
     updateDraft((prev) => {
@@ -221,15 +227,20 @@ export function CheckoutFlow({
       setFailedError('You are not checked in on this job, so there is no time to check out. Check in first.')
       return
     }
+    // Checked again here: a draft restored past step 5, or a visit that went stale while the sheet sat open.
+    const plan = checkoutSendPlan(openEntry, draft.leftAt, draft.sentAt, new Date())
+    if (plan.problem !== null) {
+      setFailedError(`${plan.problem} Go back to step 5.`)
+      return
+    }
     setOfflineError(null)
     setFailedError(null)
     setSending(true)
     sendingRef.current = true
 
     // The first Send's moment is kept, so a retry hours later still reports and checks out at when the tech left.
-    const sentAt = draft.sentAt ?? new Date().toISOString()
+    const { sentAt, reportDate, hours } = plan
     if (!draft.sentAt) updateDraft((prev) => ({ ...prev, sentAt }))
-    const leftAt = draft.leftAt ?? sentAt
 
     const db = createClient()
     const answers = liveAnswers(draft.answers, tasks)
@@ -286,11 +297,10 @@ export function CheckoutFlow({
           }
         },
         report: async () => {
-          const hours = reportHours(openEntry.started_at, fromPhoenixInput(leftAt))
           const res = await submitDailyReport(db, userId, {
             id: draft.reportId,
             jobId,
-            reportDate: day,
+            reportDate,
             hours,
             workDone: draft.workDone,
             teamNote: draft.teamNote,
@@ -447,7 +457,7 @@ export function CheckoutFlow({
         {draft.step === 5 ? (
           <SlideTime
             openEntry={openEntry}
-            now={now}
+            now={leaveNow}
             leftAt={draft.leftAt}
             onChangeLeftAt={(v) => updateDraft((prev) => ({ ...prev, leftAt: v }))}
           />

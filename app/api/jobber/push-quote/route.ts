@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     const created = pushed.quote
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const untyped = supabase as any
-    await untyped
+    const { data: saved, error: saveError } = await untyped
       .from('estimates')
       .update({
         jobber_quote_id: created.id,
@@ -119,6 +119,18 @@ export async function POST(request: Request) {
         jobber_pushed_at: new Date().toISOString(),
       })
       .eq('id', estimateId)
+      .select('id')
+    // Without the saved id the next push would make a second quote in Jobber, so say so instead of "Pushed".
+    // An update RLS filters out gives no error and no rows, so that is a failed save too.
+    if (saveError || !saved?.length) {
+      const why = saveError ? ` (${saveError.message})` : ''
+      return NextResponse.json(
+        { error: pushed.mode === 'updated'
+          ? `Updated Jobber Quote #${created.quoteNumber}, but LVE couldn't save its link${why}.`
+          : `Jobber Quote #${created.quoteNumber} was made, but LVE couldn't save its link${why}. Don't push again: open the quote in Jobber.` },
+        { status: 500 },
+      )
+    }
 
     return NextResponse.json({ ...created, mode: pushed.mode, message: pushMessage(pushed) })
   } catch (e) {

@@ -3,7 +3,7 @@ import type { Database } from '@/lib/database.types'
 import type { EstimateData } from '@/lib/estimate-data'
 import { formatCents, formatHours } from '@/lib/money'
 import { fetchAll } from '@/lib/paging'
-import { sumMoney, type EstimateTotals, type Money } from '@/lib/pricing'
+import { lengthFeet, sumMoney, type EstimateTotals, type Money } from '@/lib/pricing'
 
 export type PriceDisplay = 'lump_sum' | 'by_section' | 'itemised'
 
@@ -152,6 +152,10 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
     const rest = rows.filter((r) => !inKit(r.l))
     return [...rest.slice(0, at), kitRow, ...rest.slice(at)]
   }
+  // a length item line is priced and bought on its full feet (qty + runs x drop), so that is the quantity it shows;
+  // an assembly (has components) is priced on its plain quantity, as in pricing.ts priceLine
+  const pricedQty = (l: Line): Line => (l.measure === 'length' && !d.components.some((c) => c.line_id === l.id)
+    ? { ...l, quantity: lengthFeet(l.quantity, l.run_count, l.drop_per_run) } : l)
   const section = (s: EstimateData['sections'][number]): ProposalSection => {
     const t = totals.sections.find((x) => x.id === s.id)!
     const money = !s.is_alternate || show.alternates === 'priced'   // may this section carry any price at all
@@ -165,7 +169,7 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
       ...(sep
         ? (sectionPriced && (show.split || show.materialColumn) ? { materialCents: t.materialSellCents } : {})
         : { ...split(sectionPriced, t), ...hours(t) }),
-      lines: !show.lines ? [] : kitLines(d.lines.filter((l) => l.section_id === s.id && l.quantity !== 0).sort(bySort), t).map(({ l, lt }) => {
+      lines: !show.lines ? [] : kitLines(d.lines.filter((l) => l.section_id === s.id).map(pricedQty).filter((l) => l.quantity !== 0).sort(bySort), t).map(({ l, lt }) => {
         const part = show.partNumbers ? parts[l.item_id ?? ''] : undefined
         const linePriced = money && show.linePrices
         if (sep) {
@@ -207,7 +211,7 @@ export function buildProposalSnapshot(d: EstimateData, totals: EstimateTotals,
       lines: !show.lines ? [] : [{
         description: 'Total Labor',
         ...(show.quantities && { quantity: hrs, unit: 'hr' }),
-        ...(show.unitPrices && totals.base.labourHours > 0 && { unitPriceCents: unitPriceCents(lab, totals.base.labourHours) }),
+        ...(show.unitPrices && hrs > 0 && { unitPriceCents: unitPriceCents(lab, hrs) }),   // the shown hours, so hrs x unit = lab
         priceCents: show.linePrices ? lab : null,
         ...(show.labourHours && { labourHours: totals.base.labourHours }),
       }],

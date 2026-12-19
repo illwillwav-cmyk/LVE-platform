@@ -1,5 +1,7 @@
 // Cable sold by the box or reel. Crew-safe: the job material list imports it, so it has no runtime imports and never a
 // money module (the per-foot sums are plain arithmetic on the item's own numbers).
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/lib/database.types'
 import type { ItemRow } from '@/lib/library'
 
 const FEET_PER_METRE = 3.28084
@@ -42,3 +44,30 @@ export const toPerFoot = (item: ItemRow, feet: number): Partial<ItemRow> => ({
   measure: 'length', unit: 'ft', package_feet: feet, unit_cost_cents: perFootFromPackage(item.unit_cost_cents, feet),
   labour_hours_per_unit: Math.round((item.labour_hours_per_unit / feet) * 1e4) / 1e4,
 })
+
+// After an item is switched to per foot (its own update saved): its other vendors' prices and its customer special costs
+// were box prices too, so each is divided the same way. The preferred vendor's price already moved with the item's cost
+// (items_cost_to_vendor_price), so it is left alone. Run it once per switch: a second run would divide again.
+// shortcut: not one transaction with the item's update; a failure here leaves those prices per box (the caller says so).
+export async function pricesToPerFoot(db: SupabaseClient<Database>, itemId: string, feet: number): Promise<void> {
+  const item = await db.from('items').select('supplier_id').eq('id', itemId).single()
+  if (item.error) throw item.error
+  const [vendors, specials] = await Promise.all([
+    db.from('item_vendor_prices').select('supplier_id, unit_cost_cents').eq('item_id', itemId),
+    db.from('customer_item_costs').select('customer_id, unit_cost_cents').eq('item_id', itemId),
+  ])
+  if (vendors.error) throw vendors.error
+  if (specials.error) throw specials.error
+  const results = await Promise.all([
+    ...vendors.data.filter((v) => v.supplier_id !== item.data.supplier_id).map((v) =>
+      db.from('item_vendor_prices').update({ unit_cost_cents: perFootFromPackage(v.unit_cost_cents, feet) })
+        .eq('item_id', itemId).eq('supplier_id', v.supplier_id).select('item_id')),
+    ...specials.data.map((c) =>
+      db.from('customer_item_costs').update({ unit_cost_cents: perFootFromPackage(c.unit_cost_cents, feet) })
+        .eq('item_id', itemId).eq('customer_id', c.customer_id).select('item_id')),
+  ])
+  const failed = results.find((r) => r.error)
+  if (failed) throw failed.error
+  // RLS turns a write the user may not make into 0 rows and no error (e.g. See costs without vendor prices).
+  if (results.some((r) => !r.data?.length)) throw new Error('Not allowed to change some of these prices')
+}

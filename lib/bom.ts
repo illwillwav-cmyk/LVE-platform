@@ -85,7 +85,8 @@ export function buildBom(d: EstimateData, items: Record<string, BomPart>): Bom {
       for (const p of sources) {
         const part = p.item_id ? items[p.item_id] : undefined
         if (extraLabour && !part && p.unit_cost_cents === 0) continue
-        if (isTripOrMobilization(part?.name ?? p.description)) { leftOutCents += roundCents(p.quantity * p.unit_cost_cents); continue }
+        // Programming/labour is not a part to buy (job_bom leaves it out too); the line's own type is judged only with no components.
+        if (p.device_type === 'programming_labour' || isTripOrMobilization(part?.name ?? p.description)) { leftOutCents += roundCents(p.quantity * p.unit_cost_cents); continue }
         // Same catalogue item at the same cost, or an identical one-off; never the two together.
         const key = JSON.stringify(part ? [p.item_id, p.unit_cost_cents] : [null, p.unit_cost_cents, p.description, p.unit])
         const row = merged.get(key) ?? {

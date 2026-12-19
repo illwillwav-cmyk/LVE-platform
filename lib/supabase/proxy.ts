@@ -43,6 +43,11 @@ export async function updateSession(request: NextRequest) {
 
   const user = data?.claims
 
+  // The connector authenticates with its own bearer token (no cookies) and answers its own 401/403; discovery is public.
+  if (request.nextUrl.pathname === '/api/mcp' || request.nextUrl.pathname.startsWith('/api/mcp/') || request.nextUrl.pathname.startsWith('/.well-known/')) {
+    return supabaseResponse
+  }
+
   if (
     !user &&
     !request.nextUrl.pathname.startsWith('/login') &&
@@ -52,7 +57,10 @@ export async function updateSession(request: NextRequest) {
   ) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone()
+    // The AI-app consent page comes back to itself after sign-in.
+    const back = request.nextUrl.pathname === '/oauth/consent' ? request.nextUrl.pathname + request.nextUrl.search : null
     url.pathname = '/login'
+    if (back) url.search = `?next=${encodeURIComponent(back)}`
     return NextResponse.redirect(url)
   }
 

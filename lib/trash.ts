@@ -7,8 +7,8 @@ export type TrashKind = 'estimate' | 'job' | 'customer' | 'site' | 'walk' | 'mee
 export type TrashRow = Database['public']['Functions']['trash_list']['Returns'][number]
 
 export const TRASH_KINDS: Record<TrashKind, { noun: string; list: string; goesWith: string }> = {
-  estimate: { noun: 'Estimate', list: '/estimates', goesWith: 'Its versions, drawings and proposals go with it.' },
-  job: { noun: 'Job', list: '/jobs', goesWith: 'Its tasks, time, materials, POs and files go with it.' },
+  estimate: { noun: 'Estimate', list: '/estimates', goesWith: 'Its versions, drawings and proposals go with it. Delete its job first (for a project, its phases and their jobs). An approved change order stays while its job does.' },
+  job: { noun: 'Job', list: '/jobs', goesWith: 'Its tasks, time, materials, POs and files go with it. Delete its warranty service calls first.' },
   customer: { noun: 'Customer', list: '/customers', goesWith: '' },
   site: { noun: 'Site', list: '/sites', goesWith: '' },
   walk: { noun: 'Job walk', list: '/walks', goesWith: 'Its photos and notes go with it.' },

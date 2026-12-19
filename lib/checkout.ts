@@ -1,4 +1,6 @@
 // Crew-safe pure logic for the six-slide tech check-out flow. Zero money imports.
+import { fromPhoenixInput } from './az-clock'
+import { isStale, leftAtProblem, localDay, MAX_ENTRY_HOURS, type TimeEntry } from './time'
 
 export type TaskAnswer = {
   taskId: string
@@ -105,6 +107,40 @@ export function reportHours(startedAt: string, leftAt: Date): number {
   const raw = (leftAt.getTime() - new Date(startedAt).getTime()) / 3_600_000
   const rounded = Math.round(raw * 4) / 4
   return Math.min(24, Math.max(0.25, rounded))
+}
+
+export const LEFT_AT_EMPTY = 'Enter the time you left, or tap Leaving now.'
+export const STALE_LEAVING_NOW = `You checked in over ${MAX_ENTRY_HOURS} hours ago. Tap I left earlier and enter the time you left.`
+
+// The moment "Leaving now" means: the first Send's on a retry (it checks out at that time), else now.
+export function leavingNowAt(sentAt: string | undefined, now: Date): Date {
+  return sentAt ? new Date(sentAt) : now
+}
+
+// What blocks the time step and Send: a cleared leave-time field, "Leaving now" on a forgotten check-in, or a bad time.
+export function checkoutTimeProblem(e: Pick<TimeEntry, 'started_at' | 'ended_at'>, leftAt: string | null, now: Date): string | null {
+  if (leftAt === '') return LEFT_AT_EMPTY
+  if (leftAt === null) return isStale(e, now) ? STALE_LEAVING_NOW : null
+  return leftAtProblem(e, fromPhoenixInput(leftAt), now)
+}
+
+// The report goes on the day the visit started, the day lib/time counts its hours on.
+export function checkoutReport(startedAt: string, leftAt: Date): { reportDate: string; hours: number } {
+  return { reportDate: localDay(startedAt), hours: reportHours(startedAt, leftAt) }
+}
+
+// What Send does: block on a time problem, else the kept Send moment, the leave time and the report's date and hours.
+export function checkoutSendPlan(
+  e: Pick<TimeEntry, 'started_at' | 'ended_at'>,
+  leftAt: string | null,
+  sentAt: string | undefined,
+  now: Date,
+): { problem: string } | { problem: null; sentAt: string; leftAt: string; reportDate: string; hours: number } {
+  const problem = checkoutTimeProblem(e, leftAt, leavingNowAt(sentAt, now))
+  if (problem) return { problem }
+  const sent = sentAt ?? now.toISOString()
+  const left = leftAt ?? sent
+  return { problem: null, sentAt: sent, leftAt: left, ...checkoutReport(e.started_at, fromPhoenixInput(left)) }
 }
 
 // Task IDs marked Finished that require a photo and do not yet have one attached.

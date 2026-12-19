@@ -17,6 +17,7 @@ LVE is a web app for low-voltage contractors: security cameras, access control, 
 - **Trash:** the office deletes estimates, jobs, service calls, customers, sites, walks, meeting reports and POs to Settings → Trash and restores them; a record with live work under it says what to delete first.
 - **Jobber quote updates:** pushing an estimate again rewrites its draft quote in Jobber; a quote already sent gets a fresh draft instead.
 - **Phone notifications:** turn on push on a phone or computer and LVE notices arrive even with the app closed (needs VAPID keys set in your host; sends nothing without them). Every button on a touch screen is 44px tall.
+- **AI connector (MCP):** office users can connect Claude, ChatGPT or Copilot to LVE; the AI acts as them, under the same row-level security.
 - **Field guides:** step-by-step guides with photos, in folders, with a Quick or Full view.
 - **Credential vault:** site logins kept encrypted, office only. It stays off until you set the vault keys yourself.
 - **Jobber link (optional):** import customers and jobs, and push quotes. Without Jobber it runs on made-up sample data.

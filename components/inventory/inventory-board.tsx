@@ -126,7 +126,10 @@ export function InventoryBoard({ canManage, phone = false, office }: { canManage
     mutationFn: () => {
       if (!itemId) throw new Error('Select a catalog item')
       const n = Number(qty)
-      if (!Number.isFinite(n) || n <= 0) throw new Error('Enter a quantity greater than 0')
+      // Adjust sets the count, so 0 (an empty bin) is allowed there; every other movement needs more than 0.
+      if (!qty.trim() || !Number.isFinite(n) || n < 0 || (n === 0 && txType !== 'adjust')) {
+        throw new Error(txType === 'adjust' ? 'Enter a count of 0 or more' : 'Enter a quantity greater than 0')
+      }
       if (txType === 'receive' && !toLocId) throw new Error('Choose a destination location')
       if (txType === 'adjust' && !toLocId) throw new Error('Choose a location to adjust')
       if (txType === 'consume' && !fromLocId) throw new Error('Choose a source location')
@@ -314,7 +317,7 @@ export function InventoryBoard({ canManage, phone = false, office }: { canManage
                   <Input
                     type="number"
                     step="any"
-                    min="0.01"
+                    min={txType === 'adjust' ? '0' : '0.01'}
                     className={`${CTRL} bg-surface`}
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}

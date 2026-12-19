@@ -22,9 +22,12 @@ import { loadItemColumns, saveItemColumns } from '@/lib/item-columns'
 import { companySettingsQuery, invalidateCatalogue, itemsQuery, labourClassesQuery, type ItemRow } from '@/lib/library'
 import { labourHint, parseLabourHours } from '@/lib/money'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
+import { pricesToPerFoot } from '@/lib/package-feet'
+import { usePerm } from '@/components/perms'
 import { fetchAll, PartlySavedError, updateInChunks } from '@/lib/paging'
 import { ageLabel, askedLabel, needsCheck, priceAges, type PriceAge } from '@/lib/price-age'
 import { createClient } from '@/lib/supabase/client'
+import { specialCostsKey } from '@/lib/special-costs'
 import { suppliersQuery, vendorGoneMessage } from '@/lib/suppliers'
 import { allVendorPricesKey, confirmPrices, everyVendorPriceQuery } from '@/lib/vendor-prices'
 import { ItemPanel } from './item-panel'
@@ -134,8 +137,20 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
       await updateInChunks(ids, (chunk) => table.update(patch).in('id', chunk).select('id'))
       // Assemblies embed their items: reload them so an estimate adds the new values.
       queryClient.invalidateQueries({ queryKey: ['assemblies'] })
+      // Switch to per foot (the only edit here that sets package_feet): the other vendors' prices and the special costs
+      // were per box too. The item is saved by now, so a failure here is reported, not rolled back.
+      if (patch.package_feet) {
+        const feet = patch.package_feet
+        const db = createClient()
+        await Promise.all(ids.map((id) => pricesToPerFoot(db, id, feet))).catch(() =>
+          toast.error('Switched to per foot, but some vendor prices or special costs are still per box. Check them on the item.'))
+        queryClient.invalidateQueries({ queryKey: specialCostsKey })
+      }
       // A new cost or vendor moves a vendor price too (database triggers), and with it the price age.
       if ('unit_cost_cents' in patch || 'supplier_id' in patch) queryClient.invalidateQueries({ queryKey: allVendorPricesKey })
+      // A new vendor moves the item's cost to that vendor's price (items_supplier_to_cost): reload it, so a new estimate
+      // line does not take the old cost from the cache.
+      if ('supplier_id' in patch) queryClient.invalidateQueries({ queryKey: ['items'] })
     },
     errorMessage: ({ ids, patch, insert }, error) => {
       if (insert) return 'Could not add item'
@@ -355,6 +370,8 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
   const [selected, setSelected] = useState<string[]>([])
   // Switch to per foot works on the selected rows, or on every row shown when none is selected. null = closed.
   const [perFoot, setPerFoot] = useState<ItemRow[] | null>(null)
+  // The switch also divides every vendor price, which only Send POs may change; without it the item would be half converted.
+  const canPerFoot = usePerm('purchasing.po')
   const [bulkField, setBulkField] = useState<BulkField>('category')
   const [bulkValue, setBulkValue] = useState('')
 
@@ -466,7 +483,8 @@ export default function ItemsPage({ searchParams }: { searchParams: Promise<{ fi
             Confirm shown
           </Button>
         )}
-        <Button size="sm" variant="outline" disabled={!shown.length}
+        <Button size="sm" variant="outline" disabled={!shown.length || !canPerFoot}
+          title={canPerFoot ? undefined : 'Needs the Send POs permission, because it changes vendor prices too'}
           onClick={() => setPerFoot(selected.length ? (items ?? []).filter((r) => selected.includes(r.id)) : shown)}>
           Switch to per foot
         </Button>

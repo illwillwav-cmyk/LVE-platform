@@ -22,7 +22,10 @@ describe('trashRecord and restoreRecord', () => {
 describe('confirmText', () => {
   it('names the record, what goes with it, and where to get it back', () =>
     expect(confirmText('job', 'J-1003 · Gate', false)).toBe(
-      'Delete “J-1003 · Gate”? Its tasks, time, materials, POs and files go with it. You can restore it from Settings → Trash.'))
+      'Delete “J-1003 · Gate”? Its tasks, time, materials, POs and files go with it. Delete its warranty service calls first. You can restore it from Settings → Trash.'))
+  it('says which estimates the database keeps', () =>
+    expect(confirmText('estimate', 'E-1006', false)).toBe(
+      'Delete “E-1006”? Its versions, drawings and proposals go with it. Delete its job first (for a project, its phases and their jobs). An approved change order stays while its job does. You can restore it from Settings → Trash.'))
   it('says Jobber is left alone when it is linked', () =>
     expect(confirmText('estimate', 'E-1006', true)).toContain('It stays in Jobber; delete it there yourself if you want it gone.'))
 })

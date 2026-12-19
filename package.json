@@ -10,7 +10,7 @@
     "test": "vitest run",
     "db:test": "supabase db reset --no-seed && supabase test db",
     "db:dev": "supabase db reset && node scripts/create-office-user.mjs",
-    "db:types": "supabase gen types typescript --local > lib/database.types.ts",
+    "db:types": "supabase gen types typescript --local > lib/database.types.ts && node scripts/mcp-schema.mjs",
     "e2e": "playwright test",
     "lv": "node scripts/lv-cli.mjs"
   },
