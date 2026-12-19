@@ -117,7 +117,7 @@ test('the Costs tab shows hours, labour at the bid rate and material against the
   await expect(sectionCells(page).nth(2)).toHaveText('3')
   await expect(sectionCells(page).nth(6)).toHaveText('Over')
   await page.goto('/')
-  const row = page.getByRole('main').locator('div').filter({ hasText: /^○Over budgetJ-1001 Costs job/, has: page.getByRole('link', { name: 'Open costs' }) })
+  const row = page.getByRole('main').locator('div').filter({ hasText: /^○Over budgetJ-1001 Costs job/, has: page.getByRole('link', { name: 'Open costs' }) }).last()
   await expect(row).toContainText(/Hours 3 of 1\.5 · Cost \$[\d,]+\.\d\d over/)
   await row.getByRole('link', { name: 'Open costs' }).click()
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+\?tab=costs$/)

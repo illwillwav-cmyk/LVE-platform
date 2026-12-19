@@ -9,7 +9,7 @@ import { fetchEstimateData, toPricingInput } from '@/lib/estimate-data'
 import { priceEstimate } from '@/lib/pricing'
 import { fetchProject, isOpen } from '@/lib/project'
 import { buildProjectProposalSnapshot, buildProposalSnapshot, fetchProposalParts, needsParts, resolveShow, type ProposalSnapshot } from '@/lib/proposal'
-import { buildProposalEmail, parseAddresses } from '@/lib/proposal-email'
+import { buildProposalEmail, checkEmailInput } from '@/lib/proposal-email'
 import { renderProposalPdf } from '@/lib/proposal-pdf'
 
 type Db = SupabaseClient<Database>
@@ -127,14 +127,10 @@ export async function sendProjectProposalCore(db: Db, projectId: string, opts?: 
 // Emails the proposal already published on the estimate's current version (Lock and download or the Email proposal button
 // publishes it first): the same PDF as Download PDF attached, and the link to review and sign. Logged either way.
 export async function emailProposalCore(db: Db, me: string, estimateId: string, input: { to: string; cc: string; message: string }): Promise<EmailResult> {
-  if (!emailConfigured()) return { ok: false, message: 'Email isn’t set up yet. Use Copy link.' }
-  const to = parseAddresses(input.to)
-  if (!to.ok) return { ok: false, message: `${to.bad} is not an email address.` }
-  if (to.list.length !== 1) return { ok: false, message: 'Enter one To address; put others in CC.' }
-  const cc = parseAddresses(input.cc)
-  if (!cc.ok) return { ok: false, message: `${cc.bad} is not an email address.` }
-  if (cc.list.length > 10) return { ok: false, message: 'At most 10 CC addresses.' }
-  if (input.message.length > 4000) return { ok: false, message: 'The message is too long (4,000 characters at most).' }
+  if (!emailConfigured()) return { ok: false, message: 'Email isn’t set up in LVE yet. Use Copy link and send it yourself.' }
+  const checked = checkEmailInput(input)
+  if (!checked.ok) return checked
+  const to = { list: checked.to }, cc = { list: checked.cc }
 
   const est = await db.from('estimates').select('id, title, status, is_project, change_order_job_id, current_version_id').eq('id', estimateId).maybeSingle()
   if (est.error || !est.data) return { ok: false, message: 'Could not load the estimate.' }

@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { invalidateCatalogue, itemsQuery } from '@/lib/library'
 import { formatUnitCost } from '@/lib/money'
 import { PartlySavedError } from '@/lib/paging'
-import { applyPriceImport, guessColumns, planPriceImport, readPriceFile, type PriceColumns } from '@/lib/price-import'
+import { applyPriceImport, guessColumns, pickImport, planPriceImport, readPriceFile, type PriceColumns, type PricePlan } from '@/lib/price-import'
 import { createClient } from '@/lib/supabase/client'
 import type { SupplierRow } from '@/lib/suppliers'
 import { allVendorPricesKey, fetchAllVendorPricesForSupplier } from '@/lib/vendor-prices'
@@ -41,6 +41,9 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
   const [headers, setHeaders] = useState<string[]>([])
   const [rows, setRows] = useState<Record<string, string>[]>([])
   const [cols, setCols] = useState<Partial<PriceColumns>>({})
+  // Rows the office flipped from their default tick (big moves start unticked, the rest ticked), for the plan they saw.
+  // A new plan (file, column mapping) starts clean, so a row can't turn into a big move and stay ticked.
+  const [flips, setFlips] = useState<{ plan: PricePlan | null; ids: Set<string> }>({ plan: null, ids: new Set() })
 
   const itemsLoad = useQuery(itemsQuery)
   const pricesLoad = useQuery({
@@ -65,12 +68,23 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
     )
   }, [rows, cols, supplier.id, itemsLoad.data, pricesLoad.data])
 
+  const flipped = flips.plan === plan ? flips.ids : new Set<string>()
+  const picked = plan ? pickImport(plan, flipped) : { changes: [], msrp: [] }
+  const chosen = picked.changes
+  const isTicked = (c: { itemId: string }) => chosen.some((x) => x.itemId === c.itemId)
+  const bigCount = plan?.changes.filter((c) => c.bigMove).length ?? 0
+  const flip = (id: string) => {
+    const next = new Set(flipped)
+    if (!next.delete(id)) next.add(id)
+    setFlips({ plan, ids: next })
+  }
+
   const apply = useMutation({
     mutationFn: async () => {
-      if (!plan || !plan.changes.length && !plan.msrp.length) return 0
+      if (!plan || !chosen.length && !picked.msrp.length) return 0
       setPartialError(null)
-      await applyPriceImport(createClient(), supplier.id, plan.changes, plan.msrp)
-      return plan.changes.length + plan.msrp.length
+      await applyPriceImport(createClient(), supplier.id, chosen, picked.msrp)
+      return chosen.length + picked.msrp.length
     },
     onSuccess: (count) => {
       invalidateCatalogue(queryClient)
@@ -85,7 +99,7 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
       queryClient.invalidateQueries({ queryKey: ['suppliers'] })
       if (e instanceof PartlySavedError) {
         setPartialError(
-          `Saved ${e.saved} of ${(plan?.changes.length ?? 0) + (plan?.msrp.length ?? 0)} price changes before an error. Re-running this import is safe.`,
+          `Saved ${e.saved} of ${chosen.length + picked.msrp.length} price changes before an error. Re-running this import is safe.`,
         )
       } else {
         toast.error('Could not apply price changes')
@@ -238,33 +252,53 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
               {plan.msrp.length > 0 ? `, ${plan.msrp.length} MSRP ${plan.msrp.length === 1 ? 'update' : 'updates'}` : ''}
             </p>
 
+            {bigCount > 0 && (
+              <p role="alert" className="text-xs text-destructive">
+                {bigCount} {bigCount === 1 ? 'price moves' : 'prices move'} more than 3x and {bigCount === 1 ? 'is' : 'are'} left
+                unticked at the top. Check the sheet (box or per-foot price?) before ticking.
+              </p>
+            )}
+
             {plan.changes.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
+                      <th className="w-11 py-1 font-medium"><span className="sr-only">Import</span></th>
                       <th className="py-1 pr-2 font-medium">Item</th>
                       <th className="py-1 pr-2 text-right font-medium">Before</th>
                       <th className="py-1 text-right font-medium">After</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {plan.changes.slice(0, 20).map((c) => (
-                      <tr key={c.itemId} className="border-b last:border-0">
-                        <td className="py-1 pr-2">{c.itemName}</td>
+                    {/* Big moves sort first and are never cut off. */}
+                    {plan.changes.slice(0, Math.max(20, bigCount)).map((c) => (
+                      <tr key={c.itemId} className={`border-b last:border-0 ${c.bigMove ? 'bg-destructive/5' : ''}`}>
+                        <td className="py-0">
+                          <label className="flex size-11 cursor-pointer items-center justify-center">
+                            <input type="checkbox" className="size-5" checked={isTicked(c)} disabled={apply.isPending}
+                              aria-label={`Import ${c.itemName}`} onChange={() => flip(c.itemId)} />
+                          </label>
+                        </td>
+                        <td className="py-1 pr-2">
+                          {c.itemName}
+                          {c.bigMove && <span className="block text-destructive">More than 3x</span>}
+                        </td>
                         <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">
                           {c.beforeCents === null ? 'New' : formatUnitCost(c.beforeCents)}
                         </td>
                         <td className="py-1 text-right font-medium tabular-nums">
-                          {formatUnitCost(c.unitCostCents)}
+                          {c.boxCents === null
+                            ? formatUnitCost(c.unitCostCents)
+                            : <>box {formatUnitCost(c.boxCents)} &rarr; {formatUnitCost(c.unitCostCents)}/ft</>}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {plan.changes.length > 20 && (
+                {plan.changes.length > Math.max(20, bigCount) && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Showing first 20 of {plan.changes.length} changes.
+                    Showing first {Math.max(20, bigCount)} of {plan.changes.length} changes. The rest are ticked.
                   </p>
                 )}
               </div>
@@ -299,12 +333,12 @@ function PriceImportBody({ supplier, onClose }: { supplier: SupplierRow; onClose
           Cancel
         </Button>
         <Button
-          disabled={!plan || plan.changes.length + plan.msrp.length === 0 || apply.isPending}
+          disabled={!plan || chosen.length + picked.msrp.length === 0 || apply.isPending}
           onClick={() => apply.mutate()}
         >
           {apply.isPending
             ? 'Applying…'
-            : `Apply ${plan?.changes.length ?? 0} ${plan?.changes.length === 1 ? 'price change' : 'price changes'}${plan?.msrp.length ? ` and ${plan.msrp.length} MSRP` : ''}`}
+            : `Apply ${chosen.length} ${chosen.length === 1 ? 'price change' : 'price changes'}${picked.msrp.length ? ` and ${picked.msrp.length} MSRP` : ''}`}
         </Button>
       </DialogFooter>
     </>

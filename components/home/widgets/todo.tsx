@@ -11,11 +11,12 @@ import { useOfficeHome } from '@/components/home/widgets/use-office-home'
 import { LoadError } from '@/components/load-error'
 import { useNow } from '@/components/tech/check-in-card'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { CARD_BAR, CARD_BODY, CARD_FRAME, CARD_HEAD, CARD_PILL } from '@/components/ui/studio-page'
-import { agoLabel, HOME_CAP, officeHomeKey, officeHomeRows, type HomeRow, type HomeRowKind } from '@/lib/home'
+import { agoLabel, HOME_CAP, officeHomeKey, officeHomeRows, saveFollowUp, snoozeDay, type FollowUpPatch, type HomeRow, type HomeRowKind } from '@/lib/home'
 import { requestsKey, setRequestStatus } from '@/lib/material-requests'
 import { markStaleAfterSave } from '@/lib/offline-cache'
-import { jobKey } from '@/lib/jobs'
+import { jobKey, saveJobEdit } from '@/lib/jobs'
 import { roadblocksKey } from '@/lib/roadblocks'
 import { setServiceBilling } from '@/lib/service-calls'
 import { createClient } from '@/lib/supabase/client'
@@ -28,7 +29,9 @@ const KIND_LABELS: Record<HomeRowKind, string> = {
   review: 'Review',
   checkout: 'Forgot to check out',
   setup: 'Set up job',
+  order_material: 'Order material',
   service_call: 'Call to schedule',
+  visited: 'Visited, complete the call',
   bid_due: 'Bid due',
   follow_up: 'Follow up',
   catalog: 'Catalog',
@@ -36,21 +39,30 @@ const KIND_LABELS: Record<HomeRowKind, string> = {
   to_invoice: 'To invoice',
 }
 
+const ROW_BUTTON = 'min-h-11! w-full @3xs:w-auto lg:pointer-fine:min-h-8!'
+const SNOOZE_DAYS = [3, 7, 14]
+type FollowUpVars = { id: string; patch: FollowUpPatch; undo: FollowUpPatch; done: string }
+
 export function TodoWidget({ withoutProblems = false }: { withoutProblems?: boolean }) {
   const queryClient = useQueryClient()
   const [showAll, setShowAll] = useState(false)
+  // Rows a button just cleared, as `${kind}-${id}`, until the Undo window ends and a fresh read decides.
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
+  const hide = (key: string) => {
+    setHiddenIds((prev) => (prev.includes(key) ? prev : [...prev, key]))
+    setTimeout(() => setHiddenIds((prev) => prev.filter((x) => x !== key)), 10_000)
+  }
+  const unhide = (key: string) => setHiddenIds((prev) => prev.filter((x) => x !== key))
+  // The Followed up / Lost form open under one Follow up row.
+  const [form, setForm] = useState<{ id: string; mode: 'snooze' | 'lost'; days: number; text: string } | null>(null)
   const now = useNow()   // ticks every 30 s, so rows age and turn overdue without a reload
 
   const needsQuery = useOfficeHome((d) => d)
 
   const markOrdered = useMutation({
     mutationFn: (id: string) => setRequestStatus(createClient(), id, 'ordered', ''),
-    onMutate: (id) => {
-      setHiddenIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-      // After the Undo window the fresh read decides; a request set back to Requested elsewhere shows again.
-      setTimeout(() => setHiddenIds((prev) => prev.filter((x) => x !== id)), 10_000)
-    },
+    // After the Undo window the fresh read decides; a request set back to Requested elsewhere shows again.
+    onMutate: (id) => hide(`material-${id}`),
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: officeHomeKey })
       queryClient.invalidateQueries({ queryKey: requestsKey })
@@ -63,7 +75,7 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
             setRequestStatus(createClient(), id, 'requested', '')
               .then(() => {
                 void markStaleAfterSave(queryClient)   // an Undo is no useMutation: mark the other screens stale too
-                setHiddenIds((prev) => prev.filter((x) => x !== id))
+                unhide(`material-${id}`)
                 queryClient.invalidateQueries({ queryKey: officeHomeKey })
                 queryClient.invalidateQueries({ queryKey: requestsKey })
                 queryClient.invalidateQueries({ queryKey: roadblocksKey })
@@ -76,7 +88,7 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
       })
     },
     onError: (_err, id) => {
-      setHiddenIds((prev) => prev.filter((x) => x !== id))
+      unhide(`material-${id}`)
       toast.error('Couldn’t mark ordered')
     },
   })
@@ -84,10 +96,7 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
   // Same 8-second Undo as Mark ordered: the call goes back to To invoice and its row comes back.
   const markInvoiced = useMutation({
     mutationFn: (id: string) => setServiceBilling(createClient(), id, 'invoiced'),
-    onMutate: (id) => {
-      setHiddenIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-      setTimeout(() => setHiddenIds((prev) => prev.filter((x) => x !== id)), 10_000)
-    },
+    onMutate: (id) => hide(`to_invoice-${id}`),
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: officeHomeKey })
       queryClient.invalidateQueries({ queryKey: jobKey(id) })
@@ -99,7 +108,7 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
             setServiceBilling(createClient(), id, 'to_invoice')
               .then(() => {
                 void markStaleAfterSave(queryClient)   // an Undo is no useMutation: mark the other screens stale too
-                setHiddenIds((prev) => prev.filter((x) => x !== id))
+                unhide(`to_invoice-${id}`)
                 queryClient.invalidateQueries({ queryKey: officeHomeKey })
                 queryClient.invalidateQueries({ queryKey: jobKey(id) })
               })
@@ -109,14 +118,87 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
       })
     },
     onError: (_err, id) => {
-      setHiddenIds((prev) => prev.filter((x) => x !== id))
+      unhide(`to_invoice-${id}`)
       toast.error('Couldn’t mark invoiced')
     },
   })
 
+  // Visited, complete the call: the call keeps the billing it already has (the row says it), so To invoice comes next.
+  const completeCall = useMutation({
+    mutationFn: (id: string) => saveJobEdit(createClient(), id, { type: 'job.update', patch: { status: 'complete' } }),
+    onMutate: (id) => hide(`visited-${id}`),
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: officeHomeKey })
+      queryClient.invalidateQueries({ queryKey: jobKey(id) })
+      toast('Call complete', {
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            saveJobEdit(createClient(), id, { type: 'job.update', patch: { status: 'active' } })
+              .then(() => {
+                void markStaleAfterSave(queryClient)
+                unhide(`visited-${id}`)
+                queryClient.invalidateQueries({ queryKey: officeHomeKey })
+                queryClient.invalidateQueries({ queryKey: jobKey(id) })
+              })
+              .catch(() => toast.error('Couldn’t undo — reopen the call on its job page'))
+          },
+        },
+      })
+    },
+    onError: (err, id) => {
+      unhide(`visited-${id}`)
+      toast.error(err instanceof Error && err.message ? `Couldn’t complete the call: ${err.message}` : 'Couldn’t complete the call')
+    },
+  })
+
+  // Followed up (snooze with a note) and Lost (Declined with a reason), each with Undo.
+  const followUp = useMutation({
+    mutationFn: (v: FollowUpVars) => saveFollowUp(createClient(), v.id, v.patch),
+    onMutate: (v) => { hide(`follow_up-${v.id}`); setForm(null) },
+    onSuccess: (_data, v) => {
+      queryClient.invalidateQueries({ queryKey: officeHomeKey })
+      toast(v.done, {
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            saveFollowUp(createClient(), v.id, v.undo)
+              .then(() => {
+                void markStaleAfterSave(queryClient)
+                unhide(`follow_up-${v.id}`)
+                queryClient.invalidateQueries({ queryKey: officeHomeKey })
+              })
+              .catch(() => toast.error('Couldn’t undo — open the estimate to change it'))
+          },
+        },
+      })
+    },
+    onError: (_err, v) => {
+      unhide(`follow_up-${v.id}`)
+      toast.error('Couldn’t save that. Try again.')
+    },
+  })
+
+  const saveForm = () => {
+    if (!form) return
+    const est = needsQuery.data?.estimates.find((e) => e.id === form.id)
+    if (!est) return
+    const text = form.text.trim()
+    if (form.mode === 'snooze') {
+      const until = snoozeDay(now, form.days)
+      followUp.mutate({ id: est.id, patch: { follow_up_on: until, note: text },
+        undo: { follow_up_on: est.follow_up_on ?? null, note: est.follow_up_note ?? '' },
+        done: `Followed up. Back on the list in ${form.days} days` })
+    } else {
+      followUp.mutate({ id: est.id, patch: { status: 'declined', lost_reason: text },
+        undo: { status: est.status, lost_reason: '' }, done: 'Marked lost' })
+    }
+  }
+
   const allRows: HomeRow[] = needsQuery.data
-    ? officeHomeRows(needsQuery.data, now).filter((r) => !((r.kind === 'material' || r.kind === 'to_invoice') && hiddenIds.includes(r.id))
-      && !(withoutProblems && r.kind === 'problem'))
+    ? officeHomeRows(needsQuery.data, now).filter((r) => !hiddenIds.includes(`${r.kind}-${r.id}`) && !(withoutProblems && r.kind === 'problem'))
     : []
   const visibleRows = showAll ? allRows : allRows.slice(0, HOME_CAP)
 
@@ -139,10 +221,8 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
       ) : (
         <div className="flex flex-col divide-y divide-line2">
           {visibleRows.map((row) => (
-            <div
-              key={`${row.kind}-${row.id}`}
-              className={`flex flex-col gap-2 border-l-[3px] py-[11px] pr-4 pl-[15px] @3xs:flex-row @3xs:items-center @3xs:gap-3 ${row.urgent ? 'border-l-status-block' : 'border-l-status-todo'}`}
-            >
+            <div key={`${row.kind}-${row.id}`} className={`border-l-[3px] ${row.urgent ? 'border-l-status-block' : 'border-l-status-todo'}`}>
+            <div className="flex flex-col gap-2 py-[11px] pr-4 pl-[15px] @3xs:flex-row @3xs:items-center @3xs:gap-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span
                   aria-hidden
@@ -160,8 +240,24 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
                   <span className="shrink-0 text-xs text-ink-muted max-md:text-base">{agoLabel(row.at, now)}</span>
                 )}
               </div>
-              <div className="flex shrink-0 @3xs:ml-auto">
-                {row.action === 'Mark ordered' ? (
+              <div className="flex shrink-0 flex-wrap gap-2 @3xs:ml-auto">
+                {row.kind === 'follow_up' && (<>
+                  <Button size="sm" variant="outline" className={ROW_BUTTON} aria-expanded={form?.id === row.id && form.mode === 'snooze'}
+                    onClick={() => setForm(form?.id === row.id && form.mode === 'snooze' ? null : { id: row.id, mode: 'snooze', days: 3, text: '' })}>
+                    Followed up
+                  </Button>
+                  {/* Lost on a project would decline only the heading and leave its phases open: decide those on the estimate. */}
+                  {!needsQuery.data?.estimates.find((e) => e.id === row.id)?.is_project && (
+                  <Button size="sm" variant="outline" className={ROW_BUTTON} aria-expanded={form?.id === row.id && form.mode === 'lost'}
+                    onClick={() => setForm(form?.id === row.id && form.mode === 'lost' ? null : { id: row.id, mode: 'lost', days: 3, text: '' })}>
+                    Lost
+                  </Button>)}
+                </>)}
+                {row.action === 'Complete call' ? (
+                  <Button size="sm" variant="outline" className={ROW_BUTTON} disabled={completeCall.isPending} onClick={() => completeCall.mutate(row.id)}>
+                    Complete call
+                  </Button>
+                ) : row.action === 'Mark ordered' ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -194,6 +290,29 @@ export function TodoWidget({ withoutProblems = false }: { withoutProblems?: bool
                   </Link>
                 )}
               </div>
+            </div>
+            {form?.id === row.id && row.kind === 'follow_up' && (
+              <form className="flex flex-wrap items-center gap-2 pr-4 pb-3 pl-[15px]" onSubmit={(e) => { e.preventDefault(); saveForm() }}>
+                {form.mode === 'snooze' && (
+                  <div role="group" aria-label="Check again in" className="flex gap-1">
+                    {SNOOZE_DAYS.map((d) => (
+                      <Button key={d} type="button" size="sm" variant={form.days === d ? 'default' : 'outline'} aria-pressed={form.days === d}
+                        className="min-h-11! lg:pointer-fine:min-h-8!" onClick={() => setForm({ ...form, days: d })}>
+                        {d} days
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                <Input aria-label={form.mode === 'snooze' ? 'Note' : 'Why was it lost?'} maxLength={200} autoFocus
+                  placeholder={form.mode === 'snooze' ? 'Called, check again Friday' : 'Went with a lower bid'}
+                  className="h-9 min-w-0 flex-1 basis-48 max-lg:h-11 max-md:text-base pointer-coarse:h-11"
+                  value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+                <Button type="submit" size="sm" className={ROW_BUTTON} disabled={followUp.isPending}>
+                  {form.mode === 'snooze' ? 'Save' : 'Mark lost'}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" className={ROW_BUTTON} onClick={() => setForm(null)}>Cancel</Button>
+              </form>
+            )}
             </div>
           ))}
         </div>

@@ -13,7 +13,7 @@ import { phoenixDay } from '@/lib/az-clock'
 import { formatDayShort } from '@/lib/home'
 import { jobLabel } from '@/lib/job-common'
 import { formatShortTime } from '@/lib/schedule'
-import { BILLING_LABELS, fetchServiceCalls, serviceCallsKey, type ServiceBilling } from '@/lib/service-calls'
+import { BILLING_LABELS, fetchServiceCalls, serviceCallsKey, visitedLabel, type ServiceBilling } from '@/lib/service-calls'
 import { createClient } from '@/lib/supabase/client'
 
 export default function ServicePage({ searchParams }: { searchParams: Promise<{ new?: string; customer?: string; site?: string }> }) {
@@ -32,7 +32,7 @@ export default function ServicePage({ searchParams }: { searchParams: Promise<{ 
           {load.data.length === 0 ? <EmptyState>No open service calls.</EmptyState> : (
             <ul className={cn(CARD_ROWS, 'text-sm max-sm:text-base')}>
               {load.data.map((c) => (
-                <li key={c.id} className={cn(CARD_ROW, 'flex-wrap', ROW_EDGE[c.nextVisit ? 'scheduled' : 'todo'])}>
+                <li key={c.id} className={cn(CARD_ROW, 'flex-wrap', ROW_EDGE[c.nextVisit ? 'scheduled' : c.lastVisit ? 'review' : 'todo'])}>
                   <Link className="flex items-center hover:opacity-80 max-lg:min-h-11 pointer-coarse:min-h-11" href={`/jobs/${c.id}`}><MonoId className="max-sm:text-base">{jobLabel(c.job_number, null)}</MonoId></Link>
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-semibold break-words text-ink">{c.title}</p>
@@ -40,7 +40,8 @@ export default function ServicePage({ searchParams }: { searchParams: Promise<{ 
                   </div>
                   {c.service_billing && <StatusChip tone="navy" className="max-sm:text-base">{BILLING_LABELS[c.service_billing as ServiceBilling]}</StatusChip>}
                   <span className="text-xs whitespace-nowrap text-ink-muted max-sm:text-base">
-                    {c.nextVisit ? `${formatDayShort(phoenixDay(new Date(c.nextVisit)))} ${formatShortTime(c.nextVisit)}` : 'Not scheduled'}
+                    {c.nextVisit ? `${formatDayShort(phoenixDay(new Date(c.nextVisit)))} ${formatShortTime(c.nextVisit)}`
+                      : c.lastVisit ? visitedLabel(c.lastVisit) : 'Not scheduled'}
                   </span>
                 </li>
               ))}

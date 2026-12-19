@@ -7,12 +7,13 @@ import type { EstimateStatus } from '@/lib/pipeline'
 type Db = SupabaseClient<Database>
 type JobPayload = ReturnType<typeof buildJobPayload>
 
-export type CoMethod = 'signed' | 'email' | 'verbal' | 'jobber'
+export type CoMethod = 'signed' | 'email' | 'verbal' | 'jobber' | 'online'
 export const CO_METHODS: { id: CoMethod; label: string }[] = [
   { id: 'signed', label: 'Signed paper' },
   { id: 'email', label: 'Email' },
   { id: 'verbal', label: 'Verbal' },
   { id: 'jobber', label: 'Approved in Jobber' },
+  { id: 'online', label: 'Signed online' },
 ]
 export const coLabel = (no: number) => `CO-${no}`
 

@@ -32,7 +32,7 @@ import { RoadblockList } from '@/components/tech/roadblock-list'
 import { ScopeOfWork } from '@/components/tech/scope-of-work'
 import { SiteOtherJobs } from '@/components/tech/site-other-jobs'
 import { useInstructionGate } from '@/components/tech/special-instruction'
-import { TodayLists } from '@/components/tech/today-list'
+import { TodayLists, VisitNotes } from '@/components/tech/today-list'
 import { SiteLogins } from '@/components/vault/site-logins'
 import { ActionBar } from '@/components/tech/ui/action-bar'
 import { AppShell } from '@/components/tech/ui/app-shell'
@@ -51,7 +51,7 @@ import { createClient } from '@/lib/supabase/client'
 import { fetchMyJob, fetchMyJobs, localToday, myJobKey, myJobsKey } from '@/lib/tech'
 import type { TaskRow } from '@/lib/tasks'
 import { elapsedLabel, fetchMyTime, myTimeKey } from '@/lib/time'
-import { phoneFrom, todayCards } from '@/lib/today'
+import { jobVisitCard, phoneFrom, todayCards } from '@/lib/today'
 
 const NO_TASKS: TaskRow[] = []
 
@@ -170,6 +170,7 @@ export default function MyJobPage({
   const leftGrouped = allJobs.data
     ? todayCards(mySchedule.data ?? [], allJobs.data, open.data?.job_id ?? null, now)
     : null
+  const visitCard = leftGrouped ? jobVisitCard(leftGrouped, id) : null
 
   const leftColumn = leftGrouped ? (
     <div className="flex flex-col gap-3">
@@ -325,6 +326,7 @@ export default function MyJobPage({
 
         {tab === 'tasks' ? (
           <div className="flex flex-col gap-4">
+            {visitCard ? <VisitNotes card={visitCard} /> : null}
             <BeforeYouGo job={job} userId={who} onSite={checkedInHere} onAllNotes={() => showTab('site')} />
             <MaterialPickupCard jobId={id} />
 

@@ -363,7 +363,8 @@ export function SectionGrid({ sectionId, data, totals, classes, library, readOnl
   const grid = useRef<AgGridReact<GridRow>>(null)
   const [focus, setFocus] = useState<{ id: string; col: string } | null>(null)
   const [contentsId, setContentsId] = useState<string | null>(null)
-  const [seenFocus, setSeenFocus] = useState(focusRequest?.n)
+  // A request made just before this grid mounted (Fix from the Proposal tab switches to the lines) still applies.
+  const [seenFocus, setSeenFocus] = useState(() => focusRequest && Date.now() - focusRequest.n < 2000 ? undefined : focusRequest?.n)
   if (focusRequest && focusRequest.n !== seenFocus) {
     setSeenFocus(focusRequest.n)
     const { lineId, col } = focusRequest

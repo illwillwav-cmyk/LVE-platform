@@ -467,6 +467,32 @@ isOneToOne: false
       referencedColumns: ["id","property_id"]
     }
                   ]
+                },"estimate_follow_ups": {
+                  Row: {
+                    "estimate_id": string,"follow_up_on": string | null,"lost_reason": string,"note": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "estimate_id": string,"follow_up_on"?: string | null,"lost_reason"?: string,"note"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "estimate_id"?: string,"follow_up_on"?: string | null,"lost_reason"?: string,"note"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimate_follow_ups_estimate_id_fkey"
+      columns: ["estimate_id"]
+isOneToOne: true
+      referencedRelation: "estimates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimate_follow_ups_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"estimate_labour_rates": {
                   Row: {
                     "cost_rate_cents": number,"labour_class_id": string,"version_id": string

@@ -224,6 +224,14 @@
    "vlan",
    "warranty_ends"
   ],
+  "estimate_follow_ups": [
+   "estimate_id",
+   "follow_up_on",
+   "lost_reason",
+   "note",
+   "updated_at",
+   "updated_by"
+  ],
   "estimate_labour_rates": [
    "cost_rate_cents",
    "labour_class_id",

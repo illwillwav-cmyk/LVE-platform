@@ -193,6 +193,20 @@ async function writeVisitTasks(db: SupabaseClient<Database>, scheduleId: string,
   if (error) throw error
 }
 
+// Saving a visit gives tasks to `people` exactly as dragging the visit onto each of them would (visitTaskReassign:
+// the open linked tasks, or with none linked every open unassigned task on the job), in one apply_look_ahead_move call.
+// Adds only: taking someone off a visit leaves their tasks alone.
+async function giveVisitTasks(db: SupabaseClient<Database>, visit: Pick<ScheduleVisit, 'id' | 'job_id' | 'taskIds'>, people: string[]) {
+  const addTasks: { taskId: string; userId: string }[] = []
+  for (const userId of people) {
+    const { add } = await visitTaskReassign(db, visit, null, userId)
+    addTasks.push(...add.map((taskId) => ({ taskId, userId })))
+  }
+  if (!addTasks.length) return
+  const none = { starts_at: '', ends_at: '' }
+  await applyLookAheadChange(db, { visitId: visit.id, jobId: visit.job_id, dates: null, was: none, addPeople: [], removePeople: [], addTasks, removeTasks: [] })
+}
+
 export async function createScheduleVisit(db: SupabaseClient<Database>, input: VisitInput): Promise<ScheduleRow> {
   const { data, error } = await db
     .from('job_schedules')
@@ -216,10 +230,13 @@ export async function createScheduleVisit(db: SupabaseClient<Database>, input: V
     if (aErr) throw aErr
   }
   await writeVisitTasks(db, data.id, input.jobId, input.taskIds ?? [])
+  await giveVisitTasks(db, { id: data.id, job_id: input.jobId, taskIds: input.taskIds ?? [] }, input.assigneeIds)
   return data
 }
 
 export async function updateScheduleVisit(db: SupabaseClient<Database>, id: string, input: VisitInput): Promise<ScheduleRow> {
+  const { data: was, error: wErr } = await db.from('job_schedule_assignees').select('user_id').eq('schedule_id', id)
+  if (wErr) throw wErr
   // Links carry the visit's job id, so clear the ones that won't survive before the visit's job can change.
   const { error: delErr } = await db.from('job_schedule_assignees').delete().eq('schedule_id', id)
   if (delErr) throw delErr
@@ -249,6 +266,17 @@ export async function updateScheduleVisit(db: SupabaseClient<Database>, id: stri
     if (insErr) throw insErr
   }
   if (input.taskIds) await writeVisitTasks(db, id, input.jobId, input.taskIds)
+  // New ticks go to the whole crew; otherwise only people new on the visit get tasks, so an edit of the time or notes
+  // doesn't hand back a task the office took off someone.
+  const before = new Set(was.map((a) => a.user_id))
+  const people = input.taskIds ? input.assigneeIds : input.assigneeIds.filter((u) => !before.has(u))
+  let taskIds = input.taskIds
+  if (!taskIds && people.length) {
+    const { data: links, error: lErr } = await db.from('job_schedule_tasks').select('task_id').eq('schedule_id', id)
+    if (lErr) throw lErr
+    taskIds = links.map((l) => l.task_id)
+  }
+  await giveVisitTasks(db, { id, job_id: input.jobId, taskIds: taskIds ?? [] }, people)
   return data
 }
 
@@ -321,7 +349,7 @@ export async function applyLookAheadChange(db: SupabaseClient<Database>, c: Look
 }
 
 // Which task assignees a drop from `fromUserId` to `toUserId` changes (lib/look-ahead taskReassign, with the data it needs).
-async function visitTaskReassign(db: SupabaseClient<Database>, visit: ScheduleVisit, fromUserId: string | null, toUserId: string) {
+async function visitTaskReassign(db: SupabaseClient<Database>, visit: Pick<ScheduleVisit, 'id' | 'job_id' | 'taskIds'>, fromUserId: string | null, toUserId: string) {
   let linked = visit.taskIds ?? []
   const assigned: Record<string, string[]> = {}
   let open: string[] = []

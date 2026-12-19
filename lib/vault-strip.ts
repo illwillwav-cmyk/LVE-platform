@@ -2,9 +2,9 @@
 // them; LVE never writes to Jobber). The import route takes them out of Jobber's text before it is written
 // (stripIncoming), and re-strips stored notes after each page as a backstop (restripJobberNotes).
 import type { JobRows } from '@/lib/jobber/sync'
-import { fetchAll } from '@/lib/paging'
+import { fetchAll } from './paging'
 import type { createAdminClient } from '@/lib/supabase/admin'
-import { readVaultKeys, stripLines, type VaultKeys } from '@/lib/vault-crypto'
+import { readVaultKeys, stripLines, type VaultKeys } from './vault-crypto'
 
 type Admin = ReturnType<typeof createAdminClient>
 type Strips = Map<string, Set<string>>

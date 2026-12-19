@@ -305,7 +305,7 @@ export default function EstimatePage({ params, searchParams }: {
           activeLineId={activeLineId} onActiveLine={setActiveLineId} />
       )}
       {view === 'summary' && classes && <SummaryTable data={data} totals={totals} classes={classes} />}
-      {view === 'proposal' && !est.is_template && <ProposalForm data={data} totals={totals} classes={classes} onAddExtraLabour={addExtraLabour} />}
+      {view === 'proposal' && !est.is_template && <ProposalForm data={data} totals={totals} classes={classes} onAddExtraLabour={addExtraLabour} onFix={fix} />}
       {view === 'rfis' && !est.is_template && <RfiList estimateId={id} />}
       {/* The settings panel sits beside the lines on a wide screen and above them on a narrow one. */}
       {view === 'lines' && (

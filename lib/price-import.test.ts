@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { guessColumns, normPart, planPriceImport, readPriceFile } from './price-import'
+import { guessColumns, normPart, pickImport, planPriceImport, readPriceFile } from './price-import'
 import type { VendorPriceRow } from './vendor-prices'
 
 const SUPPLIER_ID = 's-wesco'
+
+// Count items with no catalogue cost unless a test says otherwise.
+const item = (i: { id: string; name: string; part_number: string; manufacturer: string; msrp_cents: number | null }) =>
+  ({ package_feet: null, measure: 'count' as const, unit_cost_cents: 0, ...i })
 
 const items = [
   { id: 'i-cam', name: 'Dome camera', part_number: 'DS2CD2143', manufacturer: 'Hikvision', msrp_cents: null },
@@ -12,7 +16,7 @@ const items = [
   { id: 'i-dup2', name: 'Patch cable 3ft shielded', part_number: 'PC-3', manufacturer: 'Panduit', msrp_cents: null },
   { id: 'i-nvr', name: '16ch NVR', part_number: 'NVR-16', manufacturer: 'Hanwha', msrp_cents: null },
   { id: 'i-same', name: 'Keystone jack', part_number: 'KJ-6A', manufacturer: 'Panduit', msrp_cents: null },
-]
+].map(item)
 
 const existingPrices: VendorPriceRow[] = [
   {
@@ -71,6 +75,8 @@ describe('price-import', () => {
       unitCostCents: 123450,
       vendorPartNumber: 'WS-CAM-1',
       beforeCents: 13500,
+      boxCents: null,
+      bigMove: true, // $135 -> $1,234.50 is more than 3x
     })
 
     // PC-3 without manufacturer mapping is ambiguous (2 items)
@@ -92,6 +98,8 @@ describe('price-import', () => {
       unitCostCents: 47500,
       vendorPartNumber: 'WS-NVR16',
       beforeCents: null,
+      boxCents: null,
+      bigMove: false,
     })
 
     // Added = 1 (i-nvr), unchanged = 1 (i-same), total changes = 2 (i-cam + i-nvr)
@@ -150,7 +158,7 @@ describe('price-import', () => {
       { id: 'i-cam', name: 'Dome camera', part_number: 'DS2CD2143', manufacturer: 'Hikvision', msrp_cents: 29900 },
       { id: 'i-nvr', name: '16ch NVR', part_number: 'NVR-16', manufacturer: 'Hanwha', msrp_cents: 50000 },
       { id: 'i-same', name: 'Keystone jack', part_number: 'KJ-6A', manufacturer: 'Panduit', msrp_cents: null },
-    ]
+    ].map(item)
     const rows = [
       { Part: 'DS2CD2143', Cost: '$135.00', List: '$299.00' }, // MSRP the same: no update
       { Part: 'NVR-16', Cost: '$475.00', List: '$1,240.00' }, // MSRP changed
@@ -181,6 +189,83 @@ describe('price-import', () => {
         { part: 'Part', cost: 'Cost', msrp: 'List' }, SUPPLIER_ID, msrpItems, existingPrices)
       expect(plan.msrp).toEqual([])
       expect(plan.changes.map((c) => c.itemId)).toEqual(['i-nvr'])
+    })
+  })
+
+  describe('cable sold by the box', () => {
+    const cable = item({ id: 'i-cat6', name: 'Cat6 plenum', part_number: 'CAT6-P', manufacturer: 'Belden', msrp_cents: null })
+    const perFoot = { ...cable, measure: 'length' as const, package_feet: 1000, unit_cost_cents: 9.5 }
+    const price = (cents: number): VendorPriceRow => ({ item_id: 'i-cat6', supplier_id: SUPPLIER_ID, unit_cost_cents: cents,
+      vendor_part_number: null, updated_at: '2026-11-01T00:00:00Z', price_requested_at: null })
+
+    it('divides a box price by the feet per box for a per-foot item and keeps the box price for the preview', () => {
+      const plan = planPriceImport([{ Part: 'CAT6-P', Cost: '$97.49' }], { part: 'Part', cost: 'Cost' }, SUPPLIER_ID, [perFoot], [price(9.5)])
+      expect(plan.changes).toEqual([{ itemId: 'i-cat6', itemName: 'Cat6 plenum', unitCostCents: 9.749, vendorPartNumber: null,
+        beforeCents: 9.5, boxCents: 9749, bigMove: false }])
+    })
+
+    it('leaves a count item priced as the sheet says', () => {
+      const plan = planPriceImport([{ Part: 'CAT6-P', Cost: '$97.49' }], { part: 'Part', cost: 'Cost' }, SUPPLIER_ID, [cable], [])
+      expect(plan.changes[0]).toMatchObject({ unitCostCents: 9749, boxCents: null })
+    })
+
+    it('flags a price more than 3x up or down (against the vendor price, else the catalogue cost) and sorts those first', () => {
+      const cam = item({ id: 'i-cam', name: 'Dome camera', part_number: 'CAM', manufacturer: 'Hik', msrp_cents: null })
+      const jack = { ...item({ id: 'i-jack', name: 'Jack', part_number: 'JACK', manufacturer: 'Panduit', msrp_cents: null }), unit_cost_cents: 400 }
+      const nvr = item({ id: 'i-nvr', name: 'NVR', part_number: 'NVR', manufacturer: 'Hanwha', msrp_cents: null })
+      const lens = item({ id: 'i-lens', name: 'Lens', part_number: 'LENS', manufacturer: 'Hik', msrp_cents: null })
+      const prices: VendorPriceRow[] = [
+        { ...price(10000), item_id: 'i-cam' },
+        { ...price(1000), item_id: 'i-lens' },
+        { ...price(0), item_id: 'i-nvr' },
+      ]
+      // the box case without feet per box set: a per-foot cable at 9.5 cents getting $97.49 is 1000x
+      const unboxed = { ...perFoot, package_feet: null }
+      const rows = [
+        { Part: 'CAM', Cost: '$300.00' }, // exactly 3x: fine
+        { Part: 'LENS', Cost: '$3.00' }, // 1/3.33: flagged
+        { Part: 'NVR', Cost: '$500.00' }, // was $0: nothing to compare with
+        { Part: 'JACK', Cost: '$40.00' }, // new vendor price, 10x the catalogue cost: flagged
+        { Part: 'CAT6-P', Cost: '$97.49' }, // flagged
+      ]
+      const plan = planPriceImport(rows, { part: 'Part', cost: 'Cost' }, SUPPLIER_ID, [cam, lens, nvr, jack, unboxed], prices)
+      expect(plan.changes.map((c) => [c.itemId, c.bigMove])).toEqual([
+        ['i-lens', true], ['i-jack', true], ['i-cat6', true], ['i-cam', false], ['i-nvr', false],
+      ])
+    })
+  })
+
+  describe('MSRP follows the row', () => {
+    const SUP = SUPPLIER_ID
+    const vp = (item_id: string, cents: number): VendorPriceRow => ({ item_id, supplier_id: SUP, unit_cost_cents: cents,
+      vendor_part_number: null, updated_at: '2026-11-01T00:00:00Z', price_requested_at: null })
+
+    it('divides a box MSRP to per foot like the cost, in whole cents', () => {
+      const cable = { ...item({ id: 'i-cat6', name: 'Cat6', part_number: 'CAT6-P', manufacturer: 'Belden', msrp_cents: null }),
+        measure: 'length' as const, package_feet: 1000, unit_cost_cents: 9.5 }
+      const plan = planPriceImport([{ Part: 'CAT6-P', Cost: '$97.49', List: '$129.99' }], { part: 'Part', cost: 'Cost', msrp: 'List' },
+        SUP, [cable], [vp('i-cat6', 9.5)])
+      expect(plan.msrp).toEqual([{ itemId: 'i-cat6', msrpCents: 13 }])
+    })
+
+    it('applies only ticked changes and their MSRP; an MSRP on an unchanged-cost row still applies', () => {
+      const items = [
+        { id: 'i-big', name: 'Big', part_number: 'BIG', manufacturer: 'A', msrp_cents: null },
+        { id: 'i-off', name: 'Off', part_number: 'OFF', manufacturer: 'A', msrp_cents: null },
+        { id: 'i-on', name: 'On', part_number: 'ON', manufacturer: 'A', msrp_cents: null },
+        { id: 'i-same', name: 'Same', part_number: 'SAME', manufacturer: 'A', msrp_cents: null },
+      ].map(item)
+      const plan = planPriceImport([
+        { Part: 'BIG', Cost: '$100.00', List: '$1.00' }, // 10x: unticked by default
+        { Part: 'OFF', Cost: '$2.00', List: '$2.00' }, // the office unticks it
+        { Part: 'ON', Cost: '$3.00', List: '$3.00' },
+        { Part: 'SAME', Cost: '$4.00', List: '$4.00' }, // cost unchanged, no row to tick
+      ], { part: 'Part', cost: 'Cost', msrp: 'List' }, SUP, items,
+      [vp('i-big', 1000), vp('i-off', 100), vp('i-on', 100), vp('i-same', 400)])
+      const picked = pickImport(plan, new Set(['i-off']))
+      expect(picked.changes.map((c) => c.itemId)).toEqual(['i-on'])
+      expect(picked.msrp.map((m) => m.itemId)).toEqual(['i-on', 'i-same'])
+      expect(pickImport(plan, new Set(['i-big'])).msrp.map((m) => m.itemId)).toEqual(['i-big', 'i-off', 'i-on', 'i-same'])
     })
   })
 

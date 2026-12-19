@@ -224,7 +224,7 @@ describe('the next-step chain', () => {
   it('job: Order material → Schedule first visit → Assign crew → in progress: Close out → Invoice', () => {
     expect([
       next({ hasVisit: false, hasCrew: false, unordered: 3 }),
-      next({ hasVisit: true, hasCrew: true, unordered: 1 }),   // a visit booked: work has started, ordering no longer nags
+      next({ hasVisit: true, hasCrew: true, unordered: 1 }),   // a visit booked: ordering still nags until it's all ordered
       next({ hasVisit: false, hasCrew: false, unordered: 0 }),
       next({ hasVisit: true, hasCrew: false, unordered: 0 }),
       next({ hasVisit: true, hasCrew: true, unordered: 0 }),
@@ -233,7 +233,7 @@ describe('the next-step chain', () => {
       next({ hasVisit: false, hasCrew: false, unordered: 3 }, 2),   // problems first
     ]).toEqual([
       { label: 'Order material', href: '/jobs/j1?tab=materials', reason: '3 items not ordered.' },
-      { label: 'Close out job', href: '/jobs/j1?tab=closeout', reason: 'In progress. Close it out when the work is done.' },
+      { label: 'Order material', href: '/jobs/j1?tab=materials', reason: '1 item not ordered.' },
       { label: 'Schedule first visit', href: '/jobs/j1?tab=plan&visit=new', reason: 'Nothing is on the schedule yet.' },
       { label: 'Assign crew', href: '/jobs/j1?tab=tasks', reason: 'No one is on this job yet.' },
       { label: 'Close out job', href: '/jobs/j1?tab=closeout', reason: 'In progress. Close it out when the work is done.' },
@@ -263,17 +263,22 @@ describe('Order material and Schedule first visit never trap a job', () => {
   const job = { id: 'j1', status: 'active' as const, estimate_id: 'e1', job_number: 1001 }
   const next = (plan: { hasVisit: boolean; hasCrew: boolean; hasCheckin?: boolean; unordered?: number }, setup_hidden: string[] = []) =>
     jobFlow({ ...job, setup_hidden }, null, null, 0, plan).next?.label
-  it('a check-in means work has started: both setup steps are skipped', () => {
-    expect(next({ hasVisit: false, hasCheckin: true, hasCrew: true, unordered: 12 })).toBe('Close out job')
-    expect(next({ hasVisit: false, hasCheckin: true, hasCrew: false, unordered: 12 })).toBe('Assign crew')
+  it('a check-in skips First visit, but Material stays until ordered or Not needed', () => {
+    expect(next({ hasVisit: false, hasCheckin: true, hasCrew: true, unordered: 12 })).toBe('Order material')
+    expect(next({ hasVisit: false, hasCheckin: true, hasCrew: false, unordered: 0 })).toBe('Assign crew')
+    expect(next({ hasVisit: false, hasCheckin: true, hasCrew: true, unordered: 12 }, ['material'])).toBe('Close out job')
   })
-  it('a visit means work has started too', () => {
-    expect(next({ hasVisit: true, hasCrew: true, unordered: 12 })).toBe('Close out job')
+  it('a visit booked still leaves Order material', () => {
+    expect(next({ hasVisit: true, hasCrew: true, unordered: 12 })).toBe('Order material')
   })
   it('the office marked a step Not needed for this job', () => {
     expect(next({ hasVisit: false, hasCrew: false, unordered: 12 }, ['material'])).toBe('Schedule first visit')
     expect(next({ hasVisit: false, hasCrew: false, unordered: 12 }, ['material', 'visit'])).toBe('Assign crew')
     expect(next({ hasVisit: false, hasCrew: false, unordered: 0 }, ['visit'])).toBe('Assign crew')
+  })
+  it('a hidden setup list (Hide this list, or an old job) never nags Order material or First visit', () => {
+    expect(next({ hasVisit: true, hasCrew: true, unordered: 3 }, ['all'])).toBe('Close out job')
+    expect(next({ hasVisit: false, hasCrew: false, unordered: 3 }, ['all'])).toBe('Assign crew')
   })
   it('no POs ever and nothing unordered: not Order material', () => {
     expect(next({ hasVisit: false, hasCrew: false, unordered: 0 })).toBe('Schedule first visit')

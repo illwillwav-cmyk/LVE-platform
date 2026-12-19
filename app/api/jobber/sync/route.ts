@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ForbiddenError, requireOffice } from '@/lib/auth'
 import { getJobberClient } from '@/lib/jobber'
-import { syncCustomers } from '@/lib/jobber/sync'
+import { syncCustomersStep } from '@/lib/jobber/auto-sync'
 import { JobberReauthRequired } from '@/lib/jobber/tokens'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { viewingAsRefusal } from '@/lib/view-as'
@@ -28,11 +28,10 @@ export async function POST(request: Request) {
   let patch: { customers_synced_at?: string; last_sync_error: string | null }
   try {
     // Data is written with the caller's own session, so RLS applies.
-    const result = await syncCustomers(getJobberClient(), supabase)
-    reply = NextResponse.json(result)
-    // Customers synced; when Jobber refused the detail fields, say so (the saved details are kept).
-    patch = { customers_synced_at: new Date().toISOString(),
-      last_sync_error: result.detailsWarning ? `Synced without contact details: ${result.detailsWarning}` : null }
+    // The same step the automatic sync (netlify/functions/jobber-sync.mts) runs.
+    const step = await syncCustomersStep(getJobberClient(), supabase)
+    reply = NextResponse.json(step.result)
+    patch = step.patch
   } catch (e) {
     // Messages from lib/jobber never contain tokens.
     const message = e instanceof Error ? e.message : 'unknown error'

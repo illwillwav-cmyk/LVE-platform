@@ -167,9 +167,10 @@ export function jobFlow(
   let next: FlowNext | null = null
   const active = job.status === 'active'
   const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-  // Setup steps only nag before work starts (a visit or a check-in), and not once the office marked them Not needed.
+  // First visit only nags before work starts (a visit or a check-in); Material until it is all ordered. Neither once
+  // the office marked it Not needed, or hid the whole setup list ('all', also every job from before setup lists).
   const setupStep = (key: 'material' | 'visit') =>
-    !!plan && !plan.hasVisit && !plan.hasCheckin && !(job.setup_hidden ?? []).includes(key)
+    !!plan && (key === 'material' || (!plan.hasVisit && !plan.hasCheckin)) && !(job.setup_hidden ?? []).some((k) => k === key || k === 'all')
   if (active && openProblems > 0) {
     next = {
       label: `See problems (${openProblems})`,

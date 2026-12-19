@@ -25,6 +25,18 @@ export function parseAddresses(text: string): { ok: true; list: string[] } | { o
   return bad ? { ok: false, bad } : { ok: true, list }
 }
 
+// The To, CC and message rules: checked in the dialog before a bid is locked, and again on the server.
+export function checkEmailInput(input: { to: string; cc: string; message: string }): { ok: true; to: string[]; cc: string[] } | { ok: false; message: string } {
+  const to = parseAddresses(input.to)
+  if (!to.ok) return { ok: false, message: `${to.bad} is not an email address.` }
+  if (to.list.length !== 1) return { ok: false, message: 'Enter one To address; put others in CC.' }
+  const cc = parseAddresses(input.cc)
+  if (!cc.ok) return { ok: false, message: `${cc.bad} is not an email address.` }
+  if (cc.list.length > 10) return { ok: false, message: 'At most 10 CC addresses.' }
+  if (input.message.length > 4000) return { ok: false, message: 'The message is too long (4,000 characters at most).' }
+  return { ok: true, to: to.list, cc: cc.list }
+}
+
 // The display name may not carry anything that ends or splits the From header.
 const headerSafe = (s: string) => s.replace(/["<>\\]/g, '').replace(/\s+/g, ' ').trim()
 export const fromHeader = (estimator: string, address: string): string =>

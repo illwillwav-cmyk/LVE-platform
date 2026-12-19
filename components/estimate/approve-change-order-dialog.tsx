@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { fetchProposalSignature, signatureKey, type SignatureRow } from '@/lib/e-signing'
 import { approveChangeOrder, changeOrdersKey, CO_METHODS, coLabel, type CoMethod } from '@/lib/change-orders'
 import { acceptedValueCents, applyEdit, estimateKey, toPricingInput, type EstimateData, type EstimateEdit } from '@/lib/estimate-data'
 import { buildJobPayload, crewTextWarnings, samePayload } from '@/lib/job-baseline'
@@ -19,6 +20,16 @@ import { formatCents } from '@/lib/money'
 import { useOptimisticData } from '@/lib/optimistic'
 import { priceEstimate } from '@/lib/pricing'
 import { createClient } from '@/lib/supabase/client'
+
+// What the customer signed online, as the dialog's starting answers (the way AcceptDialog ticks their extras).
+const ONLINE: CoMethod = 'online'
+export function signedDefaults(sig: Pick<SignatureRow, 'signer_name' | 'accepted_alternate_ids'> | null | undefined, alternateIds: string[]) {
+  if (!sig) return { ids: [] as string[], approvedBy: '', method: '' as CoMethod | '' }
+  return { ids: sig.accepted_alternate_ids.filter((id) => alternateIds.includes(id)), approvedBy: sig.signer_name, method: ONLINE }
+}
+
+// Signed online is only a choice when the customer did sign this version online.
+export const howOptions = (signed: boolean) => CO_METHODS.filter((m) => signed || m.id !== ONLINE)
 
 // The accept dialog's safety, for a change order: read fresh in the editor's save queue, refuse a payload that changed
 // while the dialog was open, and record who approved it. Approving appends to the job; it never makes one.
@@ -30,9 +41,10 @@ export function ApproveChangeOrderDialog({ estimateId, open, onClose }: { estima
   useEffect(() => {
     if (open) loadCurrent(queryClient, estimateId).catch(() => {}) // a failed load is toasted by the query cache
   }, [open, queryClient, estimateId])
-  const [ids, setIds] = useState<string[]>([])
-  const [approvedBy, setApprovedBy] = useState('')
-  const [method, setMethod] = useState<CoMethod | ''>('')
+  // null: as signed online (or blank), until changed
+  const [pickedIds, setIds] = useState<string[] | null>(null)
+  const [typedBy, setApprovedBy] = useState<string | null>(null)
+  const [pickedMethod, setMethod] = useState<CoMethod | '' | null>(null)
   const [note, setNote] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const alternates = useMemo(() => {
@@ -42,8 +54,18 @@ export function ApproveChangeOrderDialog({ estimateId, open, onClose }: { estima
     return [...data.sections].filter((s) => s.is_alternate).sort((a, b) => a.sort_order - b.sort_order)
       .map((s) => ({ id: s.id, name: s.name, sellCents: priced.find((p) => p.id === s.id)!.sellCents }))
   }, [data])
+  const versionId = data?.estimate.current_version_id ?? ''
+  // only a sent (so locked) version can have been signed; the answers wait for it so they never change under you
+  const { data: signature, isLoading: signatureLoading } = useQuery({
+    queryKey: signatureKey(versionId), queryFn: () => fetchProposalSignature(createClient(), versionId),
+    enabled: open && !!versionId && !!data?.version.locked_at,
+  })
+  const signed = signedDefaults(signature, alternates.map((a) => a.id))
+  const ids = pickedIds ?? signed.ids
+  const approvedBy = typedBy ?? signed.approvedBy
+  const method = pickedMethod ?? signed.method
   const close = () => {
-    setIds([]); setApprovedBy(''); setMethod(''); setNote(''); setFile(null)
+    setIds(null); setApprovedBy(null); setMethod(null); setNote(''); setFile(null)
     onClose()
   }
 
@@ -89,14 +111,15 @@ export function ApproveChangeOrderDialog({ estimateId, open, onClose }: { estima
         <DialogHeader>
           <DialogTitle>Approve change order</DialogTitle>
         </DialogHeader>
-        {!data ? (
+        {!data || signatureLoading ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <div className="flex flex-col gap-2 text-sm">
+            {signature && <p>Signed online by {signature.signer_name}: their choices are filled in. Check them before you approve.</p>}
             {alternates.map((a) => (
               <label key={a.id} className="flex items-center gap-2">
                 <input type="checkbox" checked={ids.includes(a.id)}
-                  onChange={(e) => setIds((cur) => (e.target.checked ? [...cur, a.id] : cur.filter((x) => x !== a.id)))} />
+                  onChange={(e) => setIds(e.target.checked ? [...ids, a.id] : ids.filter((x) => x !== a.id))} />
                 <span>{a.name}</span>
                 <span className="ml-auto tabular-nums">{formatCents(a.sellCents)}</span>
               </label>
@@ -111,7 +134,7 @@ export function ApproveChangeOrderDialog({ estimateId, open, onClose }: { estima
             <select id={`${uid}how`} required className="h-8 w-full rounded-md border bg-background px-2" value={method}
               onChange={(e) => setMethod(e.target.value as CoMethod | '')}>
               <option value="">Choose how it was approved</option>
-              {CO_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              {howOptions(!!signature).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
             <label htmlFor={`${uid}note`} className="font-medium">Note</label>
             <Textarea id={`${uid}note`} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -124,7 +147,7 @@ export function ApproveChangeOrderDialog({ estimateId, open, onClose }: { estima
         )}
         <DialogFooter>
           <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button disabled={!data || approve.isPending || !approvedBy.trim() || !method}
+          <Button disabled={!data || signatureLoading || approve.isPending || !approvedBy.trim() || !method}
             onClick={() => method && data && approve.mutate({ shown: data, chosen: ids, method })}>
             Approve change order
           </Button>

@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { PHOENIX } from '@/lib/az-clock'
 import { proposalSubject } from '@/lib/proposal-email'
+import { publishThenEmail } from '@/lib/proposal-email-flow'
+import type { SendResult } from '@/lib/proposal-send'
 import { createClient } from '@/lib/supabase/client'
 
 export const emailSetUpQuery = { queryKey: ['email-set-up'], queryFn: () => emailIsSetUp(), staleTime: 5 * 60_000 }
@@ -19,10 +21,11 @@ export const proposalEmailsKey = (estimateId: string) => ['proposal-emails', est
 const when = (at: string) => new Date(at).toLocaleString([], { timeZone: PHOENIX, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 // The dialog: To (the customer's email), CC, the message (the company default), Send. The PDF and sign link are added
-// by the server.
-export function EmailProposalDialog({ estimate, onClose }: {
+// by the server. A bid not sent yet passes `publish`: it is locked only when Send email is pressed, so Cancel leaves it open.
+export function EmailProposalDialog({ estimate, onClose, publish }: {
   estimate: { id: string; title: string; customer_id: string | null; change_order_job_id: string | null }
   onClose: () => void
+  publish?: () => Promise<SendResult>
 }) {
   const queryClient = useQueryClient()
   const defaults = useQuery({
@@ -42,10 +45,15 @@ export function EmailProposalDialog({ estimate, onClose }: {
   const to = edits.to ?? defaults.data?.to ?? ''
   const cc = edits.cc ?? ''
   const message = edits.message ?? defaults.data?.message ?? ''
+  // Locked already, but the email failed: a retry only emails.
+  const [published, setPublished] = useState(false)
   const send = useMutation({
-    mutationFn: () => emailProposal(estimate.id, { to, cc, message }),
+    // Same queue as the estimate's own edits, so the lock reads the bid only after every pending save lands.
+    scope: { id: JSON.stringify(['estimate-edit', estimate.id]) },
+    mutationFn: () => publishThenEmail(published ? undefined : publish, { to, cc, message }, () => emailProposal(estimate.id, { to, cc, message })),
     onSuccess: (r) => {
-      if (!r.ok) return void toast.error(r.message)
+      if (r.published) setPublished(true)
+      if (!r.ok) return void toast.error(r.published ? `Locked, but ${r.message.charAt(0).toLowerCase()}${r.message.slice(1)}` : r.message)
       toast.success(`Emailed to ${r.to}`)
       queryClient.invalidateQueries({ queryKey: proposalEmailsKey(estimate.id) })
       onClose()
@@ -75,6 +83,7 @@ export function EmailProposalDialog({ estimate, onClose }: {
             onChange={(e) => setEdits((x) => ({ ...x, message: e.target.value }))} />
         </div>
         <p className="text-sm text-muted-foreground">The proposal PDF is attached, with a Review and sign button. Replies come to you.</p>
+        {publish && !published && <p className="text-sm">Send email locks this version. Cancel leaves it as it is.</p>}
         <DialogFooter>
           <Button variant="outline" className="h-11 sm:h-9" onClick={onClose}>Cancel</Button>
           <Button className="h-11 sm:h-9" disabled={!to.trim() || send.isPending || defaults.isPending} onClick={() => send.mutate()}>

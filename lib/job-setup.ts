@@ -13,7 +13,7 @@ export interface SetupInput {
   printCount: number
   unordered: number   // job_flow_counts.unordered_count
   hasVisit: boolean   // a visit (not cancelled) on the schedule
-  hasCheckin?: boolean   // someone has checked in: work has started, so Material and First visit are past
+  hasCheckin?: boolean   // someone has checked in: work has started, so First visit is past (Material waits for its orders)
 }
 
 export interface SetupLine {
@@ -60,7 +60,7 @@ export function setupLines(i: SetupInput): SetupLine[] {
     {
       key: 'material',
       label: 'Material',
-      done: i.unordered === 0 || started,
+      done: i.unordered === 0,   // a booked visit is not an order: open until all ordered or marked Not needed
       hidden: hiddenSet.has('material'),
       hint: i.unordered === 1 ? '1 item not ordered.' : `${i.unordered} items not ordered.`,
       action: 'Order material',

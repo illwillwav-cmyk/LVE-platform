@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 import type { ItemRow } from '@/lib/library'
 import { parseMoneyToCents, parseUnitCostToCents } from '@/lib/money'
+import { perFootFromPackage } from '@/lib/package-feet'
 import { PartlySavedError } from '@/lib/paging'
 import type { VendorPriceRow } from '@/lib/vendor-prices'
 
@@ -66,7 +67,13 @@ export interface PriceChange {
   unitCostCents: number
   vendorPartNumber: string | null
   beforeCents: number | null
+  boxCents: number | null // the sheet's box price when it was divided into a per-foot cost
+  bigMove: boolean // more than 3x up or down from what we pay now: the preview leaves it unticked
 }
+
+// What we pay now: this vendor's price, else the catalogue cost. Zero means nothing to compare with.
+const BIG_MOVE = 3
+const isBigMove = (now: number, next: number) => now > 0 && (next > now * BIG_MOVE || next * BIG_MOVE < now)
 
 export interface PricePlan {
   changes: PriceChange[]
@@ -78,7 +85,7 @@ export interface PricePlan {
   msrp: { itemId: string; msrpCents: number }[] // only items whose MSRP differs; a blank or unreadable MSRP leaves it as it is
 }
 
-type PlanItem = Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer' | 'msrp_cents'>
+type PlanItem = Pick<ItemRow, 'id' | 'name' | 'part_number' | 'manufacturer' | 'msrp_cents' | 'measure' | 'package_feet' | 'unit_cost_cents'>
 
 export function planPriceImport(
   rows: Record<string, string>[],
@@ -121,6 +128,7 @@ export function planPriceImport(
       row: number
       item: PlanItem
       unitCostCents: number
+      boxCents: number | null
       vendorPartNumber: string | null
       msrpCents: number | null
     }
@@ -180,12 +188,15 @@ export function planPriceImport(
       bad.push({ row: previous.row, reason: 'Repeated in file' })
       keptByItem.delete(matched.id)
     }
+    // Vendors price per-foot cable by the box: $97.49 for 1000 ft is 9.749 cents a foot.
+    const feet = matched.measure === 'length' && matched.package_feet ? matched.package_feet : null
     keptByItem.set(matched.id, {
       row: rowNum,
       item: matched,
-      unitCostCents: parsedCost,
+      unitCostCents: feet ? perFootFromPackage(parsedCost, feet) : parsedCost,
+      boxCents: feet ? parsedCost : null,
       vendorPartNumber,
-      msrpCents,
+      msrpCents: feet && msrpCents !== null ? Math.round(msrpCents / feet) : msrpCents, // same unit as the cost; msrp_cents is whole cents
     })
   })
 
@@ -199,6 +210,8 @@ export function planPriceImport(
       msrp.push({ itemId: entry.item.id, msrpCents: entry.msrpCents })
     }
     const existing = priceByItem.get(entry.item.id)
+    const now = existing ? Number(existing.unit_cost_cents) : Number(entry.item.unit_cost_cents)
+    const shown = { boxCents: entry.boxCents, bigMove: isBigMove(now, entry.unitCostCents) }
     if (!existing) {
       added += 1
       changes.push({
@@ -207,6 +220,7 @@ export function planPriceImport(
         unitCostCents: entry.unitCostCents,
         vendorPartNumber: entry.vendorPartNumber,
         beforeCents: null,
+        ...shown,
       })
     } else if (
       Number(existing.unit_cost_cents) === entry.unitCostCents &&
@@ -220,11 +234,21 @@ export function planPriceImport(
         unitCostCents: entry.unitCostCents,
         vendorPartNumber: entry.vendorPartNumber,
         beforeCents: Number(existing.unit_cost_cents),
+        ...shown,
       })
     }
   }
+  changes.sort((a, b) => Number(b.bigMove) - Number(a.bigMove)) // stable: big moves first, file order otherwise
 
   return { changes, added, unchanged, unmatched, ambiguous, bad, msrp }
+}
+
+// What to apply: changes ticked in the preview (big moves start unticked; flipped holds the office's toggles) and the MSRP
+// of those rows, plus MSRP on rows with no price change to tick. An unticked row's MSRP stays as it is.
+export function pickImport(plan: PricePlan, flipped: ReadonlySet<string>) {
+  const changes = plan.changes.filter((c) => !c.bigMove !== flipped.has(c.itemId))
+  const off = new Set(plan.changes.filter((c) => !changes.includes(c)).map((c) => c.itemId))
+  return { changes, msrp: plan.msrp.filter((m) => !off.has(m.itemId)) }
 }
 
 const IMPORT_CHUNK = 500

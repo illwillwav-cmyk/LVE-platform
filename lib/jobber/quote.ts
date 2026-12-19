@@ -22,6 +22,7 @@ export function buildJobberQuotePayload(
   clientId: string,
   propertyId: string | null,
   changeOrder?: { no: number; jobLabel: string },
+  signUrl?: string,
 ): JobberQuoteInput {
   const show = showOf(snapshot)
   const lineItems: JobberQuoteLineInput[] = []
@@ -63,6 +64,8 @@ export function buildJobberQuotePayload(
     show.terms && snapshot.terms.trim() ? `Terms:\n${snapshot.terms.trim()}` : '',
     changeOrder ? `Change order to LVE job ${changeOrder.jobLabel}` : '',
     `LVE Estimate: ${snapshot.number}`,
+    // The customer signs in LVE, so views and follow-ups are counted even when the bid goes out from Jobber.
+    signUrl ? `Review and sign online: ${signUrl}` : '',
   ].filter(Boolean)
 
   return {

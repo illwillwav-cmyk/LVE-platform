@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { callRefusal, serviceWarranty, type SiteDevice, type SiteInstallJob } from '@/lib/service-calls'
+import { callRefusal, missedVisit, serviceVisits, serviceWarranty, visitedLabel, type SiteDevice, type SiteInstallJob } from '@/lib/service-calls'
 
 const today = '2026-12-01'
 const cam = (o: Partial<SiteDevice> = {}): SiteDevice => ({
@@ -41,4 +41,26 @@ it('turns the database\'s refusals into plain words', () => {
   expect(callRefusal('that device is not at this site')).toBe('That device is not at this site. Pick the device again.')
   expect(callRefusal('Another call took that number just now. Try again.')).toBe('Another call took that number just now. Try again.')
   expect(callRefusal('something else')).toBe('Couldn’t take the call. Try again.')
+})
+
+describe('serviceVisits', () => {
+  const now = new Date('2026-12-15T17:00:00Z')
+  const v = (starts_at: string, ends_at: string, status = 'scheduled') => ({ starts_at, ends_at, status })
+  it('a checked-in visit that is over is the last visit, not the next one', () =>
+    expect(serviceVisits([v('2026-12-12T15:00:00Z', '2026-12-12T17:00:00Z', 'in_progress')], now)).toEqual({ nextVisit: null, lastVisit: '2026-12-12T15:00:00Z' }))
+  it('a past visit nobody checked in to is missed: neither next nor last', () =>
+    expect(serviceVisits([v('2026-12-12T15:00:00Z', '2026-12-12T17:00:00Z')], now)).toEqual({ nextVisit: null, lastVisit: null }))
+  it('the latest past visit nobody checked in to is the missed visit', () =>
+    expect(missedVisit([v('2026-12-10T15:00:00Z', '2026-12-10T17:00:00Z'), v('2026-12-12T15:00:00Z', '2026-12-12T17:00:00Z'),
+      v('2026-12-20T15:00:00Z', '2026-12-20T17:00:00Z'), v('2026-12-13T15:00:00Z', '2026-12-13T17:00:00Z', 'cancelled')], now)).toBe('2026-12-12T15:00:00Z'))
+  it('a visit marked completed early is visited right away', () =>
+    expect(serviceVisits([v('2026-12-15T16:00:00Z', '2026-12-15T18:00:00Z', 'completed')], now)).toEqual({ nextVisit: null, lastVisit: '2026-12-15T16:00:00Z' }))
+  it('the next visit is the earliest not yet over; the last is the latest over; cancelled never counts', () =>
+    expect(serviceVisits([
+      v('2026-12-20T15:00:00Z', '2026-12-20T17:00:00Z'), v('2026-12-15T16:00:00Z', '2026-12-15T18:00:00Z'),
+      v('2026-12-10T15:00:00Z', '2026-12-10T17:00:00Z', 'completed'), v('2026-12-12T15:00:00Z', '2026-12-12T17:00:00Z', 'completed'),
+      v('2026-12-14T15:00:00Z', '2026-12-14T17:00:00Z', 'cancelled'), v('2026-12-01T15:00:00Z', '2026-12-30T17:00:00Z', 'cancelled'),
+    ], now)).toEqual({ nextVisit: '2026-12-15T16:00:00Z', lastVisit: '2026-12-12T15:00:00Z' }))
+  it('no visits at all', () => expect(serviceVisits([], now)).toEqual({ nextVisit: null, lastVisit: null }))
+  it('says the day in Arizona', () => expect(visitedLabel('2026-12-13T05:00:00Z')).toBe('Visited Dec 12'))
 })

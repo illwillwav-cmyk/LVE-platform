@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { JobberStatus } from '@/app/api/jobber/status/route'
 import { PHOENIX } from '@/lib/az-clock'
+import { jobberDataAsOf } from '@/lib/jobber/freshness'
 import { runJobsImport, type ImportPage, type ImportPhase, type ImportProgress } from '@/lib/jobber/import-loop'
 import { invalidateCatalogue } from '@/lib/library'
 import { LoadError } from '@/components/load-error'
@@ -84,6 +85,7 @@ export function JobberTab() {
   }
   if (load.isError && !s) return <LoadError what="the Jobber connection" onRetry={() => load.refetch()} />
   if (!s) return null
+  const fresh = jobberDataAsOf(s)
 
   return (
     <div className="flex min-w-0 flex-col gap-4 text-sm max-sm:text-base">
@@ -94,6 +96,15 @@ export function JobberTab() {
         {s.connected ? <>Connected to <strong>{s.accountName}</strong></> : 'Not connected'}
         {s.needsReauth && <span className="text-destructive"> — Jobber needs to be reconnected</span>}
       </p>
+      {s.connected && (
+        <p className={fresh.stale ? 'text-destructive' : 'text-ink-muted'}>
+          {fresh.asOf ? `Jobber jobs and customers as of ${when(fresh.asOf)}` : 'Jobber jobs and customers not fully imported yet'}
+          {' · '}Syncs on its own every 15 minutes from 6 am to 6 pm, and overnight.
+          <span className="block text-ink-muted">
+            Job details (time and costs) last fully read {when(fresh.detailsAsOf)}. They are read a few jobs at a time, so a full pass takes a few days.
+          </span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => setConfirming(true)}>
           Import items from Jobber

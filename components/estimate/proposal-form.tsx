@@ -1,12 +1,13 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Upload } from 'lucide-react'
+import { ExternalLink, TriangleAlert, Upload } from 'lucide-react'
+import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { sendProposal, type SendResult } from '@/app/(app)/actions'
-import { EstimateCheckWarnings } from '@/components/estimate/check-warnings'
 import { EmailProposalDialog, emailSetUpQuery, ProposalEmailLog } from '@/components/estimate/email-proposal'
+import { useChecks } from '@/components/estimate/use-checks'
 import { ProposalView } from '@/components/estimate/proposal-view'
 import { LoadError } from '@/components/load-error'
 import { Button } from '@/components/ui/button'
@@ -15,12 +16,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { PHOENIX, phoenixToday } from '@/lib/az-clock'
+import type { CheckResult } from '@/lib/checks'
 import type { Database } from '@/lib/database.types'
 import type { EstimateData } from '@/lib/estimate-data'
 import type { LabourClassRow } from '@/lib/library'
 import { optimisticMutationOptions, useOptimisticData } from '@/lib/optimistic'
 import type { EstimateTotals } from '@/lib/pricing'
 import { buildProposalSnapshot, fetchProposalParts, needsParts, presets, resolveShow, type PriceDisplay, type ProposalShow, type ProposalSnapshot } from '@/lib/proposal'
+import { sendGate } from '@/lib/proposal-send-checks'
 import { createClient } from '@/lib/supabase/client'
 
 type ProposalRow = Database['public']['Tables']['proposals']['Row']
@@ -91,12 +94,14 @@ const when = (at: string | null) => (at ? new Date(at).toLocaleString([], { time
 type Wording = { priceDisplay: PriceDisplay; options?: unknown; scope: string; inclusions: string; exclusions: string; terms: string }
 
 // A project passes `preview` (its phases priced) instead of `totals`, and `send`/`onSent` for its own send.
-export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview, send: sendWith, onSent }: {
+// `onFix` takes a check's Fix from the Send box to the line it names.
+export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview, send: sendWith, onSent, onFix }: {
   data: EstimateData; totals?: EstimateTotals; classes?: LabourClassRow[]
   onAddExtraLabour?: (hours: number, label?: string, classId?: string) => void
   preview?: (p: Wording, company: ProposalSnapshot['company'], today: string) => ProposalSnapshot | null
   send?: (opts: { confirmWarnings: boolean; today: string }) => Promise<SendResult>
   onSent?: () => void
+  onFix?: (r: CheckResult) => void
 }) {
   const [extraHours, setExtraHours] = useState('2')
   const [extraLabel, setExtraLabel] = useState('Additional Labor')
@@ -157,12 +162,34 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
     scope: { id: JSON.stringify(['estimate-edit', id]) },
   })
 
-  const [confirmCount, setConfirmCount] = useState<number | null>(null)
+  // The Send box: $0 lines and open money checks (audit #5). `email`: Send anyway goes on to the email window.
+  const [gate, setGate] = useState<{ zero: number; money: CheckResult[]; email: boolean } | null>(null)
+  // A project passes no totals: its phases are checked in their own editors.
+  const checks = useChecks(totals && data, totals)
+  const checksLoading = !!totals && checks.status === 'loading'
   // Email proposal: shown only when email is set up, and not for a project (its link can't be signed online).
   const { data: emailReady } = useQuery({ ...emailSetUpQuery, enabled: !sendWith })
   const canEmail = !!emailReady && !sendWith
-  const [emailAfterSend, setEmailAfterSend] = useState(false)
   const [emailing, setEmailing] = useState(false)
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const refresh = () => Promise.all([['estimate', id], queryKey, ['estimates']].map((k) => queryClient.invalidateQueries({ queryKey: k })))
+  // Locks and publishes only when Send email is pressed in the email window (audit #1), so Cancel leaves the bid open.
+  const publish = async () => {
+    const r = await sendProposal(id, { confirmWarnings: emailConfirmed, today: phoenixToday() })
+    if (r.ok) await refresh()
+    return r
+  }
+  const go = (email: boolean, confirmed: boolean) => {
+    setGate(null)
+    if (!email) return send.mutate(confirmed)
+    setEmailConfirmed(confirmed)
+    setEmailing(true)
+  }
+  const start = (email: boolean) => {
+    const g = totals && sendGate(totals, checks.results)
+    if (g) setGate({ ...g, email })
+    else go(email, false)
+  }
   const send = useMutation({
     scope: { id: JSON.stringify(['estimate-edit', id]) },
     // The sender's date, as in the preview, so the customer's copy is dated the day it was sent here.
@@ -171,26 +198,22 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
       return sendWith ? sendWith(opts) : sendProposal(id, opts)
     },
     onSuccess: async (r) => {
-      setConfirmCount(null)
-      if ('needsConfirm' in r) return setConfirmCount(r.needsConfirm)
+      setGate(null)
+      if ('needsConfirm' in r) return setGate({ zero: r.needsConfirm, money: [], email: false })
       if (!r.ok) return void toast.error(r.message)
-      if (emailAfterSend) {
-        setEmailing(true)
-      } else {
-        // Lock and download: the version is locked by the send; the customer's PDF downloads (it records no view) and
-        // the link is still made and copied.
-        const a = document.createElement('a')
-        a.href = `${new URL(r.url).pathname}/pdf`
-        a.download = ''
-        a.click()
-        try {
-          await navigator.clipboard.writeText(r.url)
-          toast.success('Locked. The PDF is downloading and the link is copied.')
-        } catch {
-          toast.success('Locked. The PDF is downloading; copy the link below.')
-        }
+      // Lock and download: the version is locked by the send; the customer's PDF downloads (it records no view) and
+      // the link is still made and copied.
+      const a = document.createElement('a')
+      a.href = `${new URL(r.url).pathname}/pdf`
+      a.download = ''
+      a.click()
+      try {
+        await navigator.clipboard.writeText(r.url)
+        toast.success('Locked. The PDF is downloading and the link is copied.')
+      } catch {
+        toast.success('Locked. The PDF is downloading; copy the link below.')
       }
-      await Promise.all([['estimate', id], queryKey, ['estimates']].map((k) => queryClient.invalidateQueries({ queryKey: k })))
+      await refresh()
       onSent?.()
     },
     onError: () => toast.error('Couldn’t send the proposal'),
@@ -214,6 +237,13 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
   const show = proposal && resolveShow(proposal.price_display, proposal.options)
   const options = (proposal?.options ?? {}) as Record<string, boolean | string>
   const save = (patch: Edit) => !readOnly && mutate(patch)
+  // Said where Send is, so nobody thinks a Lock and download bid gets follow-ups.
+  const noEmail = !sendWith && emailReady === false && (
+    <p className="text-sm text-muted-foreground">
+      Email isn’t set up in LVE yet, so LVE can’t email this proposal or send its day 3 and day 7 follow-ups. Lock and download, then send the PDF and link yourself.{' '}
+      <Link className="underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" href="/settings/email-setup">How to set it up</Link>
+    </p>
+  )
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -237,20 +267,22 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
                 <ProposalEmailLog estimateId={id} remindersOn={data.estimate.reminders_on} />
               </>
             )}
+            {noEmail}
           </section>
         ) : data.isCurrent && (
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap gap-2">
               {canEmail && (
-                <Button className="h-11 sm:h-8" disabled={readOnly || send.isPending} onClick={() => { setEmailAfterSend(true); send.mutate(false) }}>
+                <Button className="h-11 sm:h-8" disabled={readOnly || send.isPending || checksLoading} onClick={() => start(true)}>
                   Email proposal
                 </Button>
               )}
-              <Button className="h-11 sm:h-8" variant={canEmail ? 'outline' : 'default'} disabled={readOnly || send.isPending}
-                onClick={() => { setEmailAfterSend(false); send.mutate(false) }}>
+              <Button className="h-11 sm:h-8" variant={canEmail ? 'outline' : 'default'} disabled={readOnly || send.isPending || checksLoading}
+                onClick={() => start(false)}>
                 Lock and download
               </Button>
             </div>
+            {noEmail}
           </div>
         )}
         {!sent && version.locked_at && (
@@ -279,6 +311,7 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
             </div>
             <p className="text-xs text-muted-foreground">
               {jobberQuoteUrl ? 'Rewrites the Jobber quote to match this estimate; if it was already sent, makes a new Draft instead (never auto-sent).' : 'Creates a Draft quote in Jobber using your current proposal layout (never auto-sent).'}
+              {sent ? ' The quote message carries the LVE sign link, so views still count here.' : ' Lock the proposal first to put its LVE sign link in the quote message.'}
             </p>
             <Button
               type="button"
@@ -485,21 +518,38 @@ export function ProposalForm({ data, totals, classes, onAddExtraLabour, preview,
         </div>
       )}
 
-      {emailing && <EmailProposalDialog estimate={data.estimate} onClose={() => setEmailing(false)} />}
+      {emailing && <EmailProposalDialog estimate={data.estimate} publish={sent ? undefined : publish} onClose={() => setEmailing(false)} />}
 
-      <Dialog open={confirmCount !== null} onOpenChange={(o) => !o && setConfirmCount(null)}>
-        <DialogContent>
+      <Dialog open={gate !== null} onOpenChange={(o) => !o && setGate(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Send with $0.00 lines?</DialogTitle>
+            <DialogTitle>{gate?.money.length ? 'Check the money before sending' : 'Send with $0.00 lines?'}</DialogTitle>
           </DialogHeader>
-          <p className="text-sm">
-            {confirmCount} {confirmCount === 1 ? 'line has' : 'lines have'} no cost or no labor rate and will be included at $0.00. Send anyway?
-          </p>
-          {/* Rules 21 and 22 are the sentence above. A project passes no totals: its phases are checked in their own editors. */}
-          {totals && <div className="text-sm"><EstimateCheckWarnings data={data} totals={totals} skip={[21, 22]} /></div>}
+          {!!gate?.zero && (
+            <p className="text-sm">
+              {gate.zero} {gate.zero === 1 ? 'line has' : 'lines have'} no cost or no labor rate and will be included at $0.00.
+            </p>
+          )}
+          {/* Only the money checks (rules 23-26): the rest stay in the Checks panel, so this box is worth reading. */}
+          {!!gate?.money.length && (
+            <section aria-label="Open checks" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <p className="font-medium">Open checks</p>
+              <ul className="mt-1 flex flex-col gap-2">
+                {gate.money.map((r) => (
+                  <li key={r.key} className="flex flex-wrap items-center gap-2">
+                    <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1 break-words">{r.message}</span>
+                    {onFix && r.fix && (
+                      <Button size="sm" variant="outline" className="h-11 sm:h-8" onClick={() => { setGate(null); onFix(r) }}>Fix</Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmCount(null)}>Cancel</Button>
-            <Button disabled={send.isPending} onClick={() => send.mutate(true)}>Send anyway</Button>
+            <Button variant="outline" className="h-11 sm:h-9" onClick={() => setGate(null)}>Cancel</Button>
+            <Button className="h-11 sm:h-9" disabled={send.isPending} onClick={() => gate && go(gate.email, true)}>Send anyway</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

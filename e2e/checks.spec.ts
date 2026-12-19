@@ -165,10 +165,28 @@ test('the send box lists open checks and still sends', async ({ page }) => {
   await page.getByRole('button', { name: 'Lock and download' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Send with $0.00 lines?' })).toBeVisible()
-  await expect(openChecksBox(page).getByRole('listitem').filter({ hasText: 'Camera: 4 of 4 without a cable run' })).toBeVisible()
-  await expect(openChecksBox(page)).not.toContainText('Costs nothing')
+  // Only money checks (rules 23-26) go in the send box; the open cable-run check stays in the Checks panel.
+  await expect(openChecksBox(page)).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Send anyway' }).click()
   await expect(page.getByLabel('Status')).toContainText(/sent/i)
+})
+
+test('the send box stops for a money check and Fix goes to the line', async ({ page }) => {   // audit #5
+  await page.goto('/login')
+  await signIn(page)
+  await newEstimate(page, 'Money box')
+  await addLine(page, 'Cat6', /Cat6 plenum/, '10')    // under 50 ft of cable: per box or per foot? (rule 26)
+
+  await page.getByRole('tab', { name: 'Proposal' }).click()
+  await page.getByRole('button', { name: 'Lock and download' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Check the money before sending' })).toBeVisible()
+  const check = openChecksBox(page).getByRole('listitem').filter({ hasText: 'Cable quantity under 50 ft: per box or per foot?' })
+  await expect(check).toBeVisible()
+  await check.getByRole('button', { name: 'Fix' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('row', { name: /Cat6 plenum/ }).locator('[col-id="quantity"].ag-cell-focus')).toBeVisible()
+  await expect(page.getByLabel('Status')).not.toContainText(/sent/i)
 })
 
 test('the accept box lists open checks and still accepts', async ({ page }) => {

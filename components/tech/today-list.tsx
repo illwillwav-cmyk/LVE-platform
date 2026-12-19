@@ -86,6 +86,7 @@ export function NowCard({ card, me, openEntry, now, compact = false, className }
           {card.contact && !card.phone ? <span className="break-words text-ink-muted">{card.contact}</span> : null}
           {card.scheduleId && me && !compact ? <Crew scheduleId={card.scheduleId} /> : null}
         </Link>
+        {!compact ? <VisitNotes card={card} className="mx-4 mb-3" /> : null}
         {!compact ? (
           <div className="grid grid-cols-2 gap-2 px-4 pb-4">
             {card.current ? (
@@ -116,6 +117,18 @@ export function NowCard({ card, me, openEntry, now, compact = false, className }
         ) : null}
       </div>
     </Section>
+  )
+}
+
+// The office's visit label and dispatch notes (gate code, lift, what to bring). Nothing when they left neither.
+export function VisitNotes({ card, className = '' }: { card: Pick<TodayCard, 'visitLabel' | 'notes'>; className?: string }) {
+  if (!card.visitLabel && !card.notes) return null
+  return (
+    <div role="note" aria-label="Notes from the office" className={`flex flex-col gap-0.5 rounded-lg bg-navy-50 px-3 py-2 text-base text-ink ${className}`}>
+      <p className="text-sm font-semibold text-ink-muted">From the office</p>
+      {card.visitLabel ? <p className="font-semibold break-words">{card.visitLabel}</p> : null}
+      {card.notes ? <p className="break-words whitespace-pre-wrap">{card.notes}</p> : null}
+    </div>
   )
 }
 

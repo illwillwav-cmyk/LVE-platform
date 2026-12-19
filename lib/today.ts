@@ -17,6 +17,8 @@ export interface TodayCard {
   phone: string | null
   contact: string
   current: boolean
+  visitLabel: string   // the visit's own title, blank when it only repeats the job's
+  notes: string        // the office's dispatch notes (gate code, lift, what to bring); only my own visits reach the phone
 }
 
 // Extracts a 10- or 11-digit phone number with any separators from free-form contact text, else null.
@@ -54,6 +56,8 @@ function cardFromJob(job: MyJobCard, current: boolean): TodayCard {
     phone: phoneFrom(contact),
     contact,
     current,
+    visitLabel: '',
+    notes: '',
   }
 }
 
@@ -72,6 +76,8 @@ function cardFromVisit(v: ScheduleVisit, fallbackJob: MyJobCard | undefined, cur
     phone: phoneFrom(contact),
     contact,
     current,
+    visitLabel: v.title.trim() === j.title.trim() ? '' : v.title.trim(),
+    notes: v.notes.trim(),
   }
 }
 
@@ -145,6 +151,11 @@ export function todayCards(
   const route = [...todayEarliest.values()].map((v) => cardFromVisit(v, jobsById.get(v.job!.id), v.job!.id === openJobId))
 
   return { now: nowCard, later, tomorrow, otherJobs, route }
+}
+
+// The job page's visit: today's (Now or Later), else tomorrow's.
+export function jobVisitCard(g: { now: TodayCard | null; later: TodayCard[]; tomorrow: TodayCard[] }, jobId: string): TodayCard | null {
+  return [g.now, ...g.later, ...g.tomorrow].find((c) => c?.jobId === jobId) ?? null
 }
 
 // "Good morning" before noon, "Good afternoon" before 5 pm, else "Good evening", on Arizona's clock.

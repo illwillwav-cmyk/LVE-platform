@@ -6,9 +6,10 @@ import { fetchJobCosts, type JobCost } from '@/lib/job-costing'
 import { setupProgress } from '@/lib/job-setup'
 import { formatCents, formatHoursShort } from '@/lib/money'
 import { fetchAll } from '@/lib/paging'
+import { BILLING_LABELS, missedLabel, missedVisit, serviceVisits, visitedLabel, type CallVisit, type ServiceBilling } from '@/lib/service-calls'
 import { elapsedLabel, isStale } from '@/lib/time'
 
-export type HomeRowKind = 'signed' | 'request' | 'problem' | 'material' | 'review' | 'checkout' | 'setup' | 'service_call' | 'bid_due' | 'follow_up' | 'catalog' | 'over_budget' | 'to_invoice'
+export type HomeRowKind = 'signed' | 'request' | 'problem' | 'material' | 'review' | 'checkout' | 'setup' | 'order_material' | 'service_call' | 'visited' | 'bid_due' | 'follow_up' | 'catalog' | 'over_budget' | 'to_invoice'
 
 export interface HomeRow {
   kind: HomeRowKind
@@ -18,7 +19,7 @@ export interface HomeRow {
   detail: string
   at: string | null
   href: string
-  action: 'Accept' | 'Open' | 'Mark ordered' | 'Review' | 'Fix time' | 'Finish setup' | 'Open estimate' | 'Review items' | 'Open costs' | 'Schedule visit' | 'Mark invoiced'
+  action: 'Accept' | 'Open' | 'Mark ordered' | 'Review' | 'Fix time' | 'Finish setup' | 'Open estimate' | 'Review items' | 'Open costs' | 'Schedule visit' | 'Mark invoiced' | 'Complete call' | 'Order material'
 }
 
 // A service call that is open (for Call to schedule) or complete and still To invoice.
@@ -28,6 +29,7 @@ export interface HomeServiceJobRow extends HomeJobRef {
   customer_name: string
   service_billing: string | null
   visitStatuses: string[]
+  visits?: CallVisit[]   // with times: a call whose visits are all over is Visited
 }
 
 export interface HomeJobRef {
@@ -94,6 +96,9 @@ export interface HomeEstimateRow {
   value_cents: number
   accepted_at: string | null
   created_at: string
+  follow_up_on?: string | null   // Followed up: no Follow up row before this day
+  follow_up_note?: string
+  follow_up_at?: string | null   // when Followed up was last saved: a snooze from before the current send is stale
 }
 
 export interface HomeProposalRow {
@@ -125,6 +130,7 @@ export interface HomeSetupJobRow extends HomeJobRef {
   unordered: number
   hasVisit: boolean
   hasCheckin?: boolean
+  nextVisit?: string | null   // start of the earliest live visit not yet over
 }
 
 export interface HomeCatalogLineRow {
@@ -162,7 +168,7 @@ export interface HomeRequestRow {
 export const HOME_CAP = 10
 export const officeHomeKey = ['home', 'office'] as const
 
-const KIND_ORDER: HomeRowKind[] = ['signed', 'request', 'problem', 'material', 'review', 'checkout', 'setup', 'service_call', 'bid_due', 'follow_up', 'catalog', 'over_budget', 'to_invoice']
+const KIND_ORDER: HomeRowKind[] = ['signed', 'request', 'problem', 'material', 'review', 'checkout', 'setup', 'order_material', 'service_call', 'visited', 'bid_due', 'follow_up', 'catalog', 'over_budget', 'to_invoice']
 const PHOENIX_TZ = 'America/Phoenix'
 const DAY_MS = 86_400_000
 export { addCalendarDays, phoenixDay }
@@ -212,6 +218,9 @@ function estRowLabel(est: Pick<HomeEstimateRow, 'estimate_number' | 'title'>): s
   const num = est.estimate_number !== null ? `E-${est.estimate_number}` : 'Estimate'
   return est.title ? `${num} ${est.title}` : num
 }
+
+// The day a Followed up snooze ends: today in Arizona plus `days`.
+export const snoozeDay = (now: Date, days: number) => addCalendarDays(phoenixDay(now), days)
 
 export function agoLabel(iso: string | null, now: Date): string {
   if (!iso) return ''
@@ -297,15 +306,23 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
     })
   }
 
-  // 5. Active jobs that still need setup
+  // 5. Active jobs that still need setup. Once a visit is booked or work has started, material not ordered is its own
+  // row (with when the crew goes), so the setup row leaves Material out.
   for (const job of input.setupJobs) {
     if (job.status !== 'active') continue
+    const orderRow = (job.hasVisit || !!job.hasCheckin) && job.unordered > 0 && !job.setup_hidden.includes('material')
+    if (orderRow) {
+      const items = `${job.unordered} ${job.unordered === 1 ? 'item' : 'items'} not ordered`
+      const when = job.nextVisit ? ` · ${job.hasCheckin ? 'next' : 'first'} visit ${formatDayShort(phoenixDay(new Date(job.nextVisit)))}` : ''
+      rows.push({ kind: 'order_material', id: job.id, urgent: false, label: jobRowLabel(job), detail: items + when,
+        at: job.created_at, href: `/jobs/${job.id}?tab=materials`, action: 'Order material' })
+    }
     const p = setupProgress({
       job: {
         site_address: job.site_address,
         site_contact: job.site_contact,
         scope_of_work: job.scope_of_work,
-        setup_hidden: job.setup_hidden,
+        setup_hidden: orderRow ? [...job.setup_hidden, 'material'] : job.setup_hidden,
       },
       tasks: job.tasks,
       printCount: job.printCount,
@@ -363,15 +380,16 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
       })
     }
 
-    if ((est.status === 'sent' || est.status === 'viewed') && est.current_version_id && !decidedProjects.has(est.id)) {
-      const prop = proposalsByVersion.get(est.current_version_id)
+    const prop = est.current_version_id ? proposalsByVersion.get(est.current_version_id) : undefined
+    const snoozed = !!est.follow_up_on && est.follow_up_on > today && !(est.follow_up_at && prop?.sent_at && Date.parse(est.follow_up_at) < Date.parse(prop.sent_at))
+    if ((est.status === 'sent' || est.status === 'viewed') && est.current_version_id && !decidedProjects.has(est.id) && !snoozed) {
       if (prop?.sent_at && new Date(prop.sent_at).getTime() <= threeDaysAgoMs) {
         rows.push({
           kind: 'follow_up',
           id: est.id,
           urgent: false,
           label: estRowLabel(est),
-          detail: `sent ${agoLabel(prop.sent_at, now)} with no decision`,
+          detail: [`sent ${agoLabel(prop.sent_at, now)} with no decision`, est.follow_up_note?.trim()].filter(Boolean).join(' · '),
           at: prop.sent_at,
           href: `/estimates/${est.id}`,
           action: 'Open estimate',
@@ -430,13 +448,26 @@ export function officeHomeRows(input: OfficeHomeInput, now: Date): HomeRow[] {
     })
   }
 
-  // 10 & 11. Service calls: one with no live visit is Call to schedule; a complete one still To invoice is To invoice.
-  // Warranty, No charge and Invoiced calls never show.
+  // 10 & 11. Service calls: one with no live visit is Call to schedule; one whose visits are all over is Visited,
+  // complete the call (with the billing it will get); a complete one still To invoice is To invoice.
+  // Warranty, No charge and Invoiced calls never show once complete.
   for (const j of input.serviceJobs ?? []) {
     const label = j.customer_name ? `${jobLabel(j.job_number, j.phase_no)} ${j.customer_name}` : jobLabel(j.job_number, j.phase_no)
-    if (j.status === 'active' && !j.visitStatuses.some((v) => v !== 'cancelled')) {
+    const seen = j.status === 'active' && j.visits ? serviceVisits(j.visits, now) : null
+    const missed = seen && !seen.nextVisit && !seen.lastVisit ? missedVisit(j.visits ?? [], now) : null
+    if (missed) {
+      const billing = BILLING_LABELS[j.service_billing as ServiceBilling] ?? j.service_billing
+      rows.push({ kind: 'visited', id: j.id, urgent: false, label,
+        detail: [j.title, missedLabel(missed), billing && `bills as ${billing}`].filter(Boolean).join(' · '),
+        at: missed, href: `/jobs/${j.id}`, action: 'Complete call' })
+    } else if (j.status === 'active' && (!j.visitStatuses.some((v) => v !== 'cancelled') || (seen && !seen.nextVisit && !seen.lastVisit))) {
       rows.push({ kind: 'service_call', id: j.id, urgent: false, label, detail: j.title, at: j.created_at,
         href: `/jobs/${j.id}?tab=plan&visit=new`, action: 'Schedule visit' })
+    } else if (seen?.lastVisit && !seen.nextVisit) {
+      const billing = BILLING_LABELS[j.service_billing as ServiceBilling] ?? j.service_billing
+      rows.push({ kind: 'visited', id: j.id, urgent: false, label,
+        detail: [j.title, visitedLabel(seen.lastVisit), billing && `bills as ${billing}`].filter(Boolean).join(' · '),
+        at: seen.lastVisit, href: `/jobs/${j.id}`, action: 'Complete call' })
     } else if (j.status === 'complete' && j.service_billing === 'to_invoice') {
       rows.push({ kind: 'to_invoice', id: j.id, urgent: false, label, detail: j.title, at: j.completed_at,
         href: `/jobs/${j.id}`, action: 'Mark invoiced' })
@@ -575,7 +606,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     fetchAll((from, to) =>
       db
         .from('estimates')
-        .select('id, estimate_number, title, status, is_template, is_project, parent_estimate_id, current_version_id, bid_due_date, value_cents, accepted_at, created_at')
+        .select('id, estimate_number, title, status, is_template, is_project, parent_estimate_id, current_version_id, bid_due_date, value_cents, accepted_at, created_at, follow_up:estimate_follow_ups(follow_up_on, note, updated_at)')
         .eq('is_template', false)
         .order('id')
         .range(from, to),
@@ -600,7 +631,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
       db
         .from('jobs')
         .select(`id, job_number, phase_no, title, status, created_at, site_address, site_contact, scope_of_work, setup_hidden,
-          tasks(title, status, task_assignees(user_id)), job_files(kind)`)
+          tasks(title, status, task_assignees(user_id)), job_files(kind), job_schedules(starts_at, ends_at, status)`)
         .eq('status', 'active')
         .eq('kind', 'install')   // a service call has no setup list
         .not('setup_hidden', 'cs', '{all}')   // jobs from before slice 10 never show the list
@@ -623,7 +654,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
       db.from('jobs').select('id, job_number, phase_no, title, status').eq('status', 'active').order('id').range(from, to),
     ).then(async (jobs) => [jobs, await fetchJobCosts(db, jobs.map((j) => j.id))] as const),
     fetchAll((from, to) =>
-      db.from('jobs').select('id, job_number, phase_no, title, status, created_at, completed_at, customer_name, service_billing, job_schedules(status)')
+      db.from('jobs').select('id, job_number, phase_no, title, status, created_at, completed_at, customer_name, service_billing, job_schedules(status, starts_at, ends_at)')
         .eq('kind', 'service').or('status.eq.active,service_billing.eq.to_invoice').order('id').range(from, to),
     ),
     fetchAll((from, to) =>
@@ -648,8 +679,10 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
   }))
 
   const countsByJob = new Map(flowCounts.map((c) => [c.job_id, c]))
-  const setupJobs: HomeSetupJobRow[] = rawSetupJobs.map(({ tasks, job_files, ...rest }) => ({
+  const now = new Date()
+  const setupJobs: HomeSetupJobRow[] = rawSetupJobs.map(({ tasks, job_files, job_schedules, ...rest }) => ({
     ...rest,
+    nextVisit: serviceVisits(job_schedules, now).nextVisit,
     tasks: tasks.map((t) => ({ title: t.title, status: t.status, assigneeCount: t.task_assignees.length })),
     printCount: job_files.length,
     unordered: countsByJob.get(rest.id)?.unordered_count ?? 0,
@@ -668,7 +701,7 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     requests: requests as HomeMaterialRow[],
     reviewTasks,
     openEntries: openEntries as HomeOpenEntryRow[],
-    estimates: estimates as HomeEstimateRow[],
+    estimates: estimates.map(({ follow_up, ...e }) => ({ ...e, follow_up_on: follow_up?.follow_up_on ?? null, follow_up_note: follow_up?.note ?? '', follow_up_at: follow_up?.updated_at ?? null })),
     proposals: proposals as HomeProposalRow[],
     profiles: profiles as HomeProfileRow[],
     setupJobs,
@@ -678,6 +711,24 @@ export async function fetchOfficeHome(db: SupabaseClient<Database>): Promise<Off
     signatures: rawSignatures.map((r) => ({ version_id: r.proposal.version_id, signer_name: r.signer_name, signed_at: r.signed_at })),
     newRequests: newRequests.map((r) => ({ id: r.id, request_number: r.request_number, what_for: r.what_for, created_at: r.created_at,
       who: r.customer?.company_name || r.customer?.name || r.contact_name || 'Unknown caller' })),
-    serviceJobs: rawServiceJobs.map(({ job_schedules, ...j }) => ({ ...j, visitStatuses: job_schedules.map((v) => v.status) })),
+    serviceJobs: rawServiceJobs.map(({ job_schedules, ...j }) => ({ ...j, visitStatuses: job_schedules.map((v) => v.status), visits: job_schedules })),
+  }
+}
+
+// Home's Follow up buttons. Followed up: { follow_up_on, note }. Lost: { status: 'declined', lost_reason }. Undo writes
+// back what was there before. The snooze and the reason live in estimate_follow_ups; the status on the estimate.
+export type FollowUpPatch = Partial<Pick<Database['public']['Tables']['estimate_follow_ups']['Insert'], 'follow_up_on' | 'note' | 'lost_reason'>>
+  & { status?: Database['public']['Enums']['estimate_status'] }
+export async function saveFollowUp(db: SupabaseClient<Database>, estimateId: string, { status, ...patch }: FollowUpPatch): Promise<void> {
+  if (Object.keys(patch).length) {
+    const { error } = await db.from('estimate_follow_ups')
+      .upsert({ estimate_id: estimateId, ...patch, updated_at: new Date().toISOString(), updated_by: (await db.auth.getSession()).data.session?.user.id },
+        { onConflict: 'estimate_id' })
+    if (error) throw error
+  }
+  if (status) {
+    const { data, error } = await db.from('estimates').update({ status }).eq('id', estimateId).select('id')
+    if (error) throw error
+    if (!data.length) throw new Error('This estimate no longer exists')
   }
 }

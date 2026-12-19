@@ -96,11 +96,15 @@ export async function POST(request: Request) {
     changeOrder = { no: data.estimate.change_order_no!, jobLabel: jobLabel(job.job_number, job.phase_no) }
   }
 
+  // Only the live proposal's link: the current version, sent or viewed, and a site URL to build it from.
+  const site = process.env.NEXT_PUBLIC_SITE_URL
+  const live = data.version.id === data.estimate.current_version_id && ['sent', 'viewed'].includes(data.estimate.status)
   const payload = buildJobberQuotePayload(
     snapshot,
     customerRes.data.jobber_id,
     propertyRes.data && !isLocal(propertyRes.data) ? propertyRes.data.jobber_id : null, // a site added in LVE isn't in Jobber
     changeOrder,
+    site && live && prop?.token && prop.sent_at ? `${site}/p/${prop.token}` : undefined,
   )
 
   try {

@@ -148,3 +148,13 @@ it('api-1: keeps enough unit price decimals that quantity x unit price is the LV
   for (const l of buildJobberQuotePayload(snap, 'c', null).lineItems.filter((x) => !x.textOnly))
     expect(Math.round(l.quantity * l.unitPrice * 100)).toBe(l.quantity === 1000 ? 134356 : 987654)
 })
+
+describe('the LVE sign link in the Jobber message (audit #1)', () => {
+  it('puts the link to review and sign in the message when the proposal has one', () => {
+    const { message } = buildJobberQuotePayload(baseSnapshot, 'c', 'p', undefined, 'https://lve.example/p/tok')
+    expect(message).toContain('Review and sign online: https://lve.example/p/tok')
+    expect(message).toContain('LVE Estimate: E-1002 v6')
+  })
+  it('leaves it out when there is no link yet', () =>
+    expect(buildJobberQuotePayload(baseSnapshot, 'c', 'p').message).not.toContain('sign online'))
+})

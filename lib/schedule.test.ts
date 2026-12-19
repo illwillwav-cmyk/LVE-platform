@@ -45,11 +45,17 @@ describe('open-job-number & GPS helpers', () => {
 
 describe('visit task links', () => {
   // A hand-rolled fake: records every write, answers each with no error.
-  function fake() {
+  // `reads[table]` answers a select; rpc calls are recorded.
+  function fake(reads: Record<string, unknown[]> = {}) {
     const calls: unknown[] = []
     const row = { id: 'v1', job_id: 'j1' }
     const db = {
+      rpc: async (fn: string, args: unknown) => { calls.push(['rpc', fn, args]); return { data: null, error: null } },
       from: (table: string) => ({
+        select: () => {
+          const res = { data: reads[table] ?? [], error: null }
+          return { in: async () => res, eq: () => Object.assign(Promise.resolve(res), { neq: async () => res }) }
+        },
         insert: (rows: unknown) => {
           calls.push([table, 'insert', rows])
           return Object.assign(Promise.resolve({ error: null }), { select: () => ({ single: async () => ({ data: row, error: null }) }) })
@@ -91,6 +97,67 @@ describe('visit task links', () => {
     expect(calls.filter((c) => (c as string[])[0] === 'job_schedule_tasks')).toEqual([['job_schedule_tasks', 'delete', 'v1', 'other jobs']])
     expect(calls.findIndex((c) => (c as string[])[1] === 'update')).toBeGreaterThan(
       calls.findIndex((c) => (c as string[])[0] === 'job_schedule_tasks'))
+  })
+})
+
+describe('saving a visit gives its ticked tasks to the crew (as a Look-ahead drag does)', () => {
+  function fake(reads: Record<string, unknown[]>) {
+    const calls: unknown[][] = []
+    const row = { id: 'v1', job_id: 'j1' }
+    const db = {
+      rpc: async (fn: string, args: unknown) => { calls.push(['rpc', fn, args]); return { data: null, error: null } },
+      from: (table: string) => ({
+        select: () => {
+          const res = { data: reads[table] ?? [], error: null }
+          return { in: async () => res, eq: () => Object.assign(Promise.resolve(res), { neq: async () => res }) }
+        },
+        insert: () => Object.assign(Promise.resolve({ error: null }), { select: () => ({ single: async () => ({ data: row, error: null }) }) }),
+        update: () => ({ eq: () => ({ select: () => ({ single: async () => ({ data: row, error: null }) }) }) }),
+        delete: () => ({ eq: () => Object.assign(Promise.resolve({ error: null }), { neq: async () => ({ error: null }) }) }),
+      }),
+    } as unknown as SupabaseClient<Database>
+    return { db, rpcs: () => calls.filter((c) => c[0] === 'rpc').map((c) => [c[1], c[2]]) }
+  }
+  const input = { jobId: 'j1', title: 'Day 1', notes: '', startAt: '2026-11-30T14:00:00Z', endAt: '2026-11-30T18:00:00Z', assigneeIds: ['u1', 'u2'] }
+  const tasks = [
+    { id: 't1', status: 'todo', task_assignees: [] },
+    { id: 't2', status: 'todo', task_assignees: [{ user_id: 'u1' }] },   // u1 already has it
+    { id: 't3', status: 'done', task_assignees: [] },                    // finished work keeps its people
+  ]
+
+  it('create: each person on the crew gets each open ticked task they lack, in one apply_look_ahead_move call', async () => {
+    const { db, rpcs } = fake({ tasks })
+    await createScheduleVisit(db, { ...input, taskIds: ['t1', 't2', 't3'] })
+    expect(rpcs()).toEqual([['apply_look_ahead_move', {
+      p_visit_id: 'v1', p_starts_at: null, p_ends_at: null, p_add_people: [], p_remove_people: [],
+      p_add_tasks: [{ taskId: 't1', userId: 'u1' }, { taskId: 't1', userId: 'u2' }, { taskId: 't2', userId: 'u2' }], p_remove_tasks: [],
+    }]])
+  })
+  it('update with no task change gives the linked tasks only to people new on the visit', async () => {
+    // u1 was already on it: whatever the office changed on u1's tasks since stays changed
+    const { db, rpcs } = fake({ tasks, job_schedule_tasks: [{ task_id: 't1' }], job_schedule_assignees: [{ user_id: 'u1' }] })
+    await updateScheduleVisit(db, 'v1', input)
+    expect(rpcs()).toMatchObject([['apply_look_ahead_move', { p_add_tasks: [{ taskId: 't1', userId: 'u2' }] }]])
+  })
+  it('update that changes the ticks gives them to the whole crew', async () => {
+    const { db, rpcs } = fake({ tasks, job_schedule_assignees: [{ user_id: 'u1' }, { user_id: 'u2' }] })
+    await updateScheduleVisit(db, 'v1', { ...input, taskIds: ['t1'] })
+    expect(rpcs()).toMatchObject([['apply_look_ahead_move', { p_add_tasks: [{ taskId: 't1', userId: 'u1' }, { taskId: 't1', userId: 'u2' }] }]])
+  })
+  it('no ticks (and the board\'s quick-add) give the crew every open unassigned task on the job, as a drag does', async () => {
+    const jobTasks = [{ id: 't5', task_assignees: [] }, { id: 't6', task_assignees: [{ user_id: 'x' }] }]
+    for (const taskIds of [[], undefined]) {
+      const { db, rpcs } = fake({ tasks: jobTasks })
+      await createScheduleVisit(db, { ...input, taskIds })
+      expect(rpcs()).toMatchObject([['apply_look_ahead_move', { p_add_tasks: [{ taskId: 't5', userId: 'u1' }, { taskId: 't5', userId: 'u2' }] }]])
+    }
+  })
+  it('nothing to give: no call', async () => {
+    const none = fake({ tasks, job_schedule_tasks: [{ task_id: 't1' }], job_schedule_assignees: [{ user_id: 'u1' }, { user_id: 'u2' }] })
+    await createScheduleVisit(none.db, { ...input, assigneeIds: [], taskIds: ['t1'] })
+    await createScheduleVisit(none.db, { ...input, assigneeIds: ['u1'], taskIds: ['t2', 't3'] })
+    await updateScheduleVisit(none.db, 'v1', { ...input, notes: 'typo fixed' })   // same crew, same ticks
+    expect(none.rpcs()).toEqual([])
   })
 })
 

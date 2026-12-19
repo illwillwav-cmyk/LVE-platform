@@ -79,13 +79,14 @@ describe('Material and First visit never trap a job', () => {
     expect(line(i, 'material').hidden).toBe(true)
     expect(line(i, 'visit').hidden).toBe(true)
   })
-  it('a job already in progress (a visit or a check-in) is ready on both', () => {
+  it('a visit or a check-in readies First visit, but Material stays open until ordered or Not needed', () => {
     const checkedIn = { ...emptyInput(), hasCheckin: true }
-    expect(line(checkedIn, 'material').done).toBe(true)
+    expect(line(checkedIn, 'material').done).toBe(false)
     expect(line(checkedIn, 'visit').done).toBe(true)
-    expect(line({ ...emptyInput(), hasVisit: true }, 'material').done).toBe(true)
-    // so a job that was 6 of 6 before release comes back complete, not as a new Set up job row on Home
+    expect(line({ ...emptyInput(), hasVisit: true }, 'material').done).toBe(false)
+    expect(line({ ...emptyInput(), hasVisit: true, unordered: 0 }, 'material').done).toBe(true)
     const before = { ...fullInput(), unordered: 5, hasVisit: false, hasCheckin: true }
-    expect(setupProgress(before).complete).toBe(true)
+    expect(setupProgress(before).complete).toBe(false)
+    expect(setupProgress({ ...before, job: { ...before.job, setup_hidden: ['material'] } }).complete).toBe(true)
   })
 })

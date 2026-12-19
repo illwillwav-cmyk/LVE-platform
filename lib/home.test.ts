@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   HOME_CAP,
   officeHomeRows,
+  saveFollowUp,
   onSiteNow,
   openProblems,
   sentByWeek,
+  snoozeDay,
   thisWeek,
   type OfficeHomeInput,
 } from '@/lib/home'
@@ -371,6 +373,22 @@ describe('service call rows', () => {
     expect(rows(call('a', done), call('w', { ...done, service_billing: 'warranty' }), call('n', { ...done, service_billing: 'no_charge' }),
       call('i', { ...done, service_billing: 'invoiced' })).map((r) => [r.kind, r.id, r.action])).toEqual([['to_invoice', 'a', 'Mark invoiced']])
   })
+  it('a call whose visits are all over is Visited, complete the call, with its billing', () => {
+    const past = { starts_at: '2026-11-26T16:00:00Z', ends_at: '2026-11-26T18:00:00Z', status: 'completed' }
+    const later = { starts_at: '2026-11-30T16:00:00Z', ends_at: '2026-11-30T18:00:00Z', status: 'scheduled' }
+    const r = rows(call('v', { visitStatuses: ['scheduled'], visits: [past] }), call('w', { visitStatuses: ['scheduled', 'scheduled'], visits: [past, later] }),
+      call('x', { visitStatuses: ['scheduled'], visits: [past], service_billing: 'warranty' }))
+    expect(r.map((x) => [x.kind, x.id])).toEqual([['visited', 'v'], ['visited', 'x']])
+    expect(r[0]).toEqual({ kind: 'visited', id: 'v', urgent: false, label: 'J-1100 Sample Dental', detail: 'Camera 4 offline · Visited Nov 26 · bills as To invoice',
+      at: '2026-11-26T16:00:00Z', href: '/jobs/v', action: 'Complete call' })
+    expect(r[1].detail).toBe('Camera 4 offline · Visited Nov 26 · bills as Warranty')
+  })
+  it('a call whose only visit is past with no check-in still asks to be completed, saying nobody checked in', () => {
+    const missed = { starts_at: '2026-11-26T16:00:00Z', ends_at: '2026-11-26T18:00:00Z', status: 'scheduled' }
+    const r = rows(call('m', { visitStatuses: ['scheduled'], visits: [missed] }))
+    expect(r.map((x) => [x.kind, x.id])).toEqual([['visited', 'm']])
+    expect(r[0].detail).toContain('Visit Nov 26, no check-in')
+  })
   it('Call to schedule sorts after setup and To invoice last', () =>
     expect(rows(call('t', { status: 'complete', completed_at: '2026-11-27T16:00:00Z' }), call('s')).map((r) => r.kind)).toEqual(['service_call', 'to_invoice']))
 })
@@ -532,7 +550,7 @@ describe('thisWeek & onSiteNow', () => {
       },
     ]
     const rows = officeHomeRows(input, NOW)
-    expect(rows).toHaveLength(1)
+    expect(rows.map((r) => [r.kind, r.id])).toEqual([['setup', 'j-inc'], ['order_material', 'j-going']])
     expect(rows[0]).toMatchObject({
       kind: 'setup',
       id: 'j-inc',
@@ -655,6 +673,53 @@ describe('thisWeek & onSiteNow', () => {
   })
 })
 
+describe('Order material after the visit is booked', () => {
+  const job = (o: Partial<OfficeHomeInput['setupJobs'][number]> = {}): OfficeHomeInput['setupJobs'][number] => ({
+    id: 'j43', job_number: 1043, phase_no: null, title: 'Clinic', status: 'active', created_at: '2026-11-20T12:00:00Z',
+    site_address: '1 Main', site_contact: 'Pat', scope_of_work: 'Cams', setup_hidden: [],
+    tasks: [{ title: 'Cams', status: 'todo', assigneeCount: 1 }], printCount: 1, unordered: 6, hasVisit: true,
+    nextVisit: '2026-12-03T15:00:00Z', ...o,
+  })
+  const rows = (...jobs: OfficeHomeInput['setupJobs']) => officeHomeRows({ ...emptyInput(), setupJobs: jobs }, NOW)
+  it('a booked job with lines not ordered says how many and when the crew goes', () => {
+    expect(rows(job())).toEqual([{ kind: 'order_material', id: 'j43', urgent: false, label: 'J-1043 Clinic',
+      detail: '6 items not ordered · first visit Thu, Dec 3', at: '2026-11-20T12:00:00Z', href: '/jobs/j43?tab=materials', action: 'Order material' }])
+    expect(rows(job({ unordered: 1, hasCheckin: true }))[0].detail).toBe('1 item not ordered · next visit Thu, Dec 3')
+    expect(rows(job({ nextVisit: null }))[0].detail).toBe('6 items not ordered')
+  })
+  it('goes once it is all ordered or marked Not needed; the setup row never doubles it', () => {
+    expect(rows(job({ unordered: 0 }))).toEqual([])
+    expect(rows(job({ setup_hidden: ['material'] }))).toEqual([])
+    expect(rows(job({ printCount: 0 })).map((r) => [r.kind, r.detail])).toEqual([['setup', 'Ready 7 of 8'], ['order_material', '6 items not ordered · first visit Thu, Dec 3']])
+  })
+  it('before a visit is booked the setup row covers it', () =>
+    expect(rows(job({ hasVisit: false, nextVisit: null })).map((r) => r.kind)).toEqual(['setup']))
+})
+
+describe('Follow up snooze', () => {
+  const est = (o: Partial<OfficeHomeInput['estimates'][number]> = {}): OfficeHomeInput['estimates'][number] => ({
+    id: 'e1', estimate_number: 1007, title: 'Desert Clinic', status: 'sent', is_template: false, parent_estimate_id: null,
+    current_version_id: 'v1', bid_due_date: null, value_cents: 0, accepted_at: null, created_at: '2026-11-01T00:00:00Z', ...o,
+  })
+  const rows = (e: OfficeHomeInput['estimates'][number]) =>
+    officeHomeRows({ ...emptyInput(), estimates: [e], proposals: [{ version_id: 'v1', sent_at: '2026-11-17T17:00:00Z' }] }, NOW)
+  it('a follow-up snoozed to a later day is hidden until that day, then shows with its note', () => {
+    expect(rows(est({ follow_up_on: '2026-11-28', follow_up_note: 'Called, check Friday' }))).toEqual([])
+    expect(rows(est({ follow_up_on: '2026-11-27', follow_up_note: 'Called, check Friday' }))[0].detail)
+      .toBe('sent 10 d ago with no decision · Called, check Friday')
+    expect(rows(est({ follow_up_on: null, follow_up_note: '' }))[0].detail).toBe('sent 10 d ago with no decision')
+  })
+  it('a snooze set before the current proposal was sent is ignored (a revised bid starts its own clock)', () => {
+    expect(rows(est({ follow_up_on: '2026-11-28', follow_up_at: '2026-11-16T17:00:00Z' }))).toHaveLength(1)
+    expect(rows(est({ follow_up_on: '2026-11-28', follow_up_at: '2026-11-18T17:00:00Z' }))).toEqual([])
+  })
+  it('a bid marked Lost (declined) is gone', () => expect(rows(est({ status: 'declined' }))).toEqual([]))
+  it('snoozeDay counts calendar days in Arizona', () => {
+    expect(snoozeDay(NOW, 3)).toBe('2026-11-30')
+    expect(snoozeDay(new Date('2026-11-28T06:00:00Z'), 7)).toBe('2026-12-04')   // still Nov 27 in Phoenix
+  })
+})
+
 describe('New requests on Home', () => {
   it('a New request is a row that opens the request, after Signed and before problems', () => {
     const input = emptyInput()
@@ -696,5 +761,17 @@ describe('dashboard cards', () => {
       { version_id: 'd', sent_at: null },
     ], NOW, 3)
     expect(weeks).toEqual([{ week: '2026-11-09', count: 0 }, { week: '2026-11-16', count: 1 }, { week: '2026-11-23', count: 1 }])
+  })
+})
+
+describe('saveFollowUp', () => {
+  it('records who made the edit', async () => {
+    let sent: Record<string, unknown> | undefined
+    const db = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }) },
+      from: () => ({ upsert: (row: Record<string, unknown>) => { sent = row; return Promise.resolve({ error: null }) } }),
+    }
+    await saveFollowUp(db as never, 'e1', { follow_up_on: '2026-12-22' })
+    expect(sent).toMatchObject({ estimate_id: 'e1', follow_up_on: '2026-12-22', updated_by: 'u1' })
   })
 })

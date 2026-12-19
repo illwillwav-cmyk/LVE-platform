@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { emailConfigured, sendEmail } from './email-server'
-import { buildProposalEmail, fromHeader, isEmail, parseAddresses, proposalSubject, reminderDue } from './proposal-email'
+import { buildProposalEmail, checkEmailInput, fromHeader, isEmail, parseAddresses, proposalSubject, reminderDue } from './proposal-email'
 import { remindersToSend, type ReminderCandidate } from './proposal-reminders'
 
 const base = {
@@ -140,5 +140,18 @@ describe('the sender', () => {
     rmSync(dir, { recursive: true })
     expect(emailConfigured()).toBe(false)
     await expect(sendEmail(buildProposalEmail(base), never)).rejects.toThrow('not set up')
+  })
+})
+
+describe('checkEmailInput (the same checks before locking and on the server)', () => {
+  it('passes one To and some CCs', () =>
+    expect(checkEmailInput({ to: 'a@b.test', cc: 'c@d.test, e@f.test', message: 'hi' })).toEqual({ ok: true, to: ['a@b.test'], cc: ['c@d.test', 'e@f.test'] }))
+  it('words each refusal', () => {
+    expect(checkEmailInput({ to: 'nope', cc: '', message: '' })).toEqual({ ok: false, message: 'nope is not an email address.' })
+    expect(checkEmailInput({ to: 'a@b.test b@c.test', cc: '', message: '' })).toEqual({ ok: false, message: 'Enter one To address; put others in CC.' })
+    expect(checkEmailInput({ to: 'a@b.test', cc: 'x', message: '' })).toEqual({ ok: false, message: 'x is not an email address.' })
+    expect(checkEmailInput({ to: 'a@b.test', cc: Array.from({ length: 11 }, (_, i) => `c${i}@d.test`).join(','), message: '' }))
+      .toEqual({ ok: false, message: 'At most 10 CC addresses.' })
+    expect(checkEmailInput({ to: 'a@b.test', cc: '', message: 'x'.repeat(4001) })).toEqual({ ok: false, message: 'The message is too long (4,000 characters at most).' })
   })
 })

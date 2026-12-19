@@ -77,18 +77,35 @@ export async function setServiceBilling(db: Db, jobId: string, billing: ServiceB
   if (!data.length) throw new Error('This call no longer exists')
 }
 
-// The /service Calls tab: open calls, oldest first, each with its next live visit.
+// A call's live (not cancelled) visits: the earliest not yet over, and the start of the latest visited one. Visited
+// is Completed (even early) or checked in (In progress) and over; a past visit still Scheduled was missed and is neither.
+export interface CallVisit { status: string; starts_at: string; ends_at: string }
+export function serviceVisits(visits: CallVisit[], now: Date): { nextVisit: string | null; lastVisit: string | null } {
+  const ended = (v: CallVisit) => new Date(v.ends_at).getTime() <= now.getTime()
+  const visited = (v: CallVisit) => v.status === 'completed' || (v.status === 'in_progress' && ended(v))
+  const upcoming = (v: CallVisit) => (v.status === 'scheduled' || v.status === 'in_progress') && !ended(v)
+  return {
+    nextVisit: visits.filter(upcoming).map((v) => v.starts_at).sort()[0] ?? null,
+    lastVisit: visits.filter(visited).map((v) => v.starts_at).sort().at(-1) ?? null,
+  }
+}
+const visitedFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })
+export const visitedLabel = (iso: string) => `Visited ${visitedFmt.format(new Date(iso))}`
+// Techs often don't check in through LVE yet, so a past visit still 'scheduled' may have happened: the office decides.
+export const missedVisit = (visits: CallVisit[], now: Date): string | null =>
+  visits.filter((v) => v.status === 'scheduled' && new Date(v.ends_at).getTime() <= now.getTime()).map((v) => v.starts_at).sort().at(-1) ?? null
+export const missedLabel = (iso: string) => `Visit ${visitedFmt.format(new Date(iso))}, no check-in`
+
+// The /service Calls tab: open calls, oldest first, each with its next live visit, else its last one.
 export interface ServiceCallRow {
   id: string; job_number: number; title: string; customer_name: string; site_address: string
-  service_billing: string | null; created_at: string; nextVisit: string | null
+  service_billing: string | null; created_at: string; nextVisit: string | null; lastVisit: string | null
 }
 export const serviceCallsKey = ['service', 'calls'] as const
 export async function fetchServiceCalls(db: Db): Promise<ServiceCallRow[]> {
   const rows = await fetchAll((from, to) => db.from('jobs')
-    .select('id, job_number, title, customer_name, site_address, service_billing, created_at, job_schedules(starts_at, status)')
+    .select('id, job_number, title, customer_name, site_address, service_billing, created_at, job_schedules(starts_at, ends_at, status)')
     .eq('kind', 'service').eq('status', 'active').order('created_at').order('id').range(from, to))
-  return rows.map(({ job_schedules, ...r }) => ({
-    ...r,
-    nextVisit: job_schedules.filter((v) => v.status !== 'cancelled').map((v) => v.starts_at).sort()[0] ?? null,
-  }))
+  const now = new Date()
+  return rows.map(({ job_schedules, ...r }) => ({ ...r, ...serviceVisits(job_schedules, now) }))
 }

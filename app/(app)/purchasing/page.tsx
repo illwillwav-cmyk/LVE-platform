@@ -11,10 +11,12 @@ import { MonoId, ROW_EDGE, StatusChip } from '@/components/ui/status-chip'
 import {
   CARD_ROW, CARD_ROWS, CELL_SUB, CHIP_BAR, CHIP_COUNT, CHIP_FILTER, EmptyState, PageHead, StudioCard, StudioPage, TBL, TBL_CELL, TBL_HEAD, TOUCH,
 } from '@/components/ui/studio-page'
+import { phoenixDay } from '@/lib/az-clock'
 import { jobLabel } from '@/lib/job-common'
 import { formatCents } from '@/lib/money'
 import { fetchPoMoneyByPo, poMoneyByPoKey } from '@/lib/po-cost'
 import type { PinTone } from '@/lib/plans'
+import { fetchNextVisitDays, nextVisitDaysKey, poLate } from '@/lib/po-late'
 import { fetchAllPurchaseOrders, poStatusMeta, poTone, purchasingQueueKey, type PoStatus } from '@/lib/purchasing'
 import { matchesAll } from '@/lib/search'
 import { createClient } from '@/lib/supabase/client'
@@ -46,6 +48,11 @@ export default function PurchasingPage() {
     refetchInterval: 15_000,
   })
   const byPo = money.data ?? {}
+  const visits = useQuery({ queryKey: nextVisitDaysKey, queryFn: () => fetchNextVisitDays(createClient()), refetchInterval: 60_000 })
+  const today = phoenixDay(new Date())
+  const late = (r: { status: string; expected_date: string | null; job: { id: string } | null }) =>
+    poLate(r, (r.job && visits.data?.get(r.job.id)) || null, today)
+  const lateChip = <StatusChip tone="block">Late</StatusChip>
 
   const rows = useMemo(() => {
     const all = load.data ?? []
@@ -100,7 +107,7 @@ export default function PurchasingPage() {
                     <span className="font-medium break-words text-ink">
                       {r.vendor_name || 'Unassigned Vendor'}{r.po_number && <> · <MonoId>{r.po_number}</MonoId></>}
                     </span>
-                    <StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip>
+                    <span className="flex flex-wrap gap-1"><StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip>{late(r) && lateChip}</span>
                     <span className="text-base break-words text-ink-muted">
                       {[r.job?.customer_name, r.fulfillment_method === 'site_delivery' ? 'Push to Site' : 'Shop Pickup', r.staging_location,
                         r.expected_date && `Expected ${r.expected_date}`, `${r.item_count} items`, byPo[r.id] && formatCents(byPo[r.id].orderedCents)].filter(Boolean).join(' · ')}
@@ -141,7 +148,7 @@ export default function PurchasingPage() {
                           <span className="font-medium text-ink">{r.vendor_name || 'Unassigned Vendor'}</span>
                           <span className={cn(CELL_SUB, 'whitespace-nowrap')}>{r.po_number ? <MonoId>{r.po_number}</MonoId> : '—'}</span>
                         </td>
-                        <td className={TBL_CELL}><StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip></td>
+                        <td className={TBL_CELL}><span className="flex flex-wrap gap-1"><StatusChip tone={tone} icon={<Icon aria-hidden />}>{poStatusMeta(r.status).label}</StatusChip>{late(r) && lateChip}</span></td>
                         <td className={cn(TBL_CELL, 'text-ink2')}>
                           {r.fulfillment_method === 'site_delivery' ? 'Push to Site' : 'Shop Pickup'}
                           {r.staging_location && <span className={CELL_SUB}>{r.staging_location}</span>}

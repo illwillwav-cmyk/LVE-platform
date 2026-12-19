@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduleVisit } from '@/lib/schedule'
 import type { MyJobCard } from '@/lib/tech'
-import { dueToday, greeting, phoneFrom, todayCards } from '@/lib/today'
+import { dueToday, greeting, jobVisitCard, phoneFrom, todayCards } from '@/lib/today'
 
 const NOW = new Date(2026, 10, 28, 10, 0, 0) // 2026-11-28 10:00 local
 
@@ -131,6 +131,31 @@ describe('todayCards', () => {
       [j1, j2, j3, j4], 'j3', NOW)
     expect(out.now?.jobId).toBe('j3')
     expect(out.route.map((c) => [c.jobId, c.address, c.current])).toEqual([['j1', '1001 Main St', false], ['j2', '1002 Main St', false], ['j3', '1003 Main St', true]])
+  })
+})
+
+describe('dispatch notes on the card', () => {
+  it('carries the visit label and dispatch notes; the label is blank when it only repeats the job title', () => {
+    const j1 = makeJob('j1', 1001)
+    const j2 = makeJob('j2', 1002)
+    const v1 = { ...makeVisit('v1', j1, 11, 15), title: 'Day 2: trim out', notes: 'Gate 4321. Bring the 12 ft ladder.' }
+    const v2 = makeVisit('v2', j2, 8, 9, 1)   // tomorrow; title = job title
+    const out = todayCards([v1, v2], [j1, j2], null, NOW)
+    expect([out.now?.visitLabel, out.now?.notes]).toEqual(['Day 2: trim out', 'Gate 4321. Bring the 12 ft ladder.'])
+    expect([out.tomorrow[0].visitLabel, out.tomorrow[0].notes]).toEqual(['', ''])
+  })
+  it('a job card with no visit has no label or notes', () => {
+    const out = todayCards([], [makeJob('j1', 1001)], 'j1', NOW)
+    expect([out.now?.visitLabel, out.now?.notes]).toEqual(['', ''])
+  })
+  it('jobVisitCard finds the job page\'s visit: today first, then tomorrow', () => {
+    const j1 = makeJob('j1', 1001)
+    const j2 = makeJob('j2', 1002)
+    const g = todayCards([makeVisit('a', j1, 11, 12), makeVisit('b', j2, 13, 14), makeVisit('c', j2, 9, 10, 1)], [j1, j2], null, NOW)
+    expect(jobVisitCard(g, 'j1')?.scheduleId).toBe('a')
+    expect(jobVisitCard(g, 'j2')?.scheduleId).toBe('b')
+    expect(jobVisitCard({ ...g, now: null, later: [] }, 'j2')?.scheduleId).toBe('c')
+    expect(jobVisitCard(g, 'nope')).toBeNull()
   })
 })
 
