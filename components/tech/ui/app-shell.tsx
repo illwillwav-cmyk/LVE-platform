@@ -53,7 +53,7 @@ export function TechChrome({ todayBadge }: { todayBadge?: number | null }) {
     clearOfflineCache()
     await lockVault()
     await dropPushSubscription()
-    await createClient().auth.signOut()
+    await createClient().auth.signOut({ scope: 'local' })
     router.replace('/login')
     router.refresh()
   }
